@@ -340,26 +340,70 @@ private:
                 layer[QStringLiteral("paint")] = plain;
                 layers[i] = layer;
             }
+            // Match the Pure Maps HERE Hybrid v1.3 palettes, translated
+            // from HERE layer names to OpenMapTiles/Liberty layer classes.
+            QJsonObject paint = layer.value(QStringLiteral("paint")).toObject();
             if (night) {
-                QJsonObject paint = layer.value(QStringLiteral("paint")).toObject();
-                for (auto it = paint.begin(); it != paint.end(); ++it) {
+                for (auto it = paint.begin(); it != paint.end(); ++it)
                     if (it.key().endsWith(QLatin1String("color")))
                         it.value() = invertColors(it.value());
-                }
-                if (layer.value(QStringLiteral("type")).toString() == QLatin1String("fill-extrusion")) {
-                    paint[QStringLiteral("fill-extrusion-color")] = QStringLiteral("hsl(220,10%,19%)");
-                    paint[QStringLiteral("fill-extrusion-opacity")] = 0.92;
-                }
-                if (type == QLatin1String("line") && sourceLayer == QLatin1String("transportation")) {
-                    const QString id = layer.value(QStringLiteral("id")).toString();
-                    if (paint.contains(QStringLiteral("line-color")) && !id.contains(QLatin1String("case"))
-                            && !id.contains(QLatin1String("rail")) && !id.contains(QLatin1String("path"))
-                            && !id.contains(QLatin1String("track")))
-                        paint[QStringLiteral("line-color")] = QStringLiteral("#555b63");
-                }
-                layer[QStringLiteral("paint")] = paint;
-                layers[i] = layer;
             }
+            const QString id = layer.value(QStringLiteral("id")).toString().toLower();
+            const QString name = id + QLatin1Char(' ') + sourceLayer;
+            auto has = [&name](const char *word) { return name.contains(QLatin1String(word)); };
+            auto colour = [&paint, night](const char *prop, const char *day, const char *dark) {
+                paint[QLatin1String(prop)] = QString::fromLatin1(night ? dark : day);
+            };
+            if (type == QLatin1String("background")) {
+                colour("background-color", "#F4F8FA", "#18232D");
+            } else if (type == QLatin1String("fill") || type == QLatin1String("fill-extrusion")) {
+                const char *prop = type == QLatin1String("fill-extrusion") ? "fill-extrusion-color" : "fill-color";
+                if (sourceLayer == QLatin1String("building") || has("building")) {
+                    colour(prop, "#ECF1F7", "#293741");
+                } else if (sourceLayer == QLatin1String("water") || has("water") || has("ocean")) {
+                    colour(prop, "#C7E2F4", "#183E5A");
+                } else if (has("wood") || has("forest")) {
+                    colour(prop, "#B9E6D8", "#28493E");
+                } else if (has("park") || has("grass") || has("garden") || has("pitch") || has("green") || has("nature")) {
+                    colour(prop, "#C8EEE4", "#28493E");
+                } else if (has("hospital")) {
+                    colour(prop, "#ECF1F7", "#503B4B");
+                } else if (has("industrial")) {
+                    colour(prop, "#ECF1F7", "#374049");
+                } else if (has("cemetery")) {
+                    colour(prop, "#C8EEE4", "#35483E");
+                } else if (has("sand") || has("beach")) {
+                    colour(prop, "#F4F8FA", "#535044");
+                } else if (has("urban") || has("residential") || has("commercial") || has("aerodrome")) {
+                    colour(prop, "#ECF1F7", "#293741");
+                } else if (sourceLayer == QLatin1String("landcover") || sourceLayer == QLatin1String("landuse") || has("land")) {
+                    colour(prop, "#F4F8FA", "#293741");
+                }
+            } else if (type == QLatin1String("line")) {
+                if (sourceLayer == QLatin1String("waterway")) {
+                    colour("line-color", "#C7E2F4", "#183E5A");
+                } else if (sourceLayer == QLatin1String("transportation")
+                           && !has("rail") && !has("ferry") && !has("path") && !has("track")
+                           && !has("bridge_area") && !has("aeroway")) {
+                    const bool casing = has("casing") || has("outline");
+                    if (has("motorway"))
+                        colour("line-color", casing ? "#879DBA" : "#9BAFCB", casing ? "#294D6A" : (has("link") ? "#4B99D3" : "#4D9CE3"));
+                    else if (has("trunk"))
+                        colour("line-color", casing ? "#97ADC8" : "#A9BDD4", casing ? "#53616C" : "#A8B2BC");
+                    else if (has("primary"))
+                        colour("line-color", casing ? "#ADBFDA" : "#C1D2E8", casing ? "#53616C" : "#A8B2BC");
+                    else if (has("secondary") || has("tertiary"))
+                        colour("line-color", casing ? "#C0D1E7" : "#D2E0F0", casing ? "#46535D" : (has("tertiary") ? "#A8A798" : "#89969F"));
+                    else
+                        colour("line-color", casing ? "#CAD9EA" : "#DCE7F3", casing ? "#46535D" : "#89969F");
+                }
+            } else if (night && type == QLatin1String("symbol") && layout.contains(QStringLiteral("text-field"))) {
+                paint[QStringLiteral("text-color")] = QStringLiteral("#F2F2E9");
+                paint[QStringLiteral("text-halo-color")] = QStringLiteral("#17222C");
+                paint[QStringLiteral("text-halo-width")] = 1.4;
+            }
+            if (!paint.isEmpty()) layer[QStringLiteral("paint")] = paint;
+            layers[i] = layer;
         }
         const QString key = m_settings->hereApiKey();
         if (traffic && !key.isEmpty()) {

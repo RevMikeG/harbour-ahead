@@ -96,14 +96,15 @@ QVariantList Navigator::upcomingLanes() const
         || m_state != QLatin1String("guiding") || !m_snapped || m_offRoute || m_rerouting)
         return {};
     QVariantList best;
-    qreal closest = 351;
+    constexpr qreal lanePreviewMeters = 750;
+    qreal closest = lanePreviewMeters + 1;
     for (const auto &v : m_itinerary.value(QStringLiteral("laneSections")).toList()) {
         const auto s = v.toMap();
         const int start = s.value(QStringLiteral("startPointIndex"), -1).toInt();
         const int end = s.value(QStringLiteral("endPointIndex"), -1).toInt();
         if (start < 0 || end < start || end >= m_cumDist.size()) continue;
         const qreal distance = m_cumDist.at(end) - m_traveled;
-        if (distance < 0 || distance > 350 || distance >= closest) continue;
+        if (distance < 0 || distance > lanePreviewMeters || distance >= closest) continue;
         const auto lanes = s.value(QStringLiteral("lanes")).toList();
         bool recommended = false, valid = !lanes.isEmpty() && lanes.size() <= 8;
         for (const auto &lv : lanes) {

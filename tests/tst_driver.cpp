@@ -272,19 +272,23 @@ void TstDriver::navigator_tomtomLanePreview()
     nav.m_mode = QStringLiteral("car");
     nav.m_state = QStringLiteral("guiding");
     nav.m_snapped = true;
-    nav.m_cumDist = {0, 100, 400, 600};
+    nav.m_cumDist = {0, 100, 400, 900};
     const auto json = QJsonDocument::fromJson(R"json({"provider":"tomtom","laneSections":[
       {"startPointIndex":2,"endPointIndex":3,"lanes":[{"directions":["LEFT"],"follow":"LEFT"},{"directions":["STRAIGHT"]}]}
     ]})json").object();
     nav.m_itinerary = json.toVariantMap();
     nav.m_traveled = 100;
     QVERIFY(nav.upcomingLanes().isEmpty());
+    nav.m_traveled = 149;
+    QVERIFY(nav.upcomingLanes().isEmpty());
+    nav.m_traveled = 150;
+    QCOMPARE(nav.upcomingLanes().size(), 2);
     nav.m_traveled = 300;
     QCOMPARE(nav.upcomingLanes().size(), 2);
     nav.m_offRoute = true;
     QVERIFY(nav.upcomingLanes().isEmpty());
     nav.m_offRoute = false;
-    nav.m_traveled = 601;
+    nav.m_traveled = 901;
     QVERIFY(nav.upcomingLanes().isEmpty());
 }
 

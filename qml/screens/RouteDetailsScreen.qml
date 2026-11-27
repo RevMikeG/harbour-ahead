@@ -19,7 +19,7 @@ Item {
 
         Item {
             width: parent.width
-            height: 88 * M.dp
+            height: (root.itinerary.mode === "car" ? 110 : 88) * M.dp
 
             RoundIconButton {
                 anchors.left: parent.left
@@ -44,13 +44,20 @@ Item {
                     color: M.inkMuted
                     text: Fmt.distance(root.itinerary.length || 0, AppSettings.units) + " · " + qsTr("arrive ") + (root.itinerary.arrivalText || "")
                 }
+                MText {
+                    visible: root.itinerary.mode === "car"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    variant: "caption"
+                    color: M.inkMuted
+                    text: root.itinerary.provider === "tomtom" ? "TomTom" : "HERE"
+                }
             }
         }
         Divider { width: parent.width }
 
         ListView {
             width: parent.width
-            height: parent.height - 88 * M.dp - 64 * M.dp - M.topInset
+            height: parent.height - (root.itinerary.mode === "car" ? 110 : 88) * M.dp - 64 * M.dp - M.topInset
             clip: true
             model: root.itinerary.actions || []
             delegate: ListRow {

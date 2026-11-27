@@ -140,6 +140,24 @@ Item {
     readonly property real cardSide: Math.max(104 * M.dp, Math.min(240 * M.dp, Math.min(width, height) * 0.36))
     readonly property var roadSign: Fmt.roadSign(Navigator.maneuverAction, Navigator.instruction, Navigator.junctionGuidance)
     readonly property bool motorway: turnCard && Navigator.mode === "car" && roadSign.highway
+    readonly property bool distantManeuver: turnCard && Navigator.mode === "car"
+        && Navigator.distanceToManeuver > 3218.688 && !Navigator.offRoute
+    readonly property var laneData: Navigator.upcomingLanes
+    readonly property bool showLanes: Navigator.mode === "car" && laneData.length > 0
+        && Navigator.state === "guiding" && !Navigator.offRoute && !Navigator.rerouting
+    function laneArrow(direction) {
+        switch (direction) {
+        case "LEFT": return "↰"
+        case "RIGHT": return "↱"
+        case "SLIGHT_LEFT": return "↖"
+        case "SLIGHT_RIGHT": return "↗"
+        case "SHARP_LEFT": return "↙"
+        case "SHARP_RIGHT": return "↘"
+        case "UTURN_LEFT": return "↶"
+        case "UTURN_RIGHT": return "↷"
+        default: return "↑"
+        }
+    }
 
     Rectangle {
         id: banner
@@ -148,7 +166,7 @@ Item {
         anchors.margins: M.spacingS
         width: root.turnCard ? root.cardSide
                              : Math.min(root.width - 2 * M.spacingS, Math.max(root.cardSide * 2, 300 * M.dp))
-        height: root.turnCard ? root.cardSide : Math.max(80 * M.dp, root.cardSide * 0.6)
+        height: !visible ? 0 : root.turnCard ? Math.max(root.cardSide, turnDistance.y + turnDistance.height + instructionColumn.implicitHeight + turnContent.pad) : Math.max(80 * M.dp, root.cardSide * 0.6)
         radius: M.restyled ? 0 : 12 * M.dp
         // Tints amber while off the planned route or hurrying for a
         // connection, green once it's time to get off, blue for motorway
@@ -157,7 +175,7 @@ Item {
                 : (Navigator.state === "guiding" && (Navigator.offRoute || (root.onFootOrWheels && Navigator.hurry))) ? M.traffic
                 : root.motorway ? "#00549f"
                 : M.banner
-        visible: Navigator.state !== "arrived"
+        visible: Navigator.state !== "arrived" && !root.distantManeuver
 
         Rectangle {
             visible: M.sign && !root.motorway
@@ -213,13 +231,12 @@ Item {
                 text: Fmt.distance(Navigator.distanceToManeuver, AppSettings.units)
             }
             Column {
+                id: instructionColumn
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: turnDistance.bottom
-                anchors.bottom: parent.bottom
                 anchors.margins: turnContent.pad
                 anchors.topMargin: 0
-                clip: true
                 spacing: 1
                 MText {
                     visible: root.motorway && (root.roadSign.ref !== "" || root.roadSign.exitNo !== "")
@@ -229,7 +246,7 @@ Item {
                     font.weight: M.weightSemiBold
                     color: "#ffffff"
                     text: (Navigator.junctionGuidance.roundaboutExit || 0) > 0
-                          ? qsTr("Roundabout exit %1").arg(Navigator.junctionGuidance.roundaboutExit)
+                          ? qsTr("Exit %1").arg(Navigator.junctionGuidance.roundaboutExit)
                           : (root.roadSign.exitNo !== "" ? qsTr("Exit %1").arg(root.roadSign.exitNo) : "")
                           + (root.roadSign.exitNo !== "" && root.roadSign.ref !== "" ? " · " : "")
                           + root.roadSign.ref
@@ -545,12 +562,48 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: (Navigator.mode === "car" ? 136 : 96) * M.dp
+        height: (Navigator.mode === "car" ? (root.showLanes ? 172 : 136) : 96) * M.dp
         radius: M.radiusSheet
         visible: Navigator.state !== "arrived" && Navigator.state !== "error"
 
         Row {
+            id: laneRow
+            visible: root.showLanes
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: M.spacingS
+            height: 44 * M.dp
+            spacing: 3 * M.dp
+            Repeater {
+                model: root.showLanes ? root.laneData : []
+                delegate: Rectangle {
+                    id: laneCell
+                    property bool recommended: !!modelData.follow
+                    property var arrows: modelData.directions
+                    width: (laneRow.width - Math.max(0, root.laneData.length - 1) * laneRow.spacing) / Math.max(1, root.laneData.length)
+                    height: laneRow.height
+                    radius: 5 * M.dp
+                    color: recommended ? "#00549f" : M.surfaceVariant
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 1 * M.dp
+                        Repeater {
+                            model: laneCell.arrows
+                            delegate: MText {
+                                text: root.laneArrow(modelData)
+                                font.pixelSize: Math.min(26 * M.dp, laneCell.width / Math.max(1, laneCell.arrows.length) * 0.85)
+                                color: laneCell.recommended ? "#ffffff" : M.inkMuted
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Row {
             anchors.fill: parent
+            anchors.topMargin: root.showLanes ? laneRow.height + 2 * M.spacingS : 0
             anchors.leftMargin: M.spacingM
             anchors.rightMargin: M.spacingM
 
@@ -573,6 +626,21 @@ Item {
                     text: (Navigator.mode === "transit" ? qsTr("Leg %1 of %2 · ").arg(Navigator.legIndex + 1).arg(Navigator.legCount) : "")
                           + (Navigator.stopCount > 0 ? qsTr("Via %1 · ").arg(Navigator.stops[0].title || qsTr("stop")) : "")
                           + qsTr("Arrive ") + Navigator.arrivalText
+                }
+                MText {
+                    visible: Navigator.mode === "car"
+                    width: parent.width
+                    variant: "caption"
+                    color: M.inkMuted
+                    text: Navigator.routingProvider + (Navigator.plannedTrafficDelay > 0
+                        ? " · " + qsTr("Traffic at planning: +%1").arg(Fmt.duration(Navigator.plannedTrafficDelay)) : "")
+                }
+                MText {
+                    visible: Navigator.mode === "car" && Navigator.state === "guiding"
+                    variant: "subtitle"
+                    text: Navigator.currentSpeed >= 0
+                        ? Math.round(Navigator.currentSpeed * (AppSettings.units === "imperial" ? 2.236936 : 3.6))
+                          + (AppSettings.units === "imperial" ? " mph" : " km/h") : "—"
                 }
             }
 

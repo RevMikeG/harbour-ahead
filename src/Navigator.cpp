@@ -84,6 +84,53 @@ QVariantMap Navigator::junctionGuidance() const
             ? m_maneuvers[m_stepIndex].junctionGuidance : QVariantMap();
 }
 
+QString Navigator::routingProvider() const
+{
+    return m_itinerary.value(QStringLiteral("provider")).toString() == QLatin1String("tomtom")
+            ? QStringLiteral("TomTom") : QStringLiteral("HERE");
+}
+
+QVariantList Navigator::upcomingLanes() const
+{
+    if (m_mode != QLatin1String("car") || routingProvider() != QLatin1String("TomTom")
+        || m_state != QLatin1String("guiding") || !m_snapped || m_offRoute || m_rerouting)
+        return {};
+    QVariantList best;
+    qreal closest = 351;
+    for (const auto &v : m_itinerary.value(QStringLiteral("laneSections")).toList()) {
+        const auto s = v.toMap();
+        const int start = s.value(QStringLiteral("startPointIndex"), -1).toInt();
+        const int end = s.value(QStringLiteral("endPointIndex"), -1).toInt();
+        if (start < 0 || end < start || end >= m_cumDist.size()) continue;
+        const qreal distance = m_cumDist.at(end) - m_traveled;
+        if (distance < 0 || distance > 350 || distance >= closest) continue;
+        const auto lanes = s.value(QStringLiteral("lanes")).toList();
+        bool recommended = false, valid = !lanes.isEmpty() && lanes.size() <= 8;
+        for (const auto &lv : lanes) {
+            const auto lane = lv.toMap();
+            const auto directions = lane.value(QStringLiteral("directions")).toList();
+            const auto follow = lane.value(QStringLiteral("follow")).toString();
+            bool found = false;
+            if (directions.isEmpty()) valid = false;
+            for (const auto &d : directions) {
+                const QString direction = d.toString();
+                if (direction == follow) found = true;
+                if (direction != QLatin1String("LEFT") && direction != QLatin1String("RIGHT")
+                    && direction != QLatin1String("STRAIGHT") && direction != QLatin1String("SLIGHT_LEFT")
+                    && direction != QLatin1String("SLIGHT_RIGHT") && direction != QLatin1String("SHARP_LEFT")
+                    && direction != QLatin1String("SHARP_RIGHT") && direction != QLatin1String("UTURN_LEFT")
+                    && direction != QLatin1String("UTURN_RIGHT")) valid = false;
+            }
+            if (!follow.isEmpty() && !found) valid = false;
+            recommended |= found && !follow.isEmpty();
+        }
+        if (!valid || !recommended) continue;
+        best = lanes;
+        closest = distance;
+    }
+    return best;
+}
+
 QString Navigator::thenAction() const
 {
     const int i = m_stepIndex + 1;

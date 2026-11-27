@@ -255,10 +255,10 @@ public:
     // overlaid when there is a key and traffic is on. The HERE key is only
     // ever put into the style here in C++. Result arrives via style3dReady;
     // an empty string means it could not be built (caller falls back).
-    Q_INVOKABLE void request3dStyle(bool traffic, bool night)
+    Q_INVOKABLE void request3dStyle(bool traffic, bool night, bool extrude)
     {
         if (!m_ofmStyle.isEmpty()) {
-            emit style3dReady(build3dStyle(traffic, night));
+            emit style3dReady(build3dStyle(traffic, night, extrude));
             return;
         }
         QNetworkRequest req(QUrl(QStringLiteral("https://tiles.openfreemap.org/styles/liberty")));
@@ -268,14 +268,14 @@ public:
         req.setAttribute(QNetworkRequest::FollowRedirectsAttribute, true);
 #endif
         QNetworkReply *reply = m_nam.get(req);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, traffic, night]() {
+        connect(reply, &QNetworkReply::finished, this, [this, reply, traffic, night, extrude]() {
             reply->deleteLater();
             if (reply->error() == QNetworkReply::NoError) {
                 const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
                 if (doc.isObject())
                     m_ofmStyle = doc.object();
             }
-            emit style3dReady(m_ofmStyle.isEmpty() ? QString() : build3dStyle(traffic, night));
+            emit style3dReady(m_ofmStyle.isEmpty() ? QString() : build3dStyle(traffic, night, extrude));
         });
     }
 
@@ -296,16 +296,39 @@ signals:
     void insetsChanged();
 
 private:
-    QString build3dStyle(bool traffic, bool night) const
+    QString build3dStyle(bool traffic, bool night, bool extrude) const
     {
         QJsonObject style = m_ofmStyle;
         QJsonArray layers = style.value(QStringLiteral("layers")).toArray();
+        const QString density = m_settings->mapLabels();
         int firstExtrusion = layers.size();
         for (int i = 0; i < layers.size(); ++i) {
             QJsonObject layer = layers.at(i).toObject();
             if (layer.value(QStringLiteral("type")).toString() == QLatin1String("fill-extrusion")
                     && firstExtrusion == layers.size())
                 firstExtrusion = i;
+            const QString type = layer.value(QStringLiteral("type")).toString();
+            const QString sourceLayer = layer.value(QStringLiteral("source-layer")).toString();
+            QJsonObject layout = layer.value(QStringLiteral("layout")).toObject();
+            if (type == QLatin1String("fill-extrusion") && !extrude)
+                layout[QStringLiteral("visibility")] = QStringLiteral("none");
+            if (type == QLatin1String("symbol") && sourceLayer == QLatin1String("transportation_name")
+                    && density != QLatin1String("detailed")) {
+                layout[QStringLiteral("symbol-spacing")] = density == QLatin1String("minimal") ? 1200 : 650;
+                layout[QStringLiteral("text-allow-overlap")] = false;
+                layout[QStringLiteral("icon-allow-overlap")] = false;
+                layout[QStringLiteral("text-ignore-placement")] = false;
+                layout[QStringLiteral("icon-ignore-placement")] = false;
+                // A second source of repeated labels is the shield layer.
+                // In minimal mode keep the road-name layer only.
+                if (density == QLatin1String("minimal") && layout.contains(QStringLiteral("icon-image")))
+                    layout[QStringLiteral("visibility")] = QStringLiteral("none");
+            }
+            if (density == QLatin1String("minimal") && type == QLatin1String("symbol")
+                    && (sourceLayer == QLatin1String("poi") || sourceLayer == QLatin1String("housenumber")))
+                layout[QStringLiteral("visibility")] = QStringLiteral("none");
+            if (!layout.isEmpty()) layer[QStringLiteral("layout")] = layout;
+            layers[i] = layer;
             // Texture patterns (pedestrian areas, wetlands) read as visual
             // noise on a moving map: use a plain tint instead.
             QJsonObject plain = layer.value(QStringLiteral("paint")).toObject();
@@ -324,8 +347,15 @@ private:
                         it.value() = invertColors(it.value());
                 }
                 if (layer.value(QStringLiteral("type")).toString() == QLatin1String("fill-extrusion")) {
-                    paint[QStringLiteral("fill-extrusion-color")] = QStringLiteral("hsl(220,12%,30%)");
+                    paint[QStringLiteral("fill-extrusion-color")] = QStringLiteral("hsl(220,10%,19%)");
                     paint[QStringLiteral("fill-extrusion-opacity")] = 0.92;
+                }
+                if (type == QLatin1String("line") && sourceLayer == QLatin1String("transportation")) {
+                    const QString id = layer.value(QStringLiteral("id")).toString();
+                    if (paint.contains(QStringLiteral("line-color")) && !id.contains(QLatin1String("case"))
+                            && !id.contains(QLatin1String("rail")) && !id.contains(QLatin1String("path"))
+                            && !id.contains(QLatin1String("track")))
+                        paint[QStringLiteral("line-color")] = QStringLiteral("#555b63");
                 }
                 layer[QStringLiteral("paint")] = paint;
                 layers[i] = layer;

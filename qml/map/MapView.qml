@@ -72,10 +72,13 @@ Item {
     // flat HERE/OpenFreeMap style.
     property bool view3d: false
 
+    readonly property bool vectorMap: AppSettings.mapProvider === "openfreemap"
+        || !AppSettings.hasHereKey || (AppSettings.mapProvider === "auto" && root.view3d)
+
     function applyStyle() {
         if (!mapLoader.item) return
-        if (root.view3d) {
-            AppTools.request3dStyle(AppSettings.traffic, M.dark)
+        if (root.vectorMap) {
+            AppTools.request3dStyle(AppSettings.traffic, M.dark, root.view3d)
             return
         }
         applyFlatStyle()
@@ -467,6 +470,8 @@ Item {
     Connections {
         target: AppSettings
         onMapStyleChanged: root.applyStyle()
+        onMapProviderChanged: root.applyStyle()
+        onMapLabelsChanged: root.applyStyle()
         onTrafficChanged: root.applyStyle()
         onHereApiKeyChanged: root.applyStyle()
     }
@@ -479,12 +484,12 @@ Item {
     Connections {
         target: AppTools
         onStyle3dReady: {
-            if (!root.view3d)
+            if (!root.vectorMap || !mapLoader.item)
                 return
-            if (json.length > 0 && mapLoader.item)
+            if (json.length > 0)
                 mapLoader.item.setStyleJson(json)
             else
-                root.applyFlatStyle()
+                mapLoader.item.setStyleUrl("https://tiles.openfreemap.org/styles/liberty")
         }
     }
 
@@ -502,6 +507,27 @@ Item {
             onMapClicked: root.mapClicked(coordinate)
             onMapLongPressed: root.mapLongPressed(coordinate)
             onFollowInterrupted: root.followInterrupted()
+        }
+    }
+
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: 2 * M.dp
+        width: attribution.implicitWidth + 8 * M.dp
+        height: attribution.implicitHeight + 4 * M.dp
+        color: M.surface
+        opacity: 0.9
+        visible: root.vectorMap && mapLoader.status === Loader.Ready
+        MText {
+            id: attribution
+            anchors.centerIn: parent
+            font.pixelSize: 10 * M.dp
+            text: "© OpenMapTiles · © OpenStreetMap" + (AppSettings.traffic && AppSettings.hasHereKey ? " · HERE" : "")
+        }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: Qt.openUrlExternally("https://www.openstreetmap.org/copyright")
         }
     }
 

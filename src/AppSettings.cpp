@@ -48,6 +48,31 @@ void AppSettings::setHereApiKey(const QString &key)
     emit hereApiKeyChanged();
 }
 
+QString AppSettings::mapProvider() const
+{
+    return m_s.value(QStringLiteral("map/provider"), QStringLiteral("openfreemap")).toString();
+}
+void AppSettings::setMapProvider(const QString &provider)
+{
+    if (provider != QLatin1String("openfreemap") && provider != QLatin1String("here") && provider != QLatin1String("auto")) return;
+    if (provider == mapProvider()) return;
+    m_s.setValue(QStringLiteral("map/provider"), provider);
+    m_s.sync();
+    emit mapProviderChanged();
+}
+QString AppSettings::mapLabels() const
+{
+    return m_s.value(QStringLiteral("map/labels"), QStringLiteral("minimal")).toString();
+}
+void AppSettings::setMapLabels(const QString &density)
+{
+    if (density != QLatin1String("minimal") && density != QLatin1String("normal") && density != QLatin1String("detailed")) return;
+    if (density == mapLabels()) return;
+    m_s.setValue(QStringLiteral("map/labels"), density);
+    m_s.sync();
+    emit mapLabelsChanged();
+}
+
 QString AppSettings::mapStyle() const { return m_s.value(QStringLiteral("map/style"), QStringLiteral("explore")).toString(); }
 void AppSettings::setMapStyle(const QString &s)
 {

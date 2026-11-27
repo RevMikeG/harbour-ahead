@@ -121,10 +121,43 @@ Item {
                 wrapMode: Text.WordWrap
                 color: M.inkMuted
                 variant: "caption"
-                text: qsTr("TomTom is experimental: driving routes only. HERE remains in use for search, maps, traffic overlay and public transport. Country-specific toll avoidance is not available with TomTom.")
+                text: qsTr("TomTom is experimental: driving routes only. HERE remains in use for search, traffic overlay and public transport. Country-specific toll avoidance is not available with TomTom.")
             }
             Divider { width: parent.width }
 
+            MText { variant: "caption"; color: M.inkMuted; text: qsTr("Map provider") }
+            Flow {
+                width: parent.width
+                spacing: M.spacingS
+                Repeater {
+                    model: [{"id":"openfreemap","label":qsTr("OpenFreeMap")},{"id":"here","label":qsTr("HERE")},{"id":"auto","label":qsTr("Automatic")}]
+                    delegate: Chip {
+                        label: modelData.label
+                        filled: AppSettings.mapProvider === modelData.id
+                        onClicked: AppSettings.mapProvider = modelData.id
+                    }
+                }
+            }
+            MText { variant: "caption"; color: M.inkMuted; text: qsTr("Vector map label density") }
+            Flow {
+                width: parent.width
+                spacing: M.spacingS
+                Repeater {
+                    model: [{"id":"minimal","label":qsTr("Minimal")},{"id":"normal","label":qsTr("Normal")},{"id":"detailed","label":qsTr("Detailed")}]
+                    delegate: Chip {
+                        label: modelData.label
+                        filled: AppSettings.mapLabels === modelData.id
+                        onClicked: AppSettings.mapLabels = modelData.id
+                    }
+                }
+            }
+            MText {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                variant: "caption"
+                color: M.inkMuted
+                text: qsTr("OpenFreeMap uses free vector tiles. Minimal reduces repeated road labels and hides points of interest. HERE traffic tiles still use your HERE key. Automatic uses HERE in flat view and OpenFreeMap in 3D.")
+            }
             Item {
                 width: parent.width
                 height: 56 * M.dp

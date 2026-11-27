@@ -12,6 +12,8 @@ class AppSettings : public QObject
     Q_PROPERTY(QString drivingProvider READ drivingProvider WRITE setDrivingProvider NOTIFY drivingProviderChanged)
     Q_PROPERTY(QString hereApiKey READ hereApiKey WRITE setHereApiKey NOTIFY hereApiKeyChanged)
     Q_PROPERTY(bool hasHereKey READ hasHereKey NOTIFY hereApiKeyChanged)
+    Q_PROPERTY(QString mapProvider READ mapProvider WRITE setMapProvider NOTIFY mapProviderChanged)
+    Q_PROPERTY(QString mapLabels READ mapLabels WRITE setMapLabels NOTIFY mapLabelsChanged)
     Q_PROPERTY(QString mapStyle READ mapStyle WRITE setMapStyle NOTIFY mapStyleChanged)
     Q_PROPERTY(bool traffic READ traffic WRITE setTraffic NOTIFY trafficChanged)
     Q_PROPERTY(bool vibration READ vibration WRITE setVibration NOTIFY vibrationChanged)
@@ -40,6 +42,10 @@ public:
     QString hereApiKey() const;
     void setHereApiKey(const QString &key);
     bool hasHereKey() const { return !hereApiKey().isEmpty(); }
+    QString mapProvider() const;
+    void setMapProvider(const QString &provider);
+    QString mapLabels() const;
+    void setMapLabels(const QString &density);
     QString mapStyle() const;
     void setMapStyle(const QString &s);
     bool traffic() const;
@@ -79,6 +85,8 @@ signals:
     void tomtomApiKeyChanged();
     void drivingProviderChanged();
     void hereApiKeyChanged();
+    void mapProviderChanged();
+    void mapLabelsChanged();
     void mapStyleChanged();
     void trafficChanged();
     void view3dChanged();

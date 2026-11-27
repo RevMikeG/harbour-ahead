@@ -82,6 +82,75 @@ QVariantList parseActions(const QJsonArray &arr, int baseOffset = 0)
 }
 
 
+// Enrich existing navigation actions without changing their timing or order.
+QStringList guidanceValues(const QJsonArray &values)
+{
+    QStringList out;
+    for (const auto &v : values) {
+        const QString value = v.toObject().value(QStringLiteral("value")).toString();
+        if (!value.isEmpty() && !out.contains(value)) out.append(value);
+    }
+    return out;
+}
+
+QVariantMap junctionGuidance(const QJsonObject &a)
+{
+    QVariantMap g;
+    const auto current = a.value(QStringLiteral("currentRoad")).toObject();
+    const auto next = a.value(QStringLiteral("nextRoad")).toObject();
+    QStringList names, refs;
+    for (const auto &v : a.value(QStringLiteral("signpost")).toObject().value(QStringLiteral("labels")).toArray()) {
+        const auto label = v.toObject();
+        const QString name = label.value(QStringLiteral("name")).toObject().value(QStringLiteral("value")).toString();
+        const QString ref = label.value(QStringLiteral("routeNumber")).toObject().value(QStringLiteral("value")).toString();
+        if (!name.isEmpty() && !names.contains(name)) names.append(name);
+        if (!ref.isEmpty() && !refs.contains(ref)) refs.append(ref);
+    }
+    g[QStringLiteral("destinations")] = names.join(QStringLiteral(" · "));
+    g[QStringLiteral("ref")] = guidanceValues(next.value(QStringLiteral("number")).toArray()).join(QStringLiteral(" / "));
+    if (g.value(QStringLiteral("ref")).toString().isEmpty())
+        g[QStringLiteral("ref")] = refs.join(QStringLiteral(" / "));
+    g[QStringLiteral("exitNo")] = guidanceValues(a.value(QStringLiteral("exitSign")).toObject().value(QStringLiteral("number")).toArray()).join(QStringLiteral(" / "));
+    g[QStringLiteral("highway")] = current.value(QStringLiteral("type")).toString() == QLatin1String("highway")
+            || next.value(QStringLiteral("type")).toString() == QLatin1String("highway");
+    g[QStringLiteral("roadName")] = guidanceValues(next.value(QStringLiteral("name")).toArray()).join(QStringLiteral(" / "));
+    if (a.value(QStringLiteral("action")).toString() == QLatin1String("roundaboutExit"))
+        g[QStringLiteral("roundaboutExit")] = a.value(QStringLiteral("exit")).toInt();
+    for (const QString &key : {QStringLiteral("turnAngle"), QStringLiteral("roundaboutAngle")})
+        if (a.value(key).isDouble()) g[key] = a.value(key).toDouble();
+    return g;
+}
+
+void enrichActions(QVariantList &actions, const QJsonArray &rich, int baseOffset)
+{
+    for (int i = 0; i < actions.size(); ++i) {
+        QVariantMap action = actions.at(i).toMap();
+        const int offset = action.value(QStringLiteral("offset")).toInt() - baseOffset;
+        const QString kind = action.value(QStringLiteral("action")).toString();
+        for (int j = 0; j < rich.size(); ++j) {
+            const auto a = rich.at(j).toObject();
+            if (!a.value(QStringLiteral("offset")).isDouble()
+                || a.value(QStringLiteral("offset")).toInt() != offset
+                || a.value(QStringLiteral("action")).toString() != kind) continue;
+            QVariantMap g = junctionGuidance(a);
+            if (kind == QLatin1String("roundaboutEnter")) {
+                // Only pair an entry with its immediately following exit.
+                if (j + 1 < rich.size()) {
+                    const auto exit = rich.at(j + 1).toObject();
+                    if (exit.value(QStringLiteral("action")).toString() == QLatin1String("roundaboutExit")) {
+                        const auto eg = junctionGuidance(exit);
+                        for (const QString &key : {QStringLiteral("roundaboutExit"), QStringLiteral("roundaboutAngle")})
+                            if (eg.contains(key)) g[key] = eg.value(key);
+                    }
+                }
+            }
+            action[QStringLiteral("junctionGuidance")] = g;
+            actions[i] = action;
+            break;
+        }
+    }
+}
+
 // Google-style encoded polyline with 6 decimal places (Valhalla's shape format).
 QVariantList decodePolyline6(const QString &enc)
 {
@@ -337,9 +406,12 @@ QVariantList ItineraryParser::parseRoutes(const QJsonObject &root, const QString
             base += sum.contains(QStringLiteral("baseDuration")) ? sum.value(QStringLiteral("baseDuration")).toInt() : d;
             length += sum.value(QStringLiteral("length")).toInt();
             const QVariantList c = decodeCoords(s.value(QStringLiteral("polyline")).toString());
-            const QVariantList aLocal = parseActions(s.value(QStringLiteral("actions")).toArray());
-            const QVariantList a = parseActions(s.value(QStringLiteral("actions")).toArray(), pointOffset);
+            QVariantList aLocal = parseActions(s.value(QStringLiteral("actions")).toArray());
+            QVariantList a = parseActions(s.value(QStringLiteral("actions")).toArray(), pointOffset);
             if (mode == QLatin1String("car")) {
+                const auto rich = s.value(QStringLiteral("turnByTurnActions")).toArray();
+                enrichActions(aLocal, rich, 0);
+                enrichActions(a, rich, pointOffset);
                 traffic.append(trafficSegments(s, c.size(), pointOffset));
                 speedLimits.append(speedLimitSegments(s, c.size(), pointOffset));
                 tollStretches(s, &tollOrder, &tollSegs);

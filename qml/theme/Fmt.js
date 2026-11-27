@@ -129,7 +129,7 @@ function turnIcon(action, direction) {
 // from the action type (ramp / exit) and from the road named in the text
 // ("... onto A100 (Stadtring)", "... take exit 10 toward Potsdam onto A115").
 // Returns {highway, ref, exitNo, toward}.
-function roadSign(action, instruction) {
+function roadSign(action, instruction, guidance) {
     var text = (instruction || "").split(/\.\s/)[0]
     var ref = ""
     var m = /\b(?:onto|on)\s+((?:[AEM]\s?\d{1,3}|I-\d{1,3}|BAB\s?\d{1,3})(?:-[A-Z0-9]+)?)\b/.exec(text)
@@ -144,6 +144,13 @@ function roadSign(action, instruction) {
     m = /\btoward\s+(.+?)(?:\s+onto\s|$)/.exec(text)
     if (m)
         toward = m[1].split("/").slice(0, 2).join(" · ")
+    if (guidance) {
+        ref = guidance.ref || ref
+        exitNo = guidance.exitNo || exitNo
+        toward = guidance.destinations || toward
+        if (guidance.highway !== undefined)
+            return { highway: guidance.highway || action === "exit" || action === "ramp", ref: ref, exitNo: exitNo, toward: toward }
+    }
     return {
         highway: action === "ramp" || action === "exit" || ref.length > 0 || named,
         ref: ref, exitNo: exitNo, toward: toward

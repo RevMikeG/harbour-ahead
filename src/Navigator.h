@@ -35,6 +35,7 @@ class Navigator : public QObject
     Q_PROPERTY(QString maneuverAction READ maneuverAction NOTIFY maneuverChanged)
     Q_PROPERTY(QString maneuverDirection READ maneuverDirection NOTIFY maneuverChanged)
     Q_PROPERTY(QString instruction READ instruction NOTIFY maneuverChanged)
+    Q_PROPERTY(QVariantMap junctionGuidance READ junctionGuidance NOTIFY maneuverChanged)
     Q_PROPERTY(qreal distanceToManeuver READ distanceToManeuver NOTIFY maneuverChanged)
 
     Q_PROPERTY(bool hasThen READ hasThen NOTIFY maneuverChanged)
@@ -100,6 +101,7 @@ public:
     QString maneuverAction() const;
     QString maneuverDirection() const;
     QString instruction() const;
+    QVariantMap junctionGuidance() const;
     qreal distanceToManeuver() const { return m_distanceToManeuver; }
 
     bool hasThen() const { return m_hasThen; }
@@ -194,6 +196,7 @@ private:
         QString action;
         QString direction;
         QString instruction;
+        QVariantMap junctionGuidance;
         int duration = 0;      // seconds of the segment that FOLLOWS this maneuver
         qreal distanceAlong = 0;  // metres from the route start to this maneuver
     };

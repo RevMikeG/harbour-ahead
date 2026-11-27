@@ -78,6 +78,12 @@ QString Navigator::instruction() const
     return (m_stepIndex >= 0 && m_stepIndex < m_maneuvers.size()) ? m_maneuvers[m_stepIndex].instruction : QString();
 }
 
+QVariantMap Navigator::junctionGuidance() const
+{
+    return (m_mode == QLatin1String("car") && m_stepIndex >= 0 && m_stepIndex < m_maneuvers.size())
+            ? m_maneuvers[m_stepIndex].junctionGuidance : QVariantMap();
+}
+
 QString Navigator::thenAction() const
 {
     const int i = m_stepIndex + 1;
@@ -137,6 +143,7 @@ void Navigator::rebuildFromItinerary(const QVariantMap &itinerary)
         m.action = a.value(QStringLiteral("action")).toString();
         m.direction = a.value(QStringLiteral("direction")).toString();
         m.instruction = a.value(QStringLiteral("instruction")).toString();
+        m.junctionGuidance = a.value(QStringLiteral("junctionGuidance")).toMap();
         m.duration = a.value(QStringLiteral("duration")).toInt();
         int offset = a.value(QStringLiteral("offset")).toInt();
         if (!m_cumDist.isEmpty()) {

@@ -138,7 +138,7 @@ Item {
     // card. Motorway ramps and exits get the blue motorway-sign look.
     readonly property bool turnCard: onFootOrWheels && Navigator.state === "guiding" && !Navigator.rerouting
     readonly property real cardSide: Math.max(104 * M.dp, Math.min(240 * M.dp, Math.min(width, height) * 0.36))
-    readonly property var roadSign: Fmt.roadSign(Navigator.maneuverAction, Navigator.instruction)
+    readonly property var roadSign: Fmt.roadSign(Navigator.maneuverAction, Navigator.instruction, Navigator.junctionGuidance)
     readonly property bool motorway: turnCard && Navigator.mode === "car" && roadSign.highway
 
     Rectangle {
@@ -223,11 +223,14 @@ Item {
                 spacing: 1
                 MText {
                     visible: root.motorway && (root.roadSign.ref !== "" || root.roadSign.exitNo !== "")
+                             || (Navigator.junctionGuidance.roundaboutExit || 0) > 0
                     width: parent.width
                     font.pixelSize: root.cardSide * 0.115
                     font.weight: M.weightSemiBold
                     color: "#ffffff"
-                    text: (root.roadSign.exitNo !== "" ? qsTr("Exit %1").arg(root.roadSign.exitNo) : "")
+                    text: (Navigator.junctionGuidance.roundaboutExit || 0) > 0
+                          ? qsTr("Roundabout exit %1").arg(Navigator.junctionGuidance.roundaboutExit)
+                          : (root.roadSign.exitNo !== "" ? qsTr("Exit %1").arg(root.roadSign.exitNo) : "")
                           + (root.roadSign.exitNo !== "" && root.roadSign.ref !== "" ? " · " : "")
                           + root.roadSign.ref
                 }
@@ -236,12 +239,12 @@ Item {
                     font.pixelSize: root.cardSide * 0.085
                     color: Qt.rgba(1, 1, 1, 0.92)
                     wrapMode: Text.WordWrap
-                    maximumLineCount: root.motorway && root.roadSign.ref !== "" ? 2 : 3
+                    maximumLineCount: (root.motorway && root.roadSign.ref !== "") || (Navigator.junctionGuidance.roundaboutExit || 0) > 0 ? 2 : 3
                     elide: Text.ElideRight
                     // First sentence only; the full instruction is still spoken.
                     text: Navigator.mode === "transit" && Navigator.hurry
                           ? qsTr("Hurry — %1 departs in %2").arg(Navigator.lineName).arg(Fmt.duration(Navigator.secondsToDeparture))
-                          : (root.motorway && root.roadSign.toward !== "" ? root.roadSign.toward
+                          : (root.roadSign.toward !== "" && (root.motorway || (Navigator.junctionGuidance.roundaboutExit || 0) > 0) ? root.roadSign.toward
                                                                          : (Navigator.instruction || "").split(". ")[0])
                 }
             }

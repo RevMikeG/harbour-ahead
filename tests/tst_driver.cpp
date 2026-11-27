@@ -30,6 +30,7 @@ private slots:
     // --- ItineraryParser -----------------------------------------------
     void parser_routeActionOffsetsAreFlattenedAcrossSections();
     void parser_legActionOffsetsStayLocal();
+    void parser_structuredJunctionGuidance();
     void parser_timeTextExtractsHHMM();
     void parser_carTrafficDelayIsDurationMinusBase();
 
@@ -207,6 +208,36 @@ void TstDriver::parser_routeActionOffsetsAreFlattenedAcrossSections()
     const QVariantList leg2Actions = legs[1].toMap().value(QStringLiteral("actions")).toList();
     // Per-leg actions stay leg-local: unlike the flattened list above, this must stay 0.
     QCOMPARE(leg2Actions[0].toMap().value(QStringLiteral("offset")).toInt(), 0);
+}
+
+void TstDriver::parser_structuredJunctionGuidance()
+{
+    const auto actions = makeActions({{QStringLiteral("depart"), 0}, {QStringLiteral("exit"), 1},
+                                     {QStringLiteral("roundaboutEnter"), 2}, {QStringLiteral("roundaboutExit"), 3}});
+    QJsonObject s = makeSection(QStringLiteral("vehicle"), 52, 13, 52.1, 13.1, 300, 1000, actions);
+    s[QStringLiteral("turnByTurnActions")] = QJsonDocument::fromJson(R"json([
+        {"action":"exit","offset":1,"currentRoad":{"type":"highway"},"exitSign":{"number":[{"value":"17"}]},
+         "signpost":{"labels":[{"routeNumber":{"value":"A56"}},{"name":{"value":"Whitefield"}},{"name":{"value":"Prestwich"}}]}},
+        {"action":"roundaboutEnter","offset":2},
+        {"action":"roundaboutExit","offset":3,"exit":3,"roundaboutAngle":-244}
+    ])json").array();
+    QJsonObject route;
+    route[QStringLiteral("sections")] = QJsonArray{s};
+    QJsonObject root;
+    root[QStringLiteral("routes")] = QJsonArray{route};
+    const auto items = ItineraryParser::parseRoutes(root, QStringLiteral("car"));
+    QCOMPARE(items.size(), 1);
+    const auto parsed = items.first().toMap().value(QStringLiteral("actions")).toList();
+    QCOMPARE(parsed.size(), 4);
+    QVERIFY(!parsed.at(0).toMap().contains(QStringLiteral("junctionGuidance")));
+    const auto exit = parsed.at(1).toMap().value(QStringLiteral("junctionGuidance")).toMap();
+    QCOMPARE(exit.value(QStringLiteral("exitNo")).toString(), QStringLiteral("17"));
+    QCOMPARE(exit.value(QStringLiteral("ref")).toString(), QStringLiteral("A56"));
+    QCOMPARE(exit.value(QStringLiteral("destinations")).toString(), QStringLiteral("Whitefield · Prestwich"));
+    QVERIFY(exit.value(QStringLiteral("highway")).toBool());
+    const auto entry = parsed.at(2).toMap().value(QStringLiteral("junctionGuidance")).toMap();
+    QCOMPARE(entry.value(QStringLiteral("roundaboutExit")).toInt(), 3);
+    QCOMPARE(entry.value(QStringLiteral("roundaboutAngle")).toDouble(), -244.0);
 }
 
 void TstDriver::parser_legActionOffsetsStayLocal()

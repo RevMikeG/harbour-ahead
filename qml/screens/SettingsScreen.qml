@@ -98,13 +98,13 @@ Item {
             MText { variant: "caption"; color: M.inkMuted; text: qsTr("Driving route provider") }
             Row {
                 spacing: M.spacingS
-                PrimaryButton {
-                    text: qsTr("HERE")
+                Chip {
+                    label: qsTr("HERE")
                     filled: AppSettings.drivingProvider === "here"
                     onClicked: AppSettings.drivingProvider = "here"
                 }
-                PrimaryButton {
-                    text: qsTr("TomTom")
+                Chip {
+                    label: qsTr("TomTom")
                     filled: AppSettings.drivingProvider === "tomtom"
                     onClicked: AppSettings.drivingProvider = "tomtom"
                 }

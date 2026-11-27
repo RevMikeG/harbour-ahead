@@ -3,7 +3,7 @@ Type=Application
 X-Nemo-Application-Type=silica-qt5
 Icon=harbour-driver
 Exec=harbour-driver
-Name=Driver
+Name=Ahead
 
 [X-Sailjail]
 OrganizationName=org.driver

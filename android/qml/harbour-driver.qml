@@ -9,7 +9,7 @@ ApplicationWindow {
     visible: true
     width: 1000
     height: 700
-    title: "Driver"
+    title: "Ahead"
 
     AppRoot {
         id: appRoot

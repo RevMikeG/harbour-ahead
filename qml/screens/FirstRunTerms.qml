@@ -18,7 +18,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             variant: "title"
-            text: qsTr("Welcome to Driver")
+            text: qsTr("Welcome to Ahead")
         }
 
         MText {
@@ -26,7 +26,7 @@ Item {
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
             color: M.inkMuted
-            text: qsTr("Driver plans trips using HERE's routing, transit and map services. By continuing, you agree to HERE's End User Terms and Privacy Policy, which apply once you add your own HERE API key in Settings.")
+            text: qsTr("Ahead uses OpenFreeMap and optional HERE and TomTom services. HERE's terms and privacy policy apply when using your HERE key; TomTom's terms apply when using your TomTom key.")
         }
 
         Row {

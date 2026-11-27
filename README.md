@@ -1,37 +1,36 @@
-# Driver
+# Ahead
 
-Driver is an independent, unofficial trip planner for
+Ahead 0.9.0 is a modified fork of [Driver](https://github.com/defecador/harbour-driver). The internal package and configuration identifiers remain unchanged for upgrade compatibility.
+
+Ahead is an independent, unofficial trip planner for
 Sailfish OS, in the spirit of Google's HERE WeGo: plan trips by car (with
 live traffic), public transport, bike and on foot.
 
-Driver is not affiliated with or endorsed by HERE Global B.V. It uses HERE's
+Ahead is not affiliated with or endorsed by HERE Global B.V. It uses HERE's
 routing, transit, search and map APIs, but ships no HERE branding, icons or
 artwork of its own.
 
 ## Status
 
-Milestone 1: trip planning end to end (search, directions, route and transit
-details). Turn-by-turn navigation is not implemented yet.
+Development release 0.9.0: turn-by-turn navigation, optional TomTom driving routing and lane guidance, selectable OpenFreeMap vector backgrounds with custom day/night palettes, and magenta route highlighting. Proactive traffic rerouting is not yet implemented.
 
 ## Getting a HERE API key
 
-Driver needs your own [HERE](https://developer.here.com) API key to fetch
+Ahead needs your own [HERE](https://developer.here.com) API key to fetch
 routes, transit itineraries, search results and map tiles:
 
 1. Create a free HERE Developer account.
 2. Create a REST API key (the free tier is generous enough for personal use).
-3. Open Driver → Settings → paste the key → **Test key**.
+3. Open Ahead → Settings → paste the key → **Test key**.
 
-Without a key, Driver still runs: the map falls back to
-[OpenFreeMap](https://openfreemap.org) / OpenStreetMap, but search, routing
-and transit are unavailable.
+[OpenFreeMap](https://openfreemap.org) / OpenStreetMap is the default map background and does not require an API key. HERE remains necessary for search and transit. Enter a TomTom API key in Settings and select TomTom for optional car routing. HERE traffic tiles are optional.
 
 ## Building
 
 Requires the [Sailfish OS SDK](https://sailfishos.org/wiki/Application_SDK)
 and, on the target device, the
 [`mapboxgl-qml`](https://github.com/rinigus/mapbox-gl-qml) package from
-[Chum](https://openrepos.net/content/chum). Without it, Driver still starts
+[Chum](https://openrepos.net/content/chum). Without it, Ahead still starts
 and shows a "map unavailable" placeholder.
 
 ```bash

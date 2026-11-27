@@ -117,7 +117,7 @@ int main(int argc, char *argv[])
         for (const QQmlError &e : view->errors())
             qWarning("QML load error: %s", qPrintable(e.toString()));
     }
-    view->setTitle(QStringLiteral("Driver"));
+    view->setTitle(QStringLiteral("Ahead"));
     view->show();
 
     if (!devGrab.isEmpty())

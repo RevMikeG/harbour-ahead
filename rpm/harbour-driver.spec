@@ -1,10 +1,10 @@
 Name:       harbour-driver
 
-Summary:    Driver trip planner
-Version:    0.8.3
+Summary:    Ahead navigation and trip planner
+Version:    0.9.0
 Release:    1
 License:    GPLv3
-URL:        https://example.org/harbour-driver
+URL:        https://github.com/RevMikeG/harbour-driver
 Source0:    %{name}-%{version}.tar.bz2
 Requires:   sailfishsilica-qt5 >= 0.10.9
 Requires:   qt5-qtpositioning
@@ -21,7 +21,7 @@ BuildRequires:  pkgconfig(Qt5Test)
 BuildRequires:  desktop-file-utils
 
 %description
-WeGo-style trip planner for Sailfish OS
+Ahead navigation and multimodal trip planning for Sailfish OS, forked from Driver.
 
 %package fixtures
 Summary:    Sample HERE API responses for %{name} UI development and screenshots

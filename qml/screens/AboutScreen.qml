@@ -27,7 +27,7 @@ Item {
             MText {
                 anchors.centerIn: parent
                 variant: "subtitle"
-                text: qsTr("About Driver")
+                text: qsTr("About Ahead")
             }
         }
         Divider { width: parent.width }
@@ -48,7 +48,7 @@ Item {
                 MText {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: qsTr("Driver is an independent, unofficial trip planner for Sailfish OS. Version %1.").arg(AppTools.appVersion)
+                    text: qsTr("Ahead is an independent navigation and trip planner for Sailfish OS. Version %1. Based on Driver by defecador.").arg(AppTools.appVersion)
                 }
 
                 MText { variant: "subtitle"; text: qsTr("Support") }
@@ -56,7 +56,7 @@ Item {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     color: M.inkMuted
-                    text: qsTr("If you like it, you can thank me with a coffee 🙂")
+                    text: qsTr("Support the original Driver developer:")
                 }
                 Item {
                     width: coffeeLink.width
@@ -78,13 +78,13 @@ Item {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     color: M.inkMuted
-                    text: qsTr("Routing, transit, search and map tiles © HERE. Use of the HERE services is subject to HERE's End User Terms and Privacy Policy.")
+                    text: qsTr("HERE routing, transit, search and optional map and traffic tiles © HERE, subject to HERE's terms and privacy policy. Optional TomTom driving routing and lane guidance © TomTom, subject to TomTom's terms.")
                 }
                 MText {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     color: M.inkMuted
-                    text: qsTr("When no HERE key is set, the map falls back to OpenFreeMap / OpenStreetMap contributors. The 3D driving view uses OpenFreeMap vector tiles, and the greenest cycling route is calculated by Valhalla (FOSSGIS) from OpenStreetMap data © OpenStreetMap contributors.")
+                    text: qsTr("OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors. The greenest cycling route is calculated by Valhalla (FOSSGIS) from OpenStreetMap data.")
                 }
 
                 MText {
@@ -107,7 +107,7 @@ Item {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     color: M.inkMuted
-                    text: qsTr("Driver is free software, released under the GNU General Public License v3.0.")
+                    text: qsTr("Ahead is a modified fork of Driver (github.com/defecador/harbour-driver), licensed under GNU GPL v3.0 or later. Source: github.com/RevMikeG/harbour-driver.")
                 }
 
                 Item { width: 1; height: M.spacingM }

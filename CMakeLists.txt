@@ -1,7 +1,7 @@
 # Qt 6 build of Driver: Android (the APK) and desktop (for development).
 # The Sailfish OS package is built with harbour-driver.pro instead.
 cmake_minimum_required(VERSION 3.21)
-project(driver VERSION 0.8.3 LANGUAGES CXX)
+project(driver VERSION 0.9.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -96,5 +96,5 @@ if(ANDROID)
         QT_ANDROID_COMPILE_SDK_VERSION 34
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_VERSION_NAME ${PROJECT_VERSION}
-        QT_ANDROID_VERSION_CODE 803)
+        QT_ANDROID_VERSION_CODE 900)
 endif()

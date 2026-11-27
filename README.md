@@ -184,6 +184,8 @@ The following features are planned, not available in 0.9.0:
 - TomTom traffic overlay and investigation of route speed-limit support.
 - Further navigation polish, testing and release packaging.
 - **1.0.0 target:** first stable public release, subject to testing and service licence review.
+- **1.x target:** downloadable regional OpenStreetMap-based maps for use without a network connection, with local storage management, updates and a clear offline-map indicator. Download infrastructure and tile licensing must be suitable for bulk/offline use; the public OpenFreeMap endpoint must not be assumed to support bulk downloads.
+- **2.0 target:** full offline driving route calculation and off-route recalculation using downloaded regional routing data and an on-device routing engine. Retain HERE and TomTom as optional online providers for live traffic and connected navigation. Offline destination search is also a goal, subject to storage and engine feasibility.
 
 Versions and scope may change as development progresses.
 

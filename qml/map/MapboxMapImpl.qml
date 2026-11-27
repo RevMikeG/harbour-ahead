@@ -10,7 +10,7 @@ Item {
     id: root
     anchors.fill: parent
 
-    property real zoomLevel: 13
+    property real zoomLevel: 2
     property bool ready: false
 
     signal mapClicked(var coordinate)
@@ -287,7 +287,7 @@ Item {
     MapboxMap {
         id: map
         anchors.fill: parent
-        center: QtPositioning.coordinate(52.52, 13.405)
+        center: QtPositioning.coordinate(0, 0)
         zoomLevel: root.zoomLevel
         minimumZoomLevel: 2
         maximumZoomLevel: 21.5

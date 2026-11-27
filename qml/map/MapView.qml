@@ -36,6 +36,8 @@ Item {
     property real mySpeed: -1
     property real myHeading: -1
     property bool _autoFollowDone: false
+    property double _lastLocationSavedMs: 0
+    property var _startupLocation: AppSettings.lastLocation()
     property int _fastFixes: 0
     property real _slowSinceMs: 0
     property real _lastFixMs: 0
@@ -452,6 +454,14 @@ Item {
             var fixIsUsable = root.hasFix && accuracy >= 0 && accuracy <= root.maxFixAccuracy
             if (!fixIsUsable || root.simulating)
                 return
+            // Persist only real, usable fixes. Never turn a cached coordinate
+            // into a live GPS fix or save simulated journeys.
+            var nowMs = new Date().getTime()
+            if (!AppTools.fixtures && AppTools.devScreen === ""
+                    && (root._lastLocationSavedMs === 0 || nowMs - root._lastLocationSavedMs >= 5000)) {
+                AppSettings.rememberLocation(root.myLat, root.myLng)
+                root._lastLocationSavedMs = nowMs
+            }
             // First good fix after launch: show where we are and keep following.
             if (!root._autoFollowDone) {
                 root._autoFollowDone = true
@@ -499,7 +509,15 @@ Item {
         source: "MapboxMapImpl.qml"
         asynchronous: false
         onStatusChanged: {
-            if (status === Loader.Ready) root.applyStyle()
+            if (status === Loader.Ready) {
+                root.applyStyle()
+                if (root.hasFix && root.fixAccuracy >= 0 && root.fixAccuracy <= root.maxFixAccuracy)
+                    root.centerOnMe()
+                else if (AppTools.devScreen === "" && root._startupLocation.lat !== undefined) {
+                    item.setCenter(root._startupLocation.lat, root._startupLocation.lng)
+                    item.setZoom(15)
+                }
+            }
         }
         Connections {
             target: mapLoader.item

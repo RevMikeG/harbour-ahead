@@ -76,6 +76,8 @@ public:
     void setTermsAccepted(bool a);
     QString lang() const;
 
+    Q_INVOKABLE QVariantMap lastLocation() const;
+    Q_INVOKABLE void rememberLocation(double lat, double lng);
     Q_INVOKABLE void addRecent(const QVariantMap &place);
     Q_INVOKABLE void clearRecents();
     Q_INVOKABLE void addSavedPlace(const QVariantMap &place);

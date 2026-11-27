@@ -1,6 +1,7 @@
 #include "AppSettings.h"
 
 #include <QLocale>
+#include <QGeoCoordinate>
 #include <QStandardPaths>
 
 #if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
@@ -15,6 +16,34 @@ AppSettings::AppSettings(QObject *parent)
     , m_s(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + QStringLiteral("/settings.conf"),
           QSettings::IniFormat)
 {
+}
+
+QVariantMap AppSettings::lastLocation() const
+{
+    const QVariantMap p = m_s.value(QStringLiteral("map/lastLocation")).toMap();
+    if (!p.contains(QStringLiteral("lat")) || !p.contains(QStringLiteral("lng")))
+        return QVariantMap();
+    bool latOk = false, lngOk = false;
+    const double lat = p.value(QStringLiteral("lat")).toDouble(&latOk);
+    const double lng = p.value(QStringLiteral("lng")).toDouble(&lngOk);
+    return latOk && lngOk && QGeoCoordinate(lat, lng).isValid() ? p : QVariantMap();
+}
+
+void AppSettings::rememberLocation(double lat, double lng)
+{
+    if (!QGeoCoordinate(lat, lng).isValid())
+        return;
+    const QVariantMap previous = lastLocation();
+    if (!previous.isEmpty() &&
+            QGeoCoordinate(previous.value(QStringLiteral("lat")).toDouble(),
+                           previous.value(QStringLiteral("lng")).toDouble())
+                    .distanceTo(QGeoCoordinate(lat, lng)) < 10.0)
+        return;
+    QVariantMap p;
+    p.insert(QStringLiteral("lat"), lat);
+    p.insert(QStringLiteral("lng"), lng);
+    m_s.setValue(QStringLiteral("map/lastLocation"), p);
+    m_s.sync();
 }
 
 QString AppSettings::tomtomApiKey() const { return m_s.value(QStringLiteral("tomtom/apiKey")).toString().trimmed(); }

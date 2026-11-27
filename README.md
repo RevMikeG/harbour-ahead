@@ -20,6 +20,7 @@ Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver
 - Experimental TomTom lane guidance within 750 metres of the relevant lane section, when the provider supplies usable lane data.
 - Visual driving maneuver banner limited to the next two miles, except when off route.
 - Free-drive mode, without a planned destination.
+- Restore the last reliable GPS location on startup, without treating it as a live fix.
 - Offline road-sign data packs for supported areas, with configurable warnings.
 - Metric or imperial units, system/day/night themes and classic or new interface styles.
 

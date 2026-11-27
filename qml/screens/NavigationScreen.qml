@@ -545,7 +545,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: 96 * M.dp
+        height: (Navigator.mode === "car" ? 136 : 96) * M.dp
         radius: M.radiusSheet
         visible: Navigator.state !== "arrived" && Navigator.state !== "error"
 

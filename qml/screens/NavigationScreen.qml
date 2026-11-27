@@ -138,8 +138,12 @@ Item {
     // card. Motorway ramps and exits get the blue motorway-sign look.
     readonly property bool turnCard: onFootOrWheels && Navigator.state === "guiding" && !Navigator.rerouting
     readonly property real cardSide: Math.max(104 * M.dp, Math.min(240 * M.dp, Math.min(width, height) * 0.36))
+    readonly property bool driving: Navigator.mode === "car"
+    readonly property real drivingText: Math.max(22 * M.dp, cardSide * 0.17)
+    readonly property real drivingCardWidth: Math.min(width - 2 * M.spacingS, Math.max(cardSide, width - 72 * M.dp))
     readonly property var roadSign: Fmt.roadSign(Navigator.maneuverAction, Navigator.instruction, Navigator.junctionGuidance)
-    readonly property bool motorway: turnCard && Navigator.mode === "car" && roadSign.highway
+    readonly property bool motorway: turnCard && driving && roadSign.highway
+        && !/^A\d+(?![0-9])$/.test(roadSign.ref || "")
     readonly property bool distantManeuver: turnCard && Navigator.mode === "car"
         && Navigator.distanceToManeuver > 3218.688 && !Navigator.offRoute
     readonly property var laneData: Navigator.upcomingLanes
@@ -164,9 +168,9 @@ Item {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.margins: M.spacingS
-        width: root.turnCard ? root.cardSide
+        width: root.turnCard ? (root.driving ? root.drivingCardWidth : root.cardSide)
                              : Math.min(root.width - 2 * M.spacingS, Math.max(root.cardSide * 2, 300 * M.dp))
-        height: !visible ? 0 : root.turnCard ? Math.max(root.cardSide, turnDistance.y + turnDistance.height + instructionColumn.implicitHeight + turnContent.pad) : Math.max(80 * M.dp, root.cardSide * 0.6)
+        height: !visible ? 0 : root.turnCard ? Math.max(root.driving ? 0 : root.cardSide, Math.max(turnIcon.y + turnIcon.height, turnDistance.y + turnDistance.height) + instructionColumn.implicitHeight + turnContent.pad) : Math.max(80 * M.dp, root.cardSide * 0.6)
         radius: M.restyled ? 0 : 12 * M.dp
         // Tints amber while off the planned route or hurrying for a
         // connection, green once it's time to get off, blue for motorway
@@ -222,10 +226,12 @@ Item {
                 id: turnDistance
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.top: turnIcon.bottom
+                anchors.top: root.driving ? turnIcon.top : turnIcon.bottom
                 anchors.margins: turnContent.pad
-                anchors.topMargin: 0
-                font.pixelSize: root.cardSide * 0.17
+                anchors.leftMargin: root.driving ? turnIcon.width + 2 * turnContent.pad : turnContent.pad
+                anchors.topMargin: root.driving ? turnIcon.height * 0.20 : 0
+                anchors.rightMargin: root.driving && Navigator.hasThen ? thenChip.width + 2 * turnContent.pad : turnContent.pad
+                font.pixelSize: root.driving ? root.drivingText : root.cardSide * 0.17
                 font.weight: M.weightSemiBold
                 color: "#ffffff"
                 text: Fmt.distance(Navigator.distanceToManeuver, AppSettings.units)
@@ -234,29 +240,30 @@ Item {
                 id: instructionColumn
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.top: turnDistance.bottom
+                anchors.top: root.driving ? turnIcon.bottom : turnDistance.bottom
                 anchors.margins: turnContent.pad
                 anchors.topMargin: 0
                 spacing: 1
                 MText {
-                    visible: root.motorway && (root.roadSign.ref !== "" || root.roadSign.exitNo !== "")
+                    visible: (root.driving || root.motorway) && (root.roadSign.ref !== "" || root.roadSign.exitNo !== "")
                              || (Navigator.junctionGuidance.roundaboutExit || 0) > 0
                     width: parent.width
-                    font.pixelSize: root.cardSide * 0.115
+                    font.pixelSize: root.driving ? root.drivingText : root.cardSide * 0.115
                     font.weight: M.weightSemiBold
                     color: "#ffffff"
                     text: (Navigator.junctionGuidance.roundaboutExit || 0) > 0
-                          ? qsTr("Exit %1").arg(Navigator.junctionGuidance.roundaboutExit)
+                          ? qsTr("Exit %1").arg(Navigator.junctionGuidance.roundaboutExit) + (root.roadSign.ref ? " · " + root.roadSign.ref : "")
                           : (root.roadSign.exitNo !== "" ? qsTr("Exit %1").arg(root.roadSign.exitNo) : "")
                           + (root.roadSign.exitNo !== "" && root.roadSign.ref !== "" ? " · " : "")
                           + root.roadSign.ref
                 }
                 MText {
                     width: parent.width
-                    font.pixelSize: root.cardSide * 0.085
-                    color: Qt.rgba(1, 1, 1, 0.92)
-                    wrapMode: Text.WordWrap
-                    maximumLineCount: (root.motorway && root.roadSign.ref !== "") || (Navigator.junctionGuidance.roundaboutExit || 0) > 0 ? 2 : 3
+                    font.pixelSize: root.driving ? root.drivingText : root.cardSide * 0.085
+                    font.weight: root.driving ? M.weightSemiBold : M.weightRegular
+                    color: "#ffffff"
+                    wrapMode: Text.Wrap
+                    maximumLineCount: root.driving ? 3 : (root.motorway && root.roadSign.ref !== "") || (Navigator.junctionGuidance.roundaboutExit || 0) > 0 ? 2 : 3
                     elide: Text.ElideRight
                     // First sentence only; the full instruction is still spoken.
                     text: Navigator.mode === "transit" && Navigator.hurry
@@ -276,6 +283,7 @@ Item {
             spacing: 0
             MText {
                 anchors.horizontalCenter: parent.horizontalCenter
+                visible: !root.driving
                 font.pixelSize: root.cardSide * 0.08
                 color: Qt.rgba(1, 1, 1, 0.85)
                 text: qsTr("Then")
@@ -283,7 +291,7 @@ Item {
             Icon {
                 anchors.horizontalCenter: parent.horizontalCenter
                 name: Fmt.turnIcon(Navigator.thenAction, Navigator.thenDirection)
-                size: root.cardSide * 0.2
+                size: root.driving ? root.drivingText * 1.25 : root.cardSide * 0.2
                 color: "#ffffff"
             }
         }
@@ -437,20 +445,12 @@ Item {
         readonly property real room: root.width - (banner.x + banner.width) - M.spacingS
                                      - (44 * M.dp + 2 * M.spacingM)
         readonly property bool beside: room >= 124 * M.dp
-        compact: room < 230 * M.dp
+        compact: root.driving || room < 230 * M.dp
+        minimumTextSize: root.driving ? root.drivingText : 0
         x: beside ? banner.x + banner.width + M.spacingS : M.spacingM
         y: beside ? banner.y : muteButton.y + muteButton.height + M.spacingS
         z: 5
         visible: Navigator.mode === "car" && Navigator.state !== "arrived" && RoadAlerts.kind !== ""
-    }
-
-    // Posted speed limit of the road, lower left above the trip bar.
-    SpeedLimitSign {
-        anchors.left: parent.left
-        anchors.bottom: bottomBar.top
-        anchors.margins: M.spacingM
-        visible: Navigator.mode === "car" && Navigator.state !== "arrived" && RoadAlerts.speedLimit > 0
-                 && AppSettings.speedLimitSign
     }
 
     // Closer/further slider for the 3D driving view (top = closer).
@@ -562,7 +562,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: (Navigator.mode === "car" ? (root.showLanes ? 172 : 136) : 96) * M.dp
+        height: root.driving ? drivingSummary.implicitHeight + 2 * M.spacingS + (root.showLanes ? laneRow.height + M.spacingS : 0) : 96 * M.dp
         radius: M.radiusSheet
         visible: Navigator.state !== "arrived" && Navigator.state !== "error"
 
@@ -573,7 +573,7 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: M.spacingS
-            height: 44 * M.dp
+            height: Math.max(44 * M.dp, root.drivingText * 1.5)
             spacing: 3 * M.dp
             Repeater {
                 model: root.showLanes ? root.laneData : []
@@ -581,6 +581,7 @@ Item {
                     id: laneCell
                     property bool recommended: !!modelData.follow
                     property var arrows: modelData.directions
+                    property string followedDirection: modelData.follow || ""
                     width: (laneRow.width - Math.max(0, root.laneData.length - 1) * laneRow.spacing) / Math.max(1, root.laneData.length)
                     height: laneRow.height
                     radius: 5 * M.dp
@@ -592,8 +593,9 @@ Item {
                             model: laneCell.arrows
                             delegate: MText {
                                 text: root.laneArrow(modelData)
-                                font.pixelSize: Math.min(26 * M.dp, laneCell.width / Math.max(1, laneCell.arrows.length) * 0.85)
-                                color: laneCell.recommended ? "#ffffff" : M.inkMuted
+                                font.pixelSize: Math.min(root.drivingText * 1.4, laneCell.width / Math.max(1, laneCell.arrows.length) * 0.85)
+                                font.bold: modelData === laneCell.followedDirection
+                                color: laneCell.recommended ? (modelData === laneCell.followedDirection ? "#ffffff" : "#a3bed7") : M.inkMuted
                             }
                         }
                     }
@@ -601,9 +603,80 @@ Item {
             }
         }
 
+        Column {
+            id: drivingSummary
+            visible: root.driving
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.leftMargin: M.spacingM
+            anchors.rightMargin: M.spacingM
+            anchors.topMargin: M.spacingS + (root.showLanes ? laneRow.height + M.spacingS : 0)
+            spacing: M.spacingS
+            Row {
+                width: parent.width
+                spacing: M.spacingS
+                MText {
+                    width: (parent.width - parent.spacing) * 0.55
+                    font.pixelSize: root.drivingText
+                    font.bold: true
+                    wrapMode: Text.WordWrap
+                    text: Fmt.duration(Navigator.remainingSeconds)
+                }
+                MText {
+                    width: (parent.width - parent.spacing) * 0.45
+                    font.pixelSize: root.drivingText
+                    font.bold: true
+                    horizontalAlignment: Text.AlignRight
+                    text: Fmt.distance(Navigator.remainingDistance, AppSettings.units)
+                }
+            }
+            MText {
+                width: parent.width
+                font.pixelSize: root.drivingText
+                font.bold: true
+                text: qsTr("Arrive %1").arg(Navigator.arrivalText)
+            }
+            Row {
+                width: parent.width
+                spacing: M.spacingS
+                SpeedLimitSign {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(64 * M.dp, root.drivingText / 0.30)
+                }
+                MText {
+                    id: speedValue
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.pixelSize: root.drivingText
+                    font.bold: true
+                    text: Navigator.state === "guiding" && Navigator.currentSpeed >= 0
+                        ? Math.round(Navigator.currentSpeed * (AppSettings.units === "imperial" ? 2.236936 : 3.6))
+                          + (AppSettings.units === "imperial" ? " mph" : " km/h") : "—"
+                }
+                Item { width: Math.max(0, parent.width - (RoadAlerts.speedLimit > 0 && AppSettings.speedLimitSign ? Math.max(64 * M.dp, root.drivingText / 0.30) + parent.spacing : 0) - speedClose.width - speedValue.width - 2 * parent.spacing); height: 1 }
+                RoundIconButton {
+                    id: speedClose
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "close"
+                    bg: M.bad
+                    iconColor: "#ffffff"
+                    onClicked: root.closed()
+                }
+            }
+            MText {
+                visible: Navigator.plannedTrafficDelay > 0
+                width: parent.width
+                font.pixelSize: root.drivingText
+                font.bold: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Planned delay +%1").arg(Fmt.duration(Navigator.plannedTrafficDelay))
+            }
+        }
+
         Row {
+            visible: !root.driving
             anchors.fill: parent
-            anchors.topMargin: root.showLanes ? laneRow.height + 2 * M.spacingS : 0
+            anchors.topMargin: 0
             anchors.leftMargin: M.spacingM
             anchors.rightMargin: M.spacingM
 
@@ -627,21 +700,7 @@ Item {
                           + (Navigator.stopCount > 0 ? qsTr("Via %1 · ").arg(Navigator.stops[0].title || qsTr("stop")) : "")
                           + qsTr("Arrive ") + Navigator.arrivalText
                 }
-                MText {
-                    visible: Navigator.mode === "car"
-                    width: parent.width
-                    variant: "caption"
-                    color: M.inkMuted
-                    text: Navigator.routingProvider + (Navigator.plannedTrafficDelay > 0
-                        ? " · " + qsTr("Traffic at planning: +%1").arg(Fmt.duration(Navigator.plannedTrafficDelay)) : "")
-                }
-                MText {
-                    visible: Navigator.mode === "car" && Navigator.state === "guiding"
-                    variant: "subtitle"
-                    text: Navigator.currentSpeed >= 0
-                        ? Math.round(Navigator.currentSpeed * (AppSettings.units === "imperial" ? 2.236936 : 3.6))
-                          + (AppSettings.units === "imperial" ? " mph" : " km/h") : "—"
-                }
+
             }
 
             RoundIconButton {

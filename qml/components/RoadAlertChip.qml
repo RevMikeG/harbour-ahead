@@ -13,6 +13,7 @@ Card {
     property int maxspeed: RoadAlerts.maxspeed
     // Sign and distance only, for narrow spaces.
     property bool compact: false
+    property real minimumTextSize: 0
 
     readonly property real s: 46 * M.dp
     readonly property string label: kind === "stop" ? qsTr("Stop sign")
@@ -134,6 +135,8 @@ Card {
             visible: root.compact
             anchors.verticalCenter: parent.verticalCenter
             variant: "subtitle"
+            font.pixelSize: Math.max(M.sizeSubtitle, root.minimumTextSize)
+            font.bold: root.minimumTextSize > 0
             text: Fmt.distance(root.distance, AppSettings.units)
         }
     }

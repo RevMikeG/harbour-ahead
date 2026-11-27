@@ -1,6 +1,7 @@
 // Entry point for the Qt 6 builds (Android, and desktop for development).
 // The Sailfish build uses main.cpp.
 #include <QFontDatabase>
+#include <QVariant>
 #include <QGuiApplication>
 #include <QLocationPermission>
 #include <QQmlApplicationEngine>
@@ -87,6 +88,7 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     QQmlContext *ctx = engine.rootContext();
     ctx->setContextProperty(QStringLiteral("AppSettings"), &settings);
+    ctx->setContextProperty(QStringLiteral("ScoutMatcher"), QVariant::fromValue(static_cast<QObject *>(nullptr)));
     ctx->setContextProperty(QStringLiteral("TripPlanner"), &planner);
     ctx->setContextProperty(QStringLiteral("SearchController"), &search);
     ctx->setContextProperty(QStringLiteral("Navigator"), &navigator);

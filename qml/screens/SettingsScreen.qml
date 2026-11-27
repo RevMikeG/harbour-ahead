@@ -200,6 +200,26 @@ Item {
                 }
             }
 
+            Item {
+                width: parent.width
+                height: visible ? 56 * M.dp : 0
+                visible: !!ScoutMatcher
+                MText {
+                    anchors.left: parent.left
+                    anchors.right: scoutSwitch.left
+                    anchors.rightMargin: M.spacingS
+                    anchors.verticalCenter: parent.verticalCenter
+                    wrapMode: Text.WordWrap
+                    text: qsTr("OSM Scout Server road matching")
+                }
+                SwitchM {
+                    id: scoutSwitch
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    checked: AppSettings.scoutMatching
+                    onToggled: AppSettings.scoutMatching = checked
+                }
+            }
             MText {
                 width: parent.width
                 variant: "caption"

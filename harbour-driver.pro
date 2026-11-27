@@ -3,7 +3,7 @@
 TARGET = harbour-driver
 
 CONFIG += sailfishapp c++14
-QT += network positioning dbus
+QT += network positioning
 
 VERSION = 0.8.3
 DEFINES += APP_VERSION=\\\"$${VERSION}\\\"
@@ -27,7 +27,6 @@ SOURCES += \
     src/VoiceClips.cpp
 
 HEADERS += \
-    src/ScoutMatcher.h \
     src/AppTools.h \
     src/AppSettings.h \
     src/HereClient.h \

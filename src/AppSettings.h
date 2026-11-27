@@ -11,7 +11,6 @@ class AppSettings : public QObject
     Q_PROPERTY(QString hereApiKey READ hereApiKey WRITE setHereApiKey NOTIFY hereApiKeyChanged)
     Q_PROPERTY(bool hasHereKey READ hasHereKey NOTIFY hereApiKeyChanged)
     Q_PROPERTY(QString mapStyle READ mapStyle WRITE setMapStyle NOTIFY mapStyleChanged)
-    Q_PROPERTY(bool scoutMatching READ scoutMatching WRITE setScoutMatching NOTIFY scoutMatchingChanged)
     Q_PROPERTY(bool traffic READ traffic WRITE setTraffic NOTIFY trafficChanged)
     Q_PROPERTY(bool vibration READ vibration WRITE setVibration NOTIFY vibrationChanged)
     Q_PROPERTY(bool warnSigns READ warnSigns WRITE setWarnSigns NOTIFY warnSignsChanged)
@@ -37,8 +36,6 @@ public:
     bool hasHereKey() const { return !hereApiKey().isEmpty(); }
     QString mapStyle() const;
     void setMapStyle(const QString &s);
-    bool scoutMatching() const;
-    void setScoutMatching(bool on);
     bool traffic() const;
     void setTraffic(bool on);
     bool vibration() const;
@@ -75,7 +72,6 @@ public:
 signals:
     void hereApiKeyChanged();
     void mapStyleChanged();
-    void scoutMatchingChanged();
     void trafficChanged();
     void view3dChanged();
     void uiStyleChanged();

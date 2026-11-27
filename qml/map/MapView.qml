@@ -24,25 +24,6 @@ Item {
     // follows the position instead of sitting still.
     property bool navigating: false
     property bool simulating: false
-    readonly property bool scoutEnabled: !!ScoutMatcher && AppSettings.scoutMatching
-        && !simulating && (navigating ? Navigator.mode === "car" : freeDriving && followMe)
-    onScoutEnabledChanged: if (!scoutEnabled && ScoutMatcher) ScoutMatcher.reset()
-    Connections {
-        target: ScoutMatcher
-        onMatchedFix: {
-            if (!root.scoutEnabled || root.mySpeed < 1 || root.fixAccuracy < 0
-                    || new Date().getTime() - root._lastFixMs > 2000
-                    || QtPositioning.coordinate(rawLat, rawLng).distanceTo(
-                        QtPositioning.coordinate(root._lastFixLat, root._lastFixLng)) > 5)
-                return
-            // Do not replace an on-route HERE snap with a conflicting OSM road.
-            if (root.navigating && Navigator.snapped &&
-                    QtPositioning.coordinate(lat, lng).distanceTo(
-                        QtPositioning.coordinate(Navigator.snappedLat, Navigator.snappedLng)) > 15)
-                return
-            root.setFollowTarget(lat, lng, heading >= 0 ? heading : root.myHeading >= 0 ? root.myHeading : 0, root.mySpeed)
-        }
-    }
 
     // Free drive: without a destination the map follows the position, and
     // once the car moves at driving speed it tilts into the same heading-up
@@ -303,8 +284,6 @@ Item {
             }
             root.setFollowTarget(lat, lng, root.myHeading >= 0 ? root.myHeading : 0, root.mySpeed)
         }
-        if (root.scoutEnabled && root.mySpeed >= 1)
-            ScoutMatcher.update(lat, lng, accuracy, root.myHeading)
         RoadAlerts.updatePosition(lat, lng, root.mySpeed, heading, nowMs)
     }
 

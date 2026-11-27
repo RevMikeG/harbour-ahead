@@ -35,15 +35,6 @@ void AppSettings::setMapStyle(const QString &s)
     emit mapStyleChanged();
 }
 
-bool AppSettings::scoutMatching() const { return m_s.value(QStringLiteral("nav/scoutMatching"), true).toBool(); }
-void AppSettings::setScoutMatching(bool on)
-{
-    if (on == scoutMatching()) return;
-    m_s.setValue(QStringLiteral("nav/scoutMatching"), on);
-    m_s.sync();
-    emit scoutMatchingChanged();
-}
-
 bool AppSettings::traffic() const { return m_s.value(QStringLiteral("map/traffic"), true).toBool(); }
 void AppSettings::setTraffic(bool on)
 {

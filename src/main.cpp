@@ -25,7 +25,6 @@
 #include <QVariantMap>
 
 #include "AppSettings.h"
-#include "ScoutMatcher.h"
 #include "AppTools.h"
 #include "HereClient.h"
 #include "HereUrls.h"
@@ -80,7 +79,6 @@ int main(int argc, char *argv[])
     QQuickView *view = SailfishApp::createView();
 
     AppSettings settings;
-    ScoutMatcher scoutMatcher;
     HereClient client;
     if (fixtures)
         client.setFixtureDir(SailfishApp::pathTo(QStringLiteral("fixtures")).toLocalFile());
@@ -100,7 +98,6 @@ int main(int argc, char *argv[])
 
     QQmlContext *ctx = view->rootContext();
     ctx->setContextProperty(QStringLiteral("AppSettings"), &settings);
-    ctx->setContextProperty(QStringLiteral("ScoutMatcher"), &scoutMatcher);
     ctx->setContextProperty(QStringLiteral("TripPlanner"), &planner);
     ctx->setContextProperty(QStringLiteral("SearchController"), &search);
     ctx->setContextProperty(QStringLiteral("Navigator"), &navigator);

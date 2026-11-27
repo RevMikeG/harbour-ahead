@@ -15,6 +15,7 @@
 //              coordinates, stops[], actions[] }
 namespace ItineraryParser {
 
+QVariantList parseTomtom(const QJsonObject &root);
 QVariantList parseRoutes(const QJsonObject &root, const QString &mode);
 // Valhalla (OpenStreetMap) /route response -> the same itinerary shape (one result).
 QVariantList parseValhalla(const QJsonObject &root, const QString &mode);

@@ -24,6 +24,29 @@ QUrl make(const QString &base, QUrlQuery q, const QString &key)
 
 }
 
+QUrl HereUrls::tomtomRoute(const QString &key, LatLng from, LatLng to, const QString &lang,
+                           int alternatives, int courseDegrees)
+{
+    QUrl url(QStringLiteral("https://api.tomtom.com/routing/1/calculateRoute/") + coord(from)
+             + QLatin1Char(':') + coord(to) + QStringLiteral("/json"));
+    QUrlQuery q;
+    q.addQueryItem(QStringLiteral("key"), key);
+    q.addQueryItem(QStringLiteral("traffic"), QStringLiteral("true"));
+    q.addQueryItem(QStringLiteral("travelMode"), QStringLiteral("car"));
+    q.addQueryItem(QStringLiteral("routeType"), QStringLiteral("fastest"));
+    q.addQueryItem(QStringLiteral("instructionsType"), QStringLiteral("text"));
+    q.addQueryItem(QStringLiteral("language"), lang == QLatin1String("en") ? QStringLiteral("en-GB") : lang);
+    q.addQueryItem(QStringLiteral("sectionType"), QStringLiteral("traffic"));
+    q.addQueryItem(QStringLiteral("sectionType"), QStringLiteral("lanes"));
+    q.addQueryItem(QStringLiteral("instructionAnnouncementPoints"), QStringLiteral("all"));
+    q.addQueryItem(QStringLiteral("computeTravelTimeFor"), QStringLiteral("all"));
+    q.addQueryItem(QStringLiteral("maxAlternatives"), QString::number(alternatives));
+    if (courseDegrees >= 0 && courseDegrees < 360)
+        q.addQueryItem(QStringLiteral("vehicleHeading"), QString::number(courseDegrees));
+    url.setQuery(q);
+    return url;
+}
+
 QUrl HereUrls::autosuggest(const QString &key, const QString &text, LatLng at, const QString &lang, int limit)
 {
     QUrlQuery q;

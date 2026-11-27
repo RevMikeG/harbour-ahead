@@ -30,6 +30,7 @@ private slots:
     // --- ItineraryParser -----------------------------------------------
     void parser_routeActionOffsetsAreFlattenedAcrossSections();
     void parser_legActionOffsetsStayLocal();
+    void parser_tomtomRoute();
     void parser_structuredJunctionGuidance();
     void parser_timeTextExtractsHHMM();
     void parser_carTrafficDelayIsDurationMinusBase();
@@ -238,6 +239,30 @@ void TstDriver::parser_structuredJunctionGuidance()
     const auto entry = parsed.at(2).toMap().value(QStringLiteral("junctionGuidance")).toMap();
     QCOMPARE(entry.value(QStringLiteral("roundaboutExit")).toInt(), 3);
     QCOMPARE(entry.value(QStringLiteral("roundaboutAngle")).toDouble(), -244.0);
+}
+
+void TstDriver::parser_tomtomRoute()
+{
+    const auto root = QJsonDocument::fromJson(R"json({"routes":[{
+      "summary":{"lengthInMeters":200,"travelTimeInSeconds":40,"trafficDelayInSeconds":10,"noTrafficTravelTimeInSeconds":25},
+      "legs":[{"points":[{"latitude":53.8,"longitude":-1.55},{"latitude":53.801,"longitude":-1.55},{"latitude":53.802,"longitude":-1.55}]}],
+      "sections":[{"sectionType":"TRAFFIC","startPointIndex":0,"endPointIndex":1,"magnitudeOfDelay":3},
+        {"sectionType":"LANES","startPointIndex":0,"endPointIndex":1,"lanes":[{"directions":["LEFT"],"follow":"LEFT"},{"directions":["STRAIGHT"]}]}],
+      "guidance":{"instructions":[{"maneuver":"DEPART","pointIndex":0,"travelTimeInSeconds":0,"routeOffsetInMeters":0},
+      {"maneuver":"TURN_LEFT","pointIndex":1,"travelTimeInSeconds":15,"routeOffsetInMeters":100,"message":"Turn left"},
+      {"maneuver":"ARRIVE","pointIndex":2,"travelTimeInSeconds":40,"routeOffsetInMeters":200}]}
+    }]})json").object();
+    const auto routes = ItineraryParser::parseTomtom(root);
+    QCOMPARE(routes.size(), 1);
+    const auto it = routes.first().toMap();
+    QCOMPARE(it.value(QStringLiteral("provider")).toString(), QStringLiteral("tomtom"));
+    QCOMPARE(it.value(QStringLiteral("trafficDelay")).toInt(), 10);
+    QCOMPARE(it.value(QStringLiteral("laneSections")).toList().size(), 1);
+    QCOMPARE(it.value(QStringLiteral("traffic")).toList().size(), 1);
+    const auto actions = it.value(QStringLiteral("actions")).toList();
+    QCOMPARE(actions.size(), 3);
+    QCOMPARE(actions.at(1).toMap().value(QStringLiteral("duration")).toInt(), 25);
+    QCOMPARE(actions.at(1).toMap().value(QStringLiteral("direction")).toString(), QStringLiteral("left"));
 }
 
 void TstDriver::parser_legActionOffsetsStayLocal()

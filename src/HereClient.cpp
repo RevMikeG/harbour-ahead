@@ -56,12 +56,16 @@ QPointer<QNetworkReply> HereClient::send(const QUrl &url, const QByteArray &body
     connect(timeout, &QTimer::timeout, reply, &QNetworkReply::abort);
     timeout->start(20000);
 
-    connect(reply, &QNetworkReply::finished, this, [reply, cb]() {
+    connect(reply, &QNetworkReply::finished, this, [reply, cb, url]() {
         reply->deleteLater();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QJsonObject json = QJsonDocument::fromJson(reply->readAll()).object();
         if (reply->error() == QNetworkReply::OperationCanceledError) {
             cb(false, json, QCoreApplication::translate("HereClient", "Request timed out"));
+            return;
+        }
+        if (url.host() == QLatin1String("api.tomtom.com") && (reply->error() != QNetworkReply::NoError || status >= 400)) {
+            cb(false, json, QCoreApplication::translate("HereClient", "TomTom request failed (HTTP %1). Check your key and service access.").arg(status));
             return;
         }
         if (status == 401 || status == 403) {

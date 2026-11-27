@@ -73,7 +73,13 @@ void TripPlanner::plan()
     if (m_from.isEmpty() || m_to.isEmpty())
         return;
     for (const QString &mode : kModes) {
-        if (!m_client->fixtureMode() && !m_settings->hasHereKey()) {
+        const bool tomtom = mode == QLatin1String("car") && m_settings->drivingProvider() == QLatin1String("tomtom") && !m_client->fixtureMode();
+        if (tomtom && m_settings->tomtomApiKey().isEmpty()) {
+            m_status[mode] = QStringLiteral("error");
+            m_errors[mode] = tr("Add your TomTom API key in Settings to plan driving routes.");
+            continue;
+        }
+        if (!tomtom && !m_client->fixtureMode() && !m_settings->hasHereKey()) {
             m_status[mode] = QStringLiteral("error");
             m_errors[mode] = tr("Add your HERE API key in Settings to plan routes.");
             continue;
@@ -210,6 +216,16 @@ void TripPlanner::request(const QString &mode)
 {
     if (mode == QLatin1String("bicycle")) {
         requestBicycle();
+        return;
+    }
+    if (mode == QLatin1String("car") && m_settings->drivingProvider() == QLatin1String("tomtom") && !m_client->fixtureMode()) {
+        const int gen = m_generation;
+        if (!m_tollOrder.isEmpty() || !m_avoidTolls.isEmpty()) resetTolls();
+        const auto url = HereUrls::tomtomRoute(m_settings->tomtomApiKey(), navPoint(m_from), navPoint(m_to), m_settings->lang(), 2);
+        m_pending.append(m_client->get(url, QStringLiteral("route_tomtom"), [this, gen, mode](bool ok, const QJsonObject &json, const QString &err) {
+            if (gen != m_generation) return;
+            finish(mode, ok, ok ? ItineraryParser::parseTomtom(json) : QVariantList(), err);
+        }));
         return;
     }
     if (mode == QLatin1String("car")) {

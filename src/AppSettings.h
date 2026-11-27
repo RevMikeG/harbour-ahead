@@ -8,6 +8,8 @@
 class AppSettings : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QString tomtomApiKey READ tomtomApiKey WRITE setTomtomApiKey NOTIFY tomtomApiKeyChanged)
+    Q_PROPERTY(QString drivingProvider READ drivingProvider WRITE setDrivingProvider NOTIFY drivingProviderChanged)
     Q_PROPERTY(QString hereApiKey READ hereApiKey WRITE setHereApiKey NOTIFY hereApiKeyChanged)
     Q_PROPERTY(bool hasHereKey READ hasHereKey NOTIFY hereApiKeyChanged)
     Q_PROPERTY(QString mapStyle READ mapStyle WRITE setMapStyle NOTIFY mapStyleChanged)
@@ -31,6 +33,10 @@ class AppSettings : public QObject
 public:
     explicit AppSettings(QObject *parent = nullptr);
 
+    QString tomtomApiKey() const;
+    void setTomtomApiKey(const QString &key);
+    QString drivingProvider() const;
+    void setDrivingProvider(const QString &provider);
     QString hereApiKey() const;
     void setHereApiKey(const QString &key);
     bool hasHereKey() const { return !hereApiKey().isEmpty(); }
@@ -70,6 +76,8 @@ public:
     Q_INVOKABLE void removeSavedPlace(int index);
 
 signals:
+    void tomtomApiKeyChanged();
+    void drivingProviderChanged();
     void hereApiKeyChanged();
     void mapStyleChanged();
     void trafficChanged();

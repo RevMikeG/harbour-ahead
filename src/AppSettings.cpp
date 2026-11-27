@@ -17,6 +17,28 @@ AppSettings::AppSettings(QObject *parent)
 {
 }
 
+QString AppSettings::tomtomApiKey() const { return m_s.value(QStringLiteral("tomtom/apiKey")).toString().trimmed(); }
+void AppSettings::setTomtomApiKey(const QString &key)
+{
+    if (key.trimmed() == tomtomApiKey()) return;
+    m_s.setValue(QStringLiteral("tomtom/apiKey"), key.trimmed());
+    m_s.sync();
+    emit tomtomApiKeyChanged();
+}
+QString AppSettings::drivingProvider() const
+{
+    return m_s.value(QStringLiteral("nav/drivingProvider")).toString() == QLatin1String("tomtom")
+            ? QStringLiteral("tomtom") : QStringLiteral("here");
+}
+void AppSettings::setDrivingProvider(const QString &provider)
+{
+    if (provider != QLatin1String("here") && provider != QLatin1String("tomtom")) return;
+    if (provider == drivingProvider()) return;
+    m_s.setValue(QStringLiteral("nav/drivingProvider"), provider);
+    m_s.sync();
+    emit drivingProviderChanged();
+}
+
 QString AppSettings::hereApiKey() const { return m_s.value(QStringLiteral("here/apiKey")).toString().trimmed(); }
 void AppSettings::setHereApiKey(const QString &key)
 {

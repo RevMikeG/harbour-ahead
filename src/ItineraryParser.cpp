@@ -381,6 +381,123 @@ static void tollStretches(const QJsonObject &section, QStringList *order, QMap<Q
     }
 }
 
+QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
+{
+    QVariantList out;
+    for (const auto &rv : root.value(QStringLiteral("routes")).toArray()) {
+        const auto r = rv.toObject();
+        const auto sum = r.value(QStringLiteral("summary")).toObject();
+        QVariantList coords, actions, traffic, laneSections;
+        for (const auto &lv : r.value(QStringLiteral("legs")).toArray()) {
+            for (const auto &pv : lv.toObject().value(QStringLiteral("points")).toArray()) {
+                const auto p = pv.toObject();
+                if (!p.value(QStringLiteral("latitude")).isDouble() || !p.value(QStringLiteral("longitude")).isDouble()) {
+                    coords.clear();
+                    break;
+                }
+                const QGeoCoordinate c(p.value(QStringLiteral("latitude")).toDouble(), p.value(QStringLiteral("longitude")).toDouble());
+                if (!c.isValid()) { coords.clear(); break; }
+                coords.append(QVariant::fromValue(c));
+            }
+            if (coords.isEmpty()) break;
+        }
+        if (coords.size() < 2) continue;
+        const int duration = sum.value(QStringLiteral("travelTimeInSeconds")).toInt();
+        const int length = sum.value(QStringLiteral("lengthInMeters")).toInt();
+        if (duration <= 0 || length <= 0) continue;
+        for (const auto &sv : r.value(QStringLiteral("sections")).toArray()) {
+            const auto s = sv.toObject();
+            const int start = s.value(QStringLiteral("startPointIndex")).toInt(-1);
+            const int end = s.value(QStringLiteral("endPointIndex")).toInt(-1);
+            if (start < 0 || end < start || end >= coords.size()) continue;
+            const auto type = s.value(QStringLiteral("sectionType")).toString();
+            if (type == QLatin1String("TRAFFIC") && end > start) {
+                QVariantMap t;
+                t[QStringLiteral("start")] = start;
+                t[QStringLiteral("end")] = end;
+                t[QStringLiteral("level")] = s.value(QStringLiteral("magnitudeOfDelay")).toInt() >= 3 ? 2 : 1;
+                t[QStringLiteral("delaySeconds")] = s.value(QStringLiteral("delayInSeconds")).toInt();
+                traffic.append(t);
+            } else if (type == QLatin1String("LANES") && !s.value(QStringLiteral("lanes")).toArray().isEmpty()) {
+                laneSections.append(s.toVariantMap());
+            }
+        }
+        const auto instructions = r.value(QStringLiteral("guidance")).toObject().value(QStringLiteral("instructions")).toArray();
+        bool valid = !instructions.isEmpty();
+        int previous = -1;
+        for (int i = 0; i < instructions.size(); ++i) {
+            const auto in = instructions.at(i).toObject();
+            const int index = in.value(QStringLiteral("pointIndex")).toInt(-1);
+            if (index < 0 || index >= coords.size() || index < previous) { valid = false; break; }
+            previous = index;
+            const auto maneuver = in.value(QStringLiteral("maneuver")).toString();
+            QString action = QStringLiteral("turn"), direction;
+            if (maneuver == QLatin1String("DEPART")) action = QStringLiteral("depart");
+            else if (maneuver == QLatin1String("ARRIVE") || maneuver.startsWith(QLatin1String("ARRIVE_"))) action = QStringLiteral("arrive");
+            else if (maneuver.contains(QLatin1String("ROUNDABOUT"))) action = QStringLiteral("roundaboutEnter");
+            else if (maneuver.contains(QLatin1String("UTURN")) || maneuver.contains(QLatin1String("U_TURN"))) action = QStringLiteral("uTurn");
+            else if (maneuver.startsWith(QLatin1String("KEEP_"))) action = QStringLiteral("fork");
+            else if (maneuver.startsWith(QLatin1String("EXIT"))) action = QStringLiteral("exit");
+            else if (maneuver.contains(QLatin1String("MOTORWAY"))) action = QStringLiteral("ramp");
+            else if (maneuver == QLatin1String("STRAIGHT") || maneuver == QLatin1String("FOLLOW")) action = QStringLiteral("continue");
+            if (maneuver.contains(QLatin1String("LEFT"))) direction = QStringLiteral("left");
+            else if (maneuver.contains(QLatin1String("RIGHT"))) direction = QStringLiteral("right");
+            QVariantMap g;
+            QStringList refs;
+            for (const auto &v : in.value(QStringLiteral("roadNumbers")).toArray())
+                if (v.isString()) refs.append(v.toString());
+            g[QStringLiteral("ref")] = refs.join(QStringLiteral(" / "));
+            g[QStringLiteral("roadName")] = in.value(QStringLiteral("street")).toString();
+            if (in.value(QStringLiteral("turnAngleInDecimalDegrees")).isDouble())
+                g[QStringLiteral("turnAngle")] = in.value(QStringLiteral("turnAngleInDecimalDegrees")).toDouble();
+            if (in.value(QStringLiteral("roundaboutExitNumber")).toInt() > 0)
+                g[QStringLiteral("roundaboutExit")] = in.value(QStringLiteral("roundaboutExitNumber")).toInt();
+            QVariantMap a;
+            a[QStringLiteral("action")] = action;
+            a[QStringLiteral("direction")] = direction;
+            a[QStringLiteral("instruction")] = in.value(QStringLiteral("message")).toString();
+            a[QStringLiteral("offset")] = index;
+            const auto next = i + 1 < instructions.size() ? instructions.at(i + 1).toObject() : QJsonObject();
+            const int elapsed = in.value(QStringLiteral("travelTimeInSeconds")).toInt();
+            const int distance = in.value(QStringLiteral("routeOffsetInMeters")).toInt();
+            a[QStringLiteral("duration")] = qMax(0, next.value(QStringLiteral("travelTimeInSeconds")).toInt(duration) - elapsed);
+            a[QStringLiteral("length")] = qMax(0, next.value(QStringLiteral("routeOffsetInMeters")).toInt(length) - distance);
+            a[QStringLiteral("junctionGuidance")] = g;
+            actions.append(a);
+        }
+        if (!valid || actions.size() < 2 || actions.last().toMap().value(QStringLiteral("action")).toString() != QLatin1String("arrive")) continue;
+        QVariantMap it, leg;
+        const auto dep = sum.value(QStringLiteral("departureTime")).toString();
+        const auto arr = sum.value(QStringLiteral("arrivalTime")).toString();
+        it[QStringLiteral("provider")] = QStringLiteral("tomtom");
+        it[QStringLiteral("mode")] = QStringLiteral("car");
+        it[QStringLiteral("duration")] = duration;
+        it[QStringLiteral("baseDuration")] = sum.value(QStringLiteral("noTrafficTravelTimeInSeconds")).toInt(duration);
+        it[QStringLiteral("trafficDelay")] = sum.value(QStringLiteral("trafficDelayInSeconds")).toInt();
+        it[QStringLiteral("length")] = length;
+        it[QStringLiteral("departureTime")] = dep;
+        it[QStringLiteral("arrivalTime")] = arr;
+        it[QStringLiteral("departureText")] = timeText(dep);
+        it[QStringLiteral("arrivalText")] = timeText(arr);
+        it[QStringLiteral("coordinates")] = coords;
+        it[QStringLiteral("actions")] = actions;
+        it[QStringLiteral("traffic")] = traffic;
+        it[QStringLiteral("laneSections")] = laneSections;
+        it[QStringLiteral("speedLimits")] = QVariantList();
+        it[QStringLiteral("transfers")] = 0;
+        it[QStringLiteral("walkDuration")] = 0;
+        leg[QStringLiteral("type")] = QStringLiteral("car");
+        leg[QStringLiteral("coordinates")] = coords;
+        leg[QStringLiteral("actions")] = actions;
+        leg[QStringLiteral("duration")] = duration;
+        leg[QStringLiteral("length")] = length;
+        it[QStringLiteral("legs")] = QVariantList{leg};
+        it[QStringLiteral("attributions")] = QVariantList();
+        out.append(it);
+    }
+    return out;
+}
+
 QVariantList ItineraryParser::parseRoutes(const QJsonObject &root, const QString &mode)
 {
     QVariantList out;

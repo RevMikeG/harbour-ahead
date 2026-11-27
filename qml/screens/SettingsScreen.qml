@@ -95,6 +95,35 @@ Item {
             }
 
             Divider { width: parent.width }
+            MText { variant: "caption"; color: M.inkMuted; text: qsTr("Driving route provider") }
+            Row {
+                spacing: M.spacingS
+                PrimaryButton {
+                    text: qsTr("HERE")
+                    filled: AppSettings.drivingProvider === "here"
+                    onClicked: AppSettings.drivingProvider = "here"
+                }
+                PrimaryButton {
+                    text: qsTr("TomTom")
+                    filled: AppSettings.drivingProvider === "tomtom"
+                    onClicked: AppSettings.drivingProvider = "tomtom"
+                }
+            }
+            TextFieldM {
+                width: parent.width
+                label: qsTr("TomTom API key")
+                placeholder: qsTr("Paste your key")
+                text: AppSettings.tomtomApiKey
+                onTextChanged: AppSettings.tomtomApiKey = text
+            }
+            MText {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: M.inkMuted
+                variant: "caption"
+                text: qsTr("TomTom is experimental: driving routes only. HERE remains in use for search, maps, traffic overlay and public transport. Country-specific toll avoidance is not available with TomTom.")
+            }
+            Divider { width: parent.width }
 
             Item {
                 width: parent.width

@@ -60,6 +60,7 @@ class Navigator : public QObject
     Q_PROPERTY(double snappedLng READ snappedLng NOTIFY snappedChanged)
     Q_PROPERTY(double snappedHeading READ snappedHeading NOTIFY snappedChanged)
 
+    Q_PROPERTY(int fasterRouteSaving READ fasterRouteSaving NOTIFY fasterRouteChanged)
     Q_PROPERTY(bool offRoute READ offRoute NOTIFY stateChanged)
     Q_PROPERTY(bool rerouting READ rerouting NOTIFY stateChanged)
     Q_PROPERTY(int rerouteCount READ rerouteCount NOTIFY stateChanged)
@@ -147,6 +148,9 @@ public:
 
     // Manual retry once the per-trip reroute limit is hit.
     Q_INVOKABLE void retryReroute();
+    Q_INVOKABLE void acceptFasterRoute();
+    Q_INVOKABLE void dismissFasterRoute();
+    int fasterRouteSaving() const { return m_fasterSaving; }
 
     // Transit-only: requests one fresh transit plan from the current position
     // to the destination and restarts guidance from its first leg. Shares the
@@ -189,6 +193,7 @@ public:
 
 signals:
     void stateChanged();
+    void fasterRouteChanged();
     void maneuverChanged();
     void snappedChanged();
     void transitChanged();
@@ -221,6 +226,10 @@ private:
     qreal matchPositionToRoute(double lat, double lng);
     void maybeReroute(double lat, double lng, double headingDeg, qint64 tsMs, bool manual = false);
     void applyRerouteResult(bool ok, const QVariantList &items);
+    void maybeCheckTraffic(qint64 ts);
+    void invalidateTraffic();
+    bool trafficOfferValid(qint64 ts) const;
+    static bool worthwhileTrafficSaving(int baseline, int alternative);
 
     qreal offRouteThreshold(qreal accuracyM) const;
 
@@ -324,6 +333,14 @@ private:
     int m_rerouteCount = 0;
     qint64 m_lastRerouteMs = -1;
     int m_rerouteGeneration = 0;
+    int m_trafficGeneration = 0;
+    qint64 m_lastTrafficCheck = -1;
+    qint64 m_trafficOriginTime = -1;
+    qint64 m_lastTrafficFix = -1;
+    qreal m_trafficOriginProgress = 0;
+    bool m_trafficPending = false;
+    QVariantMap m_fasterRoute;
+    int m_fasterSaving = 0;
 
     QVector<bool> m_announcedFar, m_announcedNear, m_announcedNow;
 };

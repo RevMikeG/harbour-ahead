@@ -79,6 +79,19 @@ void AppSettings::countApiRequest(const QUrl &url)
     emit apiUsageChanged();
 }
 
+QString AppSettings::trafficReroute() const
+{
+    return m_s.value(QStringLiteral("nav/trafficReroute"), QStringLiteral("offer")).toString();
+}
+void AppSettings::setTrafficReroute(const QString &value)
+{
+    if (value != QLatin1String("off") && value != QLatin1String("offer") && value != QLatin1String("auto")) return;
+    if (value == trafficReroute()) return;
+    m_s.setValue(QStringLiteral("nav/trafficReroute"), value);
+    m_s.sync();
+    emit trafficRerouteChanged();
+}
+
 void AppSettings::updateDaylight()
 {
     const QDateTime now = QDateTime::currentDateTime();

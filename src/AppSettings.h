@@ -34,6 +34,7 @@ class AppSettings : public QObject
     Q_PROPERTY(QVariantList savedPlaces READ savedPlaces NOTIFY savedPlacesChanged)
     Q_PROPERTY(bool termsAccepted READ termsAccepted WRITE setTermsAccepted NOTIFY termsAcceptedChanged)
     Q_PROPERTY(QString lang READ lang CONSTANT)
+    Q_PROPERTY(QString trafficReroute READ trafficReroute WRITE setTrafficReroute NOTIFY trafficRerouteChanged)
     Q_PROPERTY(QVariantMap apiUsage READ apiUsage NOTIFY apiUsageChanged)
     Q_PROPERTY(QString apiUsageMonth READ apiUsageMonth NOTIFY apiUsageChanged)
 
@@ -79,6 +80,8 @@ public:
     bool termsAccepted() const;
     void setTermsAccepted(bool a);
     QString lang() const;
+    QString trafficReroute() const;
+    void setTrafficReroute(const QString &value);
     QVariantMap apiUsage() const;
     QString apiUsageMonth() const;
     void countApiRequest(const QUrl &url);
@@ -101,6 +104,7 @@ signals:
     void trafficChanged();
     void view3dChanged();
     void daylightChanged();
+    void trafficRerouteChanged();
     void apiUsageChanged();
     void vibrationChanged();
     void warnSignsChanged();

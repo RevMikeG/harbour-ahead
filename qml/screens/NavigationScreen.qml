@@ -35,6 +35,34 @@ Item {
     // Accuracy (m) of the latest GPS fix, -1 before any; AppRoot keeps it up to date.
     property real gpsAccuracy: -1
 
+    Rectangle {
+        z: 100
+        visible: Navigator.fasterRouteSaving > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width - 2 * M.spacingM
+        height: offerContent.height + 2 * M.spacingM
+        radius: M.radiusCard
+        color: M.surface
+        Column {
+            id: offerContent
+            anchors.centerIn: parent
+            width: parent.width - 2 * M.spacingM
+            spacing: M.spacingS
+            MText {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: qsTr("Faster route available — save %1").arg(Fmt.duration(Navigator.fasterRouteSaving))
+            }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: M.spacingS
+                PrimaryButton { text: qsTr("Use route"); onClicked: Navigator.acceptFasterRoute() }
+                TextButton { text: qsTr("Keep route"); onClicked: Navigator.dismissFasterRoute() }
+            }
+        }
+    }
+
     Haptics { id: haptics }
 
     // Keeps the CPU, the 1s transit tick and GPS running with the screen off,

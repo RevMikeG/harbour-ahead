@@ -209,6 +209,16 @@ Item {
             }
 
             Silica.SectionHeader { text: qsTr("Navigation") }
+            Silica.ComboBox {
+                width: parent.width
+                label: qsTr("Faster routes (TomTom)")
+                currentIndex: AppSettings.trafficReroute === "off" ? 0 : AppSettings.trafficReroute === "auto" ? 2 : 1
+                menu: Silica.ContextMenu {
+                    Silica.MenuItem { text: qsTr("Off"); onClicked: AppSettings.trafficReroute = "off" }
+                    Silica.MenuItem { text: qsTr("Offer faster route"); onClicked: AppSettings.trafficReroute = "offer" }
+                    Silica.MenuItem { text: qsTr("Automatic"); onClicked: AppSettings.trafficReroute = "auto" }
+                }
+            }
             Silica.TextSwitch {
                 width: parent.width
                 text: qsTr("3D view while driving")

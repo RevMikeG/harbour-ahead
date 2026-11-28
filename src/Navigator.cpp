@@ -9,6 +9,9 @@
 #include <QDateTime>
 #include <QGeoCoordinate>
 #include <QJsonObject>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QUrlQuery>
 #include <QtGlobal>
 
 namespace {
@@ -238,6 +241,9 @@ void Navigator::resetProgressState()
 
 void Navigator::start(const QVariantMap &itinerary, const QVariantMap &destination)
 {
+    invalidateTraffic();
+    m_lastTrafficCheck = -1;
+    m_lastTrafficFix = -1;
     m_destination = destination;
     if (!m_stops.isEmpty()) {
         m_stops.clear();
@@ -270,6 +276,7 @@ void Navigator::start(const QVariantMap &itinerary, const QVariantMap &destinati
 
 void Navigator::stop()
 {
+    invalidateTraffic();
     ++m_rerouteGeneration;
     ++m_transitRefreshGeneration;
     m_state = QStringLiteral("idle");
@@ -573,6 +580,7 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
     if (m_snapped && !m_offRoute && !m_rerouting && m_stepIndex == m_maneuvers.size() - 1
             && m_distanceToManeuver <= kArrivalRadius
             && NavGeo::metersBetween(lat, lng, m_coords.last().first, m_coords.last().second) <= kArrivalRadius) {
+        invalidateTraffic();
         m_state = QStringLiteral("arrived");
         m_rerouting = false;
         emit stateChanged();
@@ -587,6 +595,10 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
             ? kFarOffRouteDelayMs : kOffRouteDelayMs;
     if (m_offRoute && !m_rerouting && m_offRouteSinceMs >= 0 && ts - m_offRouteSinceMs >= delay)
         maybeReroute(lat, lng, headingDeg, ts);
+    m_lastTrafficFix = ts;
+    if (m_fasterSaving && !trafficOfferValid(ts)) dismissFasterRoute();
+    if (m_offRoute && m_trafficPending) invalidateTraffic();
+    maybeCheckTraffic(ts);
 }
 
 void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 tsMs, bool manual)
@@ -597,6 +609,8 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
         if (m_lastRerouteMs >= 0 && tsMs - m_lastRerouteMs < kRerouteCooldownMs)
             return;
     }
+    invalidateTraffic();
+    m_lastTrafficCheck = tsMs;
     m_lastRerouteMs = tsMs;
     ++m_rerouteCount;
     qInfo("Navigation: requesting reroute, attempt %d", m_rerouteCount);
@@ -666,6 +680,107 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
         m_client->post(url, HereUrls::avoidSegmentsBody(m_avoidSegments), fixture, reroutedCb);
     else
         m_client->get(url, fixture, reroutedCb);
+}
+
+bool Navigator::worthwhileTrafficSaving(int baseline, int alternative)
+{
+    return baseline > 0 && alternative > 0 && baseline - alternative >= 180
+            && qint64(baseline - alternative) * 100 >= qint64(baseline) * 5;
+}
+
+void Navigator::dismissFasterRoute()
+{
+    m_fasterRoute.clear();
+    if (m_fasterSaving) {
+        m_fasterSaving = 0;
+        emit fasterRouteChanged();
+    }
+}
+
+void Navigator::invalidateTraffic()
+{
+    ++m_trafficGeneration;
+    m_trafficPending = false;
+    dismissFasterRoute();
+}
+
+bool Navigator::trafficOfferValid(qint64 ts) const
+{
+    return m_settings && m_settings->trafficReroute() != QLatin1String("off")
+            && m_state == QLatin1String("guiding") && !m_offRoute && !m_rerouting
+            && m_snapped && m_trafficOriginTime >= 0 && ts >= m_trafficOriginTime
+            && ts - m_trafficOriginTime <= 30000 && m_lastTrafficFix >= 0
+            && ts - m_lastTrafficFix <= 5000
+            && m_traveled - m_trafficOriginProgress < 500;
+}
+
+void Navigator::acceptFasterRoute()
+{
+    if (!m_fasterSaving || !trafficOfferValid(now())) {
+        dismissFasterRoute();
+        return;
+    }
+    const QVariantMap route = m_fasterRoute;
+    invalidateTraffic();
+    applyRerouteResult(true, QVariantList{route});
+}
+
+void Navigator::maybeCheckTraffic(qint64 ts)
+{
+    if (!m_settings || !m_client || m_client->fixtureMode() || m_simClockOn
+            || m_settings->trafficReroute() == QLatin1String("off")
+            || m_mode != QLatin1String("car") || routingProvider() != QLatin1String("tomtom")
+            || m_settings->tomtomApiKey().isEmpty() || m_state != QLatin1String("guiding"))
+        return;
+    if (m_lastTrafficCheck < 0) { m_lastTrafficCheck = ts; return; }
+    if (ts - m_lastTrafficCheck < 300000 || m_trafficPending || m_fasterSaving
+            || !m_snapped || m_offRoute || m_rerouting || m_remainingSeconds < 180
+            || m_lastAccuracy < 0 || m_lastAccuracy > 20 || m_distanceToManeuver < 150)
+        return;
+    if (m_lastMatchPoint < 0 || m_lastMatchPoint + 1 >= m_coords.size()) return;
+    // Reconstruct the untravelled geometry, beginning at the snapped fix.
+    QJsonArray points;
+    auto append = [&points](double lat, double lng) {
+        points.append(QJsonObject{{QStringLiteral("latitude"), lat}, {QStringLiteral("longitude"), lng}});
+    };
+    append(m_snappedLat, m_snappedLng);
+    for (int i = m_lastMatchPoint + 1; i < m_coords.size(); ++i)
+        append(m_coords[i].first, m_coords[i].second);
+    if (points.size() < 2) return;
+    QUrl url = HereUrls::tomtomRoute(m_settings->tomtomApiKey(),
+            {m_snappedLat, m_snappedLng}, {m_coords.last().first, m_coords.last().second},
+            m_settings->lang(), 1);
+    QUrlQuery query(url);
+    query.addQueryItem(QStringLiteral("alternativeType"), QStringLiteral("betterRoute"));
+    query.addQueryItem(QStringLiteral("minDeviationDistance"), QStringLiteral("1000"));
+    url.setQuery(query);
+    const QByteArray body = QJsonDocument(QJsonObject{{QStringLiteral("supportingPoints"), points}}).toJson(QJsonDocument::Compact);
+    m_lastTrafficCheck = ts;
+    m_trafficOriginTime = ts;
+    m_trafficOriginProgress = m_traveled;
+    m_trafficPending = true;
+    const int gen = ++m_trafficGeneration;
+    m_client->post(url, body, QStringLiteral("traffic_recheck"), [this, gen](bool ok, const QJsonObject &json, const QString &) {
+        if (gen != m_trafficGeneration) return;
+        m_trafficPending = false;
+        if (!ok || !trafficOfferValid(now())) return;
+        // TomTom explicitly returns the reconstructed reference first.
+        // Parse separately so a malformed reference cannot shift an alternative into slot zero.
+        const QJsonArray routes = json.value(QStringLiteral("routes")).toArray();
+        if (routes.size() < 2) return;
+        const int baseline = routes.at(0).toObject().value(QStringLiteral("summary")).toObject()
+                .value(QStringLiteral("travelTimeInSeconds")).toInt();
+        const QVariantList alternatives = ItineraryParser::parseTomtom(QJsonObject{
+                {QStringLiteral("routes"), QJsonArray{routes.at(1)}}});
+        if (alternatives.isEmpty()) return;
+        const QVariantMap alternative = alternatives.first().toMap();
+        const int duration = alternative.value(QStringLiteral("duration")).toInt();
+        if (!worthwhileTrafficSaving(baseline, duration)) return;
+        m_fasterRoute = alternative;
+        m_fasterSaving = baseline - duration;
+        emit fasterRouteChanged();
+        if (m_settings->trafficReroute() == QLatin1String("auto")) acceptFasterRoute();
+    });
 }
 
 void Navigator::retryReroute()

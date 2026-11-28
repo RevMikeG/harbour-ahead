@@ -53,6 +53,7 @@ private slots:
     void urls_redactHidesApiKeyValue();
     void urls_trafficFollowsDrivingProvider();
     void usage_classifiesRequests();
+    void traffic_savingThreshold();
 
     // --- NavGeo ------------------------------------------------------
     void navgeo_metersBetweenMatchesKnownDistance();
@@ -177,6 +178,15 @@ void TstDriver::usage_classifiesRequests()
     QCOMPARE(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://valhalla1.openstreetmap.de/route"))), QStringLiteral("valhallaRouting"));
     QVERIFY(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://example.org/"))).isEmpty());
     QVERIFY(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://router.hereapi.com.example.org/"))).isEmpty());
+}
+
+void TstDriver::traffic_savingThreshold()
+{
+    QVERIFY(Navigator::worthwhileTrafficSaving(3600, 3420));
+    QVERIFY(!Navigator::worthwhileTrafficSaving(3600, 3421));
+    QVERIFY(!Navigator::worthwhileTrafficSaving(7200, 6900));
+    QVERIFY(Navigator::worthwhileTrafficSaving(7200, 6840));
+    QVERIFY(!Navigator::worthwhileTrafficSaving(0, 0));
 }
 
 void TstDriver::polyline_decodesKnownEncoding()

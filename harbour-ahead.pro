@@ -1,6 +1,6 @@
-# Driver - a WeGo-style trip planner for Sailfish OS, built on the HERE APIs.
+# Ahead navigation for Sailfish OS.
 
-TARGET = harbour-driver
+TARGET = harbour-ahead
 
 CONFIG += sailfishapp c++14
 QT += network positioning
@@ -43,10 +43,10 @@ HEADERS += \
     src/VoiceClips.h
 
 DISTFILES += \
-    qml/harbour-driver.qml \
+    qml/harbour-ahead.qml \
     qml/AppRoot.qml \
-    rpm/harbour-driver.spec \
-    harbour-driver.desktop
+    rpm/harbour-ahead.spec \
+    harbour-ahead.desktop
 
 assets.files = assets
 assets.path = /usr/share/$${TARGET}
@@ -59,4 +59,4 @@ INSTALLS += fixtures
 SAILFISHAPP_ICONS = 86x86 108x108 128x128 172x172
 
 CONFIG += sailfishapp_i18n
-TRANSLATIONS += translations/harbour-driver.ts
+TRANSLATIONS += translations/harbour-ahead.ts

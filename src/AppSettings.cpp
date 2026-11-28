@@ -10,7 +10,7 @@ static const Qt::SplitBehaviorFlags SkipEmpty = Qt::SkipEmptyParts;
 static const QString::SplitBehavior SkipEmpty = QString::SkipEmptyParts;
 #endif
 
-// Stored under ~/.config/org.driver/Driver/ which the Sailjail sandbox allows.
+// Stored under ~/.config/io.github.RevMikeG/Ahead/ which the Sailjail sandbox allows.
 AppSettings::AppSettings(QObject *parent)
     : QObject(parent)
     , m_s(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + QStringLiteral("/settings.conf"),

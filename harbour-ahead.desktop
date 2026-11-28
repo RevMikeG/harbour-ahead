@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
 X-Nemo-Application-Type=silica-qt5
-Icon=harbour-driver
-Exec=harbour-driver
+Icon=harbour-ahead
+Exec=harbour-ahead
 Name=Ahead
 
 [X-Sailjail]
-OrganizationName=org.driver
-ApplicationName=Driver
+OrganizationName=io.github.RevMikeG
+ApplicationName=Ahead
 Permissions=Internet;Location;Notifications

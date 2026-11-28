@@ -69,11 +69,7 @@ Install the ARM64 RPM built for a compatible Sailfish OS target. The map rendere
 
 ### Upgrading from Driver
 
-The visible application name is Ahead, but version 0.9.0 retains the internal `harbour-driver` package name and existing configuration identifiers. This is intentional: it allows an in-place upgrade and is intended to preserve existing settings, saved places and API keys. Back up important settings before upgrading.
-
-Do not uninstall Driver first if you want to retain its local data.
-
-The launcher icon is still inherited from Driver in this revision; a new Ahead icon is planned.
+The refreshed 0.9.0 uses the independent `harbour-ahead` package and `io.github.RevMikeG/Ahead` configuration identity. Back up and manually copy settings and downloaded packs from the old Driver identity before launching Ahead. The old package may be removed after verifying the new installation.
 
 ### HERE API key
 
@@ -154,13 +150,13 @@ sfdk -c target=SailfishOS-5.1.0.11-aarch64 build
 The RPM spec runs the C++ test suite during packaging. Expected application RPM for version 0.9.0:
 
 ```text
-RPMS/harbour-driver-0.9.0-1.aarch64.rpm
+RPMS/harbour-ahead-0.9.0-1.aarch64.rpm
 ```
 
 Copy the RPM to your Sailfish device and install as a developer:
 
 ```bash
-devel-su rpm -Uvh ~/Downloads/harbour-driver-0.9.0-1.aarch64.rpm
+devel-su rpm -Uvh ~/Downloads/harbour-ahead-0.9.0-1.aarch64.rpm
 ```
 
 A separate fixtures RPM is generated for UI development and is not required for ordinary navigation. Device runtime compatibility and the final application build should be checked before distribution.
@@ -178,11 +174,11 @@ Fixture mode is intended for UI and regression testing, not for real journeys.
 
 The following features are planned, not available in 0.9.0:
 
-- **0.9.1 target:** adopt the independent `harbour-ahead` package identity, migrate existing configuration and downloaded data, introduce new launcher artwork, and implement proactive TomTom traffic monitoring with updated ETA and faster-route suggestions. Development and release testing will focus on Sailfish OS.
+- **0.9.1 target:** implement proactive TomTom traffic monitoring with updated ETA and faster-route suggestions. Development and release testing will focus on Sailfish OS.
 - Improved roundabout diagrams based on actual exit geometry and driving side.
 - Further motorway and lane guidance refinements.
 - TomTom traffic overlay and investigation of route speed-limit support.
-- Further navigation polish, testing and release packaging.
+- Native Sailfish main-map controls, dynamic three-minute lookahead zoom, on-demand transport-mode routing, provider-matched traffic overlays, API usage reporting, Harbour validation and release packaging.
 - **1.0.0 target:** first stable public release, subject to testing and service licence review.
 - **1.x target:** downloadable regional OpenStreetMap-based maps for use without a network connection, with local storage management, updates and a clear offline-map indicator. Download infrastructure and tile licensing must be suitable for bulk/offline use; the public OpenFreeMap endpoint must not be assumed to support bulk downloads.
 - **2.0 target:** full offline driving route calculation and off-route recalculation using downloaded regional routing data and an on-device routing engine. Retain HERE and TomTom as optional online providers for live traffic and connected navigation. Offline destination search is also a goal, subject to storage and engine feasibility.

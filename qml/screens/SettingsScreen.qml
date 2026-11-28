@@ -124,7 +124,7 @@ Item {
                 font.pixelSize: Silica.Theme.fontSizeExtraSmall
                 color: Silica.Theme.secondaryColor
                 wrapMode: Text.WordWrap
-                text: qsTr("TomTom is experimental: driving routes only. HERE remains in use for search, traffic overlay and public transport. Country-specific toll avoidance is not available with TomTom.")
+                text: qsTr("TomTom is experimental: driving routes only. HERE remains in use for search and public transport. Country-specific toll avoidance is not available with TomTom.")
             }
 
             Silica.SectionHeader { text: qsTr("Maps and appearance") }
@@ -154,7 +154,7 @@ Item {
                 font.pixelSize: Silica.Theme.fontSizeExtraSmall
                 color: Silica.Theme.secondaryColor
                 wrapMode: Text.WordWrap
-                text: qsTr("OpenFreeMap uses free vector tiles. Minimal reduces repeated road labels and hides points of interest. HERE traffic tiles still use your HERE key. Automatic uses HERE in flat view and OpenFreeMap in 3D.")
+                text: qsTr("OpenFreeMap uses free vector tiles. Minimal reduces repeated road labels and hides points of interest. Traffic uses the selected driving provider and its API key. Automatic uses HERE in flat view and OpenFreeMap in 3D.")
             }
             Silica.ComboBox {
                 width: parent.width

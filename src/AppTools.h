@@ -228,17 +228,18 @@ public:
         sources[QStringLiteral("here-base")] = baseSource;
         QJsonArray layers{backgroundLayer, baseLayer};
 
-        if (traffic && !satellite) {
+        const QString trafficUrl = trafficTileUrl(night);
+        if (traffic && !satellite && !trafficUrl.isEmpty()) {
             QJsonObject trafficSource;
             trafficSource[QStringLiteral("type")] = QStringLiteral("raster");
-            trafficSource[QStringLiteral("tiles")] = QJsonArray{HereUrls::trafficTiles(key, night)};
+            trafficSource[QStringLiteral("tiles")] = QJsonArray{trafficUrl};
             trafficSource[QStringLiteral("tileSize")] = 256;
-            sources[QStringLiteral("here-traffic")] = trafficSource;
+            sources[QStringLiteral("provider-traffic")] = trafficSource;
 
             QJsonObject trafficLayer;
-            trafficLayer[QStringLiteral("id")] = QStringLiteral("here-traffic");
+            trafficLayer[QStringLiteral("id")] = QStringLiteral("provider-traffic");
             trafficLayer[QStringLiteral("type")] = QStringLiteral("raster");
-            trafficLayer[QStringLiteral("source")] = QStringLiteral("here-traffic");
+            trafficLayer[QStringLiteral("source")] = QStringLiteral("provider-traffic");
             layers.append(trafficLayer);
         }
 
@@ -251,12 +252,12 @@ public:
     }
 
     // Driving-view style: OpenFreeMap's "liberty" vector style (it has
-    // extruded 3D buildings), darkened for night, with HERE's traffic flow
-    // overlaid when there is a key and traffic is on. The HERE key is only
-    // ever put into the style here in C++. Result arrives via style3dReady;
+    // extruded 3D buildings), darkened for night, with traffic from the
+    // selected driving provider. Result arrives via style3dReady;
     // an empty string means it could not be built (caller falls back).
     Q_INVOKABLE void request3dStyle(bool traffic, bool night, bool extrude)
     {
+        const int generation = ++m_styleGeneration;
         if (!m_ofmStyle.isEmpty()) {
             emit style3dReady(build3dStyle(traffic, night, extrude));
             return;
@@ -268,14 +269,15 @@ public:
         req.setAttribute(QNetworkRequest::FollowRedirectsAttribute, true);
 #endif
         QNetworkReply *reply = m_nam.get(req);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, traffic, night, extrude]() {
+        connect(reply, &QNetworkReply::finished, this, [this, reply, traffic, night, extrude, generation]() {
             reply->deleteLater();
             if (reply->error() == QNetworkReply::NoError) {
                 const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
                 if (doc.isObject())
                     m_ofmStyle = doc.object();
             }
-            emit style3dReady(m_ofmStyle.isEmpty() ? QString() : build3dStyle(traffic, night, extrude));
+            if (generation == m_styleGeneration)
+                emit style3dReady(m_ofmStyle.isEmpty() ? QString() : build3dStyle(traffic, night, extrude));
         });
     }
 
@@ -296,6 +298,12 @@ signals:
     void insetsChanged();
 
 private:
+    QString trafficTileUrl(bool night) const
+    {
+        return HereUrls::selectedTrafficTiles(m_settings->drivingProvider(),
+                    m_settings->hereApiKey(), m_settings->tomtomApiKey(), night);
+    }
+
     QString build3dStyle(bool traffic, bool night, bool extrude) const
     {
         QJsonObject style = m_ofmStyle;
@@ -405,20 +413,20 @@ private:
             if (!paint.isEmpty()) layer[QStringLiteral("paint")] = paint;
             layers[i] = layer;
         }
-        const QString key = m_settings->hereApiKey();
-        if (traffic && !key.isEmpty()) {
+        const QString trafficUrl = trafficTileUrl(night);
+        if (traffic && !trafficUrl.isEmpty()) {
             QJsonObject src;
             src[QStringLiteral("type")] = QStringLiteral("raster");
-            src[QStringLiteral("tiles")] = QJsonArray{HereUrls::trafficTiles(key, night)};
+            src[QStringLiteral("tiles")] = QJsonArray{trafficUrl};
             src[QStringLiteral("tileSize")] = 256;
             QJsonObject sources = style.value(QStringLiteral("sources")).toObject();
-            sources[QStringLiteral("here-traffic")] = src;
+            sources[QStringLiteral("provider-traffic")] = src;
             style[QStringLiteral("sources")] = sources;
 
             QJsonObject tl;
-            tl[QStringLiteral("id")] = QStringLiteral("here-traffic");
+            tl[QStringLiteral("id")] = QStringLiteral("provider-traffic");
             tl[QStringLiteral("type")] = QStringLiteral("raster");
-            tl[QStringLiteral("source")] = QStringLiteral("here-traffic");
+            tl[QStringLiteral("source")] = QStringLiteral("provider-traffic");
             QJsonArray out;
             for (int i = 0; i < layers.size(); ++i) {
                 if (i == firstExtrusion)
@@ -435,6 +443,7 @@ private:
 
     QNetworkAccessManager m_nam;
     QJsonObject m_ofmStyle;
+    int m_styleGeneration = 0;
     AppSettings *m_settings;
     bool m_fixtures;
     QString m_devScreen;

@@ -178,6 +178,21 @@ QString HereUrls::baseTiles(const QString &key, const QString &style, const QStr
                  sat ? QString() : QStringLiteral("&features=pois:all"), key);
 }
 
+QString HereUrls::tomtomTrafficTiles(const QString &key, bool night)
+{
+    return QStringLiteral("https://api.tomtom.com/traffic/map/4/tile/flow/%1/{z}/{x}/{y}.png?tileSize=256&key=%2")
+            .arg(night ? QStringLiteral("relative0-dark") : QStringLiteral("relative0"),
+                 QString::fromLatin1(QUrl::toPercentEncoding(key)));
+}
+
+QString HereUrls::selectedTrafficTiles(const QString &provider, const QString &hereKey,
+                                      const QString &tomtomKey, bool night)
+{
+    if (provider == QLatin1String("tomtom"))
+        return tomtomKey.isEmpty() ? QString() : tomtomTrafficTiles(tomtomKey, night);
+    return hereKey.isEmpty() ? QString() : trafficTiles(hereKey, night);
+}
+
 QString HereUrls::trafficTiles(const QString &key, bool night)
 {
     return QStringLiteral("https://traffic.maps.hereapi.com/v3/flow/mc/{z}/{x}/{y}/png8?style=%1&size=512&ppi=400&apiKey=%2")

@@ -51,6 +51,7 @@ private slots:
     void navigator_stopIsReachedByWalkingUpToIt();
     void urls_transitReturnIncludesActions();
     void urls_redactHidesApiKeyValue();
+    void urls_trafficFollowsDrivingProvider();
 
     // --- NavGeo ------------------------------------------------------
     void navgeo_metersBetweenMatchesKnownDistance();
@@ -146,6 +147,24 @@ void TstDriver::planner_requestsModesOnDemand()
     QVERIFY(planner.status().isEmpty());
     QTest::qWait(400);
     QVERIFY(planner.status().isEmpty());
+}
+
+void TstDriver::urls_trafficFollowsDrivingProvider()
+{
+    const QString here = QStringLiteral("here-test");
+    const QString tomtom = QStringLiteral("tomtom-test");
+    const QString provider = QStringLiteral("tomtom");
+    const QString day = HereUrls::selectedTrafficTiles(provider, here, tomtom, false);
+    const QString night = HereUrls::selectedTrafficTiles(provider, here, tomtom, true);
+    QVERIFY(day.startsWith(QStringLiteral("https://api.tomtom.com/")));
+    QVERIFY(day.contains(QStringLiteral("/relative0/{z}/{x}/{y}.png")));
+    QVERIFY(night.contains(QStringLiteral("/relative0-dark/{z}/{x}/{y}.png")));
+    QVERIFY(day.contains(QStringLiteral("key=tomtom-test")));
+    QVERIFY(!day.contains(here));
+    QVERIFY(HereUrls::selectedTrafficTiles(provider, here, QString(), false).isEmpty());
+    const QString hereTile = HereUrls::selectedTrafficTiles(QStringLiteral("here"), here, tomtom, false);
+    QVERIFY(hereTile.contains(QStringLiteral("traffic.maps.hereapi.com")));
+    QVERIFY(!hereTile.contains(tomtom));
 }
 
 void TstDriver::polyline_decodesKnownEncoding()

@@ -75,7 +75,7 @@ The refreshed 0.9.0 uses the independent `harbour-ahead` package and `io.github.
 
 Create an account at the [HERE developer portal](https://developer.here.com/) and obtain an API key with access to the services you intend to use. Enter it in Ahead's settings.
 
-HERE is used for search, public transport, walking, standard cycling, optional car routing, raster maps and the general traffic overlay. Selecting TomTom for driving does not remove all HERE usage. Ahead requests only the selected transport mode, retaining results for the current origin and destination. Selecting additional modes requests their routes on demand.
+HERE is used for search, public transport, walking, standard cycling, optional car routing, and raster maps. The traffic overlay follows the selected driving provider. Selecting TomTom for driving does not remove all HERE usage. Ahead requests only the selected transport mode, retaining results for the current origin and destination. Selecting additional modes requests their routes on demand.
 
 ### TomTom API key (optional)
 
@@ -95,7 +95,7 @@ API keys are supplied by users, not bundled with the app. Review each provider's
 
 The app tracks progress along the selected route, displays the upcoming maneuver and recalculates the route when you stray from it. Driving instructions use structured junction data when provided by the routing service; roundabout exit numbers and motorway information depend on the returned data.
 
-Traffic is considered during initial car route calculation and off-route recalculation. The map can show the optional HERE traffic overlay independently of the routing provider.
+Traffic is considered during initial car route calculation and off-route recalculation. The optional traffic overlay follows the selected driving routing provider. A missing provider key disables its traffic layer rather than silently using the other provider.
 
 **Version 0.9.1 does not periodically re-evaluate the existing route or proactively offer faster routes when congestion develops.** The planned delay displayed in driving guidance comes from the calculated itinerary, rather than a continuously refreshed traffic estimate.
 

@@ -45,6 +45,8 @@ QUrl transit(const QString &key, LatLng from, LatLng to, const QString &lang,
 // Raster tile templates for MapLibre ({z}/{x}/{y} placeholders kept).
 QString baseTiles(const QString &key, const QString &style, const QString &lang);
 QString trafficTiles(const QString &key, bool night);
+QString tomtomTrafficTiles(const QString &key, bool night);
+QString selectedTrafficTiles(const QString &provider, const QString &hereKey, const QString &tomtomKey, bool night);
 
 // Replaces any apiKey=... value so keys never reach logs.
 QString redact(const QString &text);

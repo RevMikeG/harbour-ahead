@@ -593,6 +593,8 @@ Item {
         onMapLabelsChanged: root.applyStyle()
         onTrafficChanged: root.applyStyle()
         onHereApiKeyChanged: root.applyStyle()
+        onTomtomApiKeyChanged: root.applyStyle()
+        onDrivingProviderChanged: root.applyStyle()
     }
 
     Connections {
@@ -650,7 +652,7 @@ Item {
             id: attribution
             anchors.centerIn: parent
             font.pixelSize: 10 * M.dp
-            text: "© OpenMapTiles · © OpenStreetMap" + (AppSettings.traffic && AppSettings.hasHereKey ? " · HERE" : "")
+            text: "© OpenMapTiles · © OpenStreetMap" + (AppSettings.traffic && AppSettings.drivingProvider === "tomtom" && AppSettings.tomtomApiKey.length > 0 ? " · © TomTom" : "") + (!root.vectorMap || (AppSettings.traffic && AppSettings.drivingProvider !== "tomtom" && AppSettings.hasHereKey) ? " · HERE" : "")
         }
         MouseArea {
             anchors.fill: parent

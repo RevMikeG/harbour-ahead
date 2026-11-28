@@ -32,3 +32,7 @@ tst_driver
 /harbour-ahead
 /tst_driver
 tests/tst_driver
+
+# Python build caches
+__pycache__/
+*.py[cod]

@@ -1,0 +1,9 @@
+<RCC>
+    <qresource prefix="/fixtures">
+        <file alias="route_car.json">../fixtures/route_car.json</file>
+        <file alias="route_car_avoid.json">../fixtures/route_car_avoid.json</file>
+        <file alias="signpack_test.json">../fixtures/signpack_test.json</file>
+        <file alias="signpacks_index.json">../fixtures/signpacks_index.json</file>
+        <file alias="speedlimits_test.json">../fixtures/speedlimits_test.json</file>
+    </qresource>
+</RCC>

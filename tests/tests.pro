@@ -8,7 +8,8 @@ QT += testlib network positioning
 QT -= gui
 
 INCLUDEPATH += ../src
-DEFINES += FIXTURE_DIR=\\\"$$PWD/../fixtures\\\"
+DEFINES += FIXTURE_DIR=\\\":/fixtures\\\"
+RESOURCES += fixtures.qrc
 
 SOURCES += \
     tst_driver.cpp \

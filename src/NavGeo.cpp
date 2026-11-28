@@ -72,3 +72,28 @@ NavGeo::Projection NavGeo::projectOntoSegment(double lat, double lng,
     result.perpDistance = std::sqrt(dx * dx + dy * dy);
     return result;
 }
+
+bool NavGeo::isDaylight(double lat, double lng, const QDateTime &time)
+{
+    // NOAA fractional-year approximation: use UTC so timezone and DST do
+    // not influence solar elevation. No inverse sunrise calculation, so
+    // polar day/night and dates near the international date line work too.
+    const QDateTime utc = time.toUTC();
+    const double minutes = utc.time().msecsSinceStartOfDay() / 60000.0;
+    const double year = utc.date().daysInYear();
+    const double gamma = 2.0 * M_PI / year
+            * (utc.date().dayOfYear() - 1 + (minutes / 60.0 - 12.0) / 24.0);
+    const double equation = 229.18 * (0.000075 + 0.001868 * std::cos(gamma)
+            - 0.032077 * std::sin(gamma) - 0.014615 * std::cos(2 * gamma)
+            - 0.040849 * std::sin(2 * gamma));
+    const double decl = 0.006918 - 0.399912 * std::cos(gamma)
+            + 0.070257 * std::sin(gamma) - 0.006758 * std::cos(2 * gamma)
+            + 0.000907 * std::sin(2 * gamma) - 0.002697 * std::cos(3 * gamma)
+            + 0.00148 * std::sin(3 * gamma);
+    const double hourAngle = (std::fmod(minutes + equation + 4.0 * lng + 1440.0, 1440.0)
+            / 4.0 - 180.0) * kDegToRad;
+    const double latitude = lat * kDegToRad;
+    const double sineElevation = std::sin(latitude) * std::sin(decl)
+            + std::cos(latitude) * std::cos(decl) * std::cos(hourAngle);
+    return sineElevation >= std::sin(-0.833 * kDegToRad);
+}

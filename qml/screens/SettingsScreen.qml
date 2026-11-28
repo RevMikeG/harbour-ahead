@@ -386,27 +386,12 @@ Item {
 
             Divider { width: parent.width }
 
-            MText { variant: "caption"; color: M.inkMuted; text: qsTr("Look") }
-            Row {
-                spacing: M.spacingS
-                Chip {
-                    label: qsTr("New")
-                    filled: AppSettings.uiStyle !== "classic"
-                    onClicked: AppSettings.uiStyle = "new"
-                }
-                Chip {
-                    label: qsTr("Classic")
-                    filled: AppSettings.uiStyle === "classic"
-                    onClicked: AppSettings.uiStyle = "classic"
-                }
-            }
-
             MText { variant: "caption"; color: M.inkMuted; text: qsTr("Day or night") }
             Row {
                 spacing: M.spacingS
                 Chip {
                     iconName: "brightness_auto"
-                    label: qsTr("System")
+                    label: qsTr("Auto")
                     filled: AppSettings.theme === "auto"
                     onClicked: AppSettings.theme = "auto"
                 }

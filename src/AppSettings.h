@@ -3,6 +3,8 @@
 
 #include <QObject>
 #include <QSettings>
+#include <QTimer>
+#include <QGeoCoordinate>
 #include <QVariantMap>
 
 class AppSettings : public QObject
@@ -20,7 +22,7 @@ class AppSettings : public QObject
     Q_PROPERTY(bool warnSigns READ warnSigns WRITE setWarnSigns NOTIFY warnSignsChanged)
     Q_PROPERTY(bool speedLimitSign READ speedLimitSign WRITE setSpeedLimitSign NOTIFY speedLimitSignChanged)
     Q_PROPERTY(bool speedCameras READ speedCameras WRITE setSpeedCameras NOTIFY speedCamerasChanged)
-    Q_PROPERTY(QString uiStyle READ uiStyle WRITE setUiStyle NOTIFY uiStyleChanged)
+    Q_PROPERTY(bool daylight READ daylight NOTIFY daylightChanged)
     Q_PROPERTY(bool view3d READ view3d WRITE setView3d NOTIFY view3dChanged)
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
     Q_PROPERTY(QString units READ units WRITE setUnits NOTIFY unitsChanged)
@@ -58,8 +60,7 @@ public:
     void setSpeedLimitSign(bool on);
     bool speedCameras() const;
     void setSpeedCameras(bool on);
-    QString uiStyle() const;
-    void setUiStyle(const QString &s);
+    bool daylight() const { return m_daylight; }
     bool view3d() const;
     void setView3d(bool on);
     QString theme() const;
@@ -92,7 +93,7 @@ signals:
     void mapStyleChanged();
     void trafficChanged();
     void view3dChanged();
-    void uiStyleChanged();
+    void daylightChanged();
     void vibrationChanged();
     void warnSignsChanged();
     void speedCamerasChanged();
@@ -106,7 +107,11 @@ signals:
     void termsAcceptedChanged();
 
 private:
+    void updateDaylight();
     QSettings m_s;
+    QTimer m_daylightTimer;
+    QGeoCoordinate m_daylightLocation;
+    bool m_daylight = true;
 };
 
 #endif

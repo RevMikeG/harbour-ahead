@@ -6,7 +6,7 @@ Ahead is an independent navigation and multimodal journey planner for Sailfish O
 
 Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver) by defecador. It is free and open-source software, licensed under GPL-3.0-or-later.
 
-> **Development status: 0.9.0.** This branch is under active development. TomTom routing, lane guidance and the new map styles are experimental and require further road testing. Ahead is not affiliated with HERE, TomTom or OpenFreeMap.
+> **Development status: 0.9.1.** This branch is under active development. TomTom routing, lane guidance and the new map styles are experimental and require further road testing. Ahead is not affiliated with HERE, TomTom or OpenFreeMap.
 
 ## Features
 
@@ -22,7 +22,7 @@ Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver
 - Free-drive mode, without a planned destination.
 - Restore the last reliable GPS location on startup, without treating it as a live fix.
 - Offline road-sign data packs for supported areas, with configurable warnings.
-- Metric or imperial units, system/day/night themes and classic or new interface styles.
+- Metric or imperial units, automatic sunrise/sunset, manual day/night themes and the Classic interface.
 
 ## Map and routing providers
 
@@ -97,7 +97,7 @@ The app tracks progress along the selected route, displays the upcoming maneuver
 
 Traffic is considered during initial car route calculation and off-route recalculation. The map can show the optional HERE traffic overlay independently of the routing provider.
 
-**Version 0.9.0 does not periodically re-evaluate the existing route or proactively offer faster routes when congestion develops.** The planned delay displayed in driving guidance comes from the calculated itinerary, rather than a continuously refreshed traffic estimate.
+**Version 0.9.1 does not periodically re-evaluate the existing route or proactively offer faster routes when congestion develops.** The planned delay displayed in driving guidance comes from the calculated itinerary, rather than a continuously refreshed traffic estimate.
 
 Public transport guidance follows the individual legs of a journey, including walking connections, departure countdowns and stop information. Walking and cycling navigation also support adding intermediate stops. Feature availability depends on the data supplied by each provider.
 
@@ -147,16 +147,16 @@ Install the [Sailfish OS SDK](https://sailfishos.org/wiki/Application_SDK) and a
 sfdk -c target=SailfishOS-5.1.0.11-aarch64 build
 ```
 
-The RPM spec runs the C++ test suite during packaging. Expected application RPM for version 0.9.0:
+The RPM spec runs the C++ test suite during packaging. Expected application RPM for version 0.9.1:
 
 ```text
-RPMS/harbour-ahead-0.9.0-1.aarch64.rpm
+RPMS/harbour-ahead-0.9.1-1.aarch64.rpm
 ```
 
 Copy the RPM to your Sailfish device and install as a developer:
 
 ```bash
-devel-su rpm -Uvh ~/Downloads/harbour-ahead-0.9.0-1.aarch64.rpm
+devel-su rpm -Uvh ~/Downloads/harbour-ahead-0.9.1-1.aarch64.rpm
 ```
 
 A separate fixtures RPM is generated for UI development and is not required for ordinary navigation. Device runtime compatibility and the final application build should be checked before distribution.
@@ -172,7 +172,7 @@ Fixture mode is intended for UI and regression testing, not for real journeys.
 
 ## Roadmap
 
-The following features are planned, not available in 0.9.0:
+The following features are planned, not yet available:
 
 - **0.9.1 target:** implement proactive TomTom traffic monitoring with updated ETA and faster-route suggestions. Development and release testing will focus on Sailfish OS.
 - Improved roundabout diagrams based on actual exit geometry and driving side.

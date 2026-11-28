@@ -5,7 +5,12 @@
 // unit tested without constructing a full Navigator (which needs AppSettings
 // and HereClient). Flat-earth (equirectangular) approximation throughout:
 // accurate to well under 1% at city scale, which is all navigation needs.
+#include <QDateTime>
+
 namespace NavGeo {
+
+// Approximate apparent sunrise/sunset (solar centre at -0.833 degrees).
+bool isDaylight(double lat, double lng, const QDateTime &time);
 
 // Distance in metres between two WGS84 points.
 double metersBetween(double lat1, double lng1, double lat2, double lng2);

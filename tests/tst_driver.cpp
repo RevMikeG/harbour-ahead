@@ -51,6 +51,7 @@ private slots:
 
     // --- NavGeo ------------------------------------------------------
     void navgeo_metersBetweenMatchesKnownDistance();
+    void navgeo_daylight();
     void navgeo_projectOntoSegmentFindsMidpoint();
     void navgeo_projectOntoSegmentClampsPastEndpoints();
 
@@ -431,6 +432,26 @@ void TstDriver::urls_redactHidesApiKeyValue()
     const QString redacted = HereUrls::redact(QStringLiteral("https://x/?apiKey=SECRET123&lang=en"));
     QVERIFY(!redacted.contains(QStringLiteral("SECRET123")));
     QVERIFY(redacted.contains(QStringLiteral("lang=en")));
+}
+
+void TstDriver::navgeo_daylight()
+{
+    auto utc = [](int month, int day, int hour, int minute = 0) {
+        return QDateTime(QDate(2026, month, day), QTime(hour, minute), Qt::UTC);
+    };
+    // Northern England: winter evening is dark, summer evening is light.
+    QVERIFY(NavGeo::isDaylight(54.0, -2.0, utc(11, 28, 12)));
+    QVERIFY(!NavGeo::isDaylight(54.0, -2.0, utc(11, 28, 17)));
+    QVERIFY(NavGeo::isDaylight(54.0, -2.0, utc(6, 21, 20)));
+    QVERIFY(!NavGeo::isDaylight(54.0, -2.0, utc(6, 21, 23)));
+    // Same instant in different timezones must give the same result.
+    QCOMPARE(NavGeo::isDaylight(54.0, -2.0, utc(6, 21, 20)),
+             NavGeo::isDaylight(54.0, -2.0, utc(6, 21, 20).toOffsetFromUtc(3600)));
+    // Polar day/night and longitude dependence.
+    QVERIFY(NavGeo::isDaylight(80, 0, utc(6, 21, 0)));
+    QVERIFY(!NavGeo::isDaylight(80, 0, utc(12, 21, 12)));
+    QVERIFY(NavGeo::isDaylight(0, 180, utc(3, 20, 0)));
+    QVERIFY(!NavGeo::isDaylight(0, 0, utc(3, 20, 0)));
 }
 
 void TstDriver::navgeo_metersBetweenMatchesKnownDistance()

@@ -1,4 +1,5 @@
 #include "AppSettings.h"
+#include "NavGeo.h"
 
 #include <QLocale>
 #include <QGeoCoordinate>
@@ -16,6 +17,26 @@ AppSettings::AppSettings(QObject *parent)
     , m_s(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + QStringLiteral("/settings.conf"),
           QSettings::IniFormat)
 {
+    const QVariantMap saved = lastLocation();
+    if (!saved.isEmpty())
+        m_daylightLocation = QGeoCoordinate(saved.value(QStringLiteral("lat")).toDouble(),
+                                           saved.value(QStringLiteral("lng")).toDouble());
+    updateDaylight();
+    connect(&m_daylightTimer, &QTimer::timeout, this, &AppSettings::updateDaylight);
+    m_daylightTimer.start(30000);
+}
+
+void AppSettings::updateDaylight()
+{
+    const QDateTime now = QDateTime::currentDateTime();
+    // First launch with no saved location: use local clock until GPS is ready.
+    const bool day = m_daylightLocation.isValid()
+            ? NavGeo::isDaylight(m_daylightLocation.latitude(), m_daylightLocation.longitude(), now)
+            : now.time().hour() >= 7 && now.time().hour() < 19;
+    if (day != m_daylight) {
+        m_daylight = day;
+        emit daylightChanged();
+    }
 }
 
 QVariantMap AppSettings::lastLocation() const
@@ -33,6 +54,8 @@ void AppSettings::rememberLocation(double lat, double lng)
 {
     if (!QGeoCoordinate(lat, lng).isValid())
         return;
+    m_daylightLocation = QGeoCoordinate(lat, lng);
+    updateDaylight();
     const QVariantMap previous = lastLocation();
     if (!previous.isEmpty() &&
             QGeoCoordinate(previous.value(QStringLiteral("lat")).toDouble(),
@@ -156,16 +179,6 @@ void AppSettings::setSpeedCameras(bool on)
     m_s.setValue(QStringLiteral("nav/speedCameras"), on);
     m_s.sync();
     emit speedCamerasChanged();
-}
-
-// "new" = street-sign look by day, quiet look by night; "classic" = the original Material-style look.
-QString AppSettings::uiStyle() const { return m_s.value(QStringLiteral("ui/style"), QStringLiteral("new")).toString(); }
-void AppSettings::setUiStyle(const QString &s)
-{
-    if (s == uiStyle()) return;
-    m_s.setValue(QStringLiteral("ui/style"), s);
-    m_s.sync();
-    emit uiStyleChanged();
 }
 
 bool AppSettings::view3d() const { return m_s.value(QStringLiteral("map/view3d"), true).toBool(); }

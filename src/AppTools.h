@@ -25,7 +25,7 @@
 #include "HereUrls.h"
 
 #ifndef APP_VERSION
-#define APP_VERSION "0.9.0"
+#define APP_VERSION "0.9.1"
 #endif
 
 // ---- 3D (vector) driving style helpers -------------------------------

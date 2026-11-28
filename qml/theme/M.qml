@@ -1,6 +1,5 @@
 pragma Singleton
 import QtQuick 2.6
-import Sailfish.Silica 1.0 as Silica
 
 // Design tokens for the WeGo-style UI: sizes, colours and text styles.
 // Kept separate from Silica's own Theme so the app doesn't inherit Silica's look.
@@ -13,14 +12,13 @@ QtObject {
 
     readonly property bool dark: (AppTools && AppTools.devDark) ? true : (AppTools && AppTools.devLight) ? false
             : AppSettings.theme === "dark"
-            || (AppSettings.theme === "auto" && Silica.Theme.colorScheme === Silica.Theme.LightOnDark)
+            || (AppSettings.theme === "auto" && !AppSettings.daylight)
 
-    // Two looks share these tokens. "new" is a bold street-sign style by day
-    // (sign) and a quiet, card-less style by night (quiet); "classic" is the
-    // original Material-style look.
-    readonly property bool sign: AppSettings.uiStyle === "new" && !dark
-    readonly property bool quiet: AppSettings.uiStyle === "new" && dark
-    readonly property bool restyled: sign || quiet
+    // Classic is the sole appearance. Keep these compatibility tokens
+    // while the existing components still reference them.
+    readonly property bool sign: false
+    readonly property bool quiet: false
+    readonly property bool restyled: false
 
     // --- Colours -----------------------------------------------------
     readonly property color bg: sign ? "#f4f1e8" : quiet ? "#16232b" : dark ? "#1b1b1f" : "#f2f2f7"

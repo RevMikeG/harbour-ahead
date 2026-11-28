@@ -131,7 +131,7 @@ Driving navigation and free drive use five speed bands to adjust the map's appro
 
 Band changes use hysteresis and a settling period to reduce zoom fluctuations. Manual navigation zoom temporarily suspends automatic following, with a nominal 30-second return interval. Actual visible distance depends on map projection, screen size and tilt; road calibration is still needed.
 
-Roundabout guidance uses the provider's exit number and, when separate entry and exit instructions provide sufficient route geometry, a schematic showing the selected exit bearing and circulation direction. Combined TomTom instructions use the provider's left, right, straight or U-turn direction and driving side to draw an approximate schematic. Incomplete guidance data may still show a generic icon. The diagram does not claim to show every physical exit.
+Roundabout guidance uses the provider's exit number and, when separate entry and exit instructions provide sufficient route geometry, a schematic showing the selected exit bearing and circulation direction. Combined TomTom instructions use the provider's left, right, straight or U-turn direction and driving side to draw an approximate schematic. When the exit number is known but the direction is unavailable, a neutral numbered circle is shown rather than a potentially misleading exit arrow. Otherwise a generic icon is retained. The diagram does not claim to show every physical exit.
 
 Public transport guidance follows the individual legs of a journey, including walking connections, departure countdowns and stop information. Walking and cycling navigation also support adding intermediate stops. Feature availability depends on the data supplied by each provider.
 

@@ -249,13 +249,14 @@ Item {
                 width: root.cardSide * 0.42
                 height: width
                 readonly property var guidance: Navigator.junctionGuidance
-                readonly property bool roundabout: Navigator.maneuverAction === "roundaboutEnter"
+                readonly property bool roundabout: Navigator.maneuverAction === "roundaboutEnter" || Navigator.maneuverAction === "roundaboutExit"
+                readonly property bool numberedFallback: roundabout && !schematic && (guidance.roundaboutExit || 0) > 0
                 readonly property bool schematic: roundabout
                     && guidance.roundaboutExitBearing !== undefined
                     && guidance.roundaboutClockwise !== undefined
                 Icon {
                     anchors.centerIn: parent
-                    visible: !turnIcon.schematic
+                    visible: !turnIcon.schematic && !turnIcon.numberedFallback
                     name: Fmt.turnIcon(Navigator.maneuverAction, Navigator.maneuverDirection)
                     size: parent.width
                     color: "#ffffff"
@@ -308,10 +309,20 @@ Item {
                         ctx.stroke()
                     }
                 }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width * 0.64
+                    height: width
+                    radius: width / 2
+                    color: "transparent"
+                    border.color: "#ffffff"
+                    border.width: Math.max(2, parent.width * 0.065)
+                    visible: turnIcon.numberedFallback
+                }
                 MText {
                     anchors.centerIn: parent
-                    visible: turnIcon.schematic && (turnIcon.guidance.roundaboutExit || 0) > 0
-                    font.pixelSize: parent.width * 0.22
+                    visible: (turnIcon.schematic || turnIcon.numberedFallback) && (turnIcon.guidance.roundaboutExit || 0) > 0
+                    font.pixelSize: parent.width * (turnIcon.numberedFallback ? 0.32 : 0.22)
                     color: "#ffffff"
                     text: turnIcon.guidance.roundaboutExit || ""
                 }

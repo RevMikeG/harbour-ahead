@@ -186,9 +186,65 @@ void enrichActions(QVariantList &actions, const QJsonArray &rich, int baseOffset
                 }
             }
             action[QStringLiteral("junctionGuidance")] = g;
-            actions[i] = action;
             break;
         }
+        if (kind == QLatin1String("roundaboutEnter") || kind == QLatin1String("roundaboutExit")) {
+            QVariantMap g = action.value(QStringLiteral("junctionGuidance")).toMap();
+            const int ownExit = action.value(QStringLiteral("exit")).toInt();
+            if (ownExit > 0 && g.value(QStringLiteral("roundaboutExit")).toInt() <= 0)
+                g[QStringLiteral("roundaboutExit")] = ownExit;
+            if (kind == QLatin1String("roundaboutEnter")) {
+                // Basic actions and guidance-oriented actions are not always
+                // one-to-one. Pair a basic entry with its next basic exit,
+                // without requiring a matching detailed entry.
+                for (int k = i + 1; k < actions.size(); ++k) {
+                    const auto next = actions.at(k).toMap();
+                    const auto nextKind = next.value(QStringLiteral("action")).toString();
+                    if (nextKind == QLatin1String("roundaboutPass")) continue;
+                    if (nextKind != QLatin1String("roundaboutExit")) break;
+                    const int exitOffset = next.value(QStringLiteral("offset")).toInt() - baseOffset;
+                    const int number = next.value(QStringLiteral("exit")).toInt();
+                    if (number > 0 && g.value(QStringLiteral("roundaboutExit")).toInt() <= 0)
+                        g[QStringLiteral("roundaboutExit")] = number;
+                    const auto geometry = roundaboutGeometry(coords, offset, exitOffset);
+                    for (auto it = geometry.constBegin(); it != geometry.constEnd(); ++it) g[it.key()] = it.value();
+                    break;
+                }
+                // If the detailed action sequence contains a distinct entry
+                // and exit, use it even when basic and detailed offsets differ.
+                const int boundary = i + 1 < actions.size()
+                    ? actions.at(i + 1).toMap().value(QStringLiteral("offset")).toInt() - baseOffset
+                    : coords.size();
+                for (int j = 0; j + 1 < rich.size(); ++j) {
+                    const auto entry = rich.at(j).toObject();
+                    const int entryOffset = entry.value(QStringLiteral("offset")).toInt(-1);
+                    if (entry.value(QStringLiteral("action")).toString() != QLatin1String("roundaboutEnter")
+                        || entryOffset < offset || entryOffset > boundary) continue;
+                    int k = j + 1;
+                    while (k < rich.size() && rich.at(k).toObject().value(QStringLiteral("action")).toString() == QLatin1String("roundaboutPass")) ++k;
+                    if (k >= rich.size()) break;
+                    const auto exit = rich.at(k).toObject();
+                    if (exit.value(QStringLiteral("action")).toString() != QLatin1String("roundaboutExit")) break;
+                    const int number = exit.value(QStringLiteral("exit")).toInt();
+                    if (number > 0) g[QStringLiteral("roundaboutExit")] = number;
+                    const auto geometry = roundaboutGeometry(coords, entryOffset, exit.value(QStringLiteral("offset")).toInt(-1));
+                    for (auto it = geometry.constBegin(); it != geometry.constEnd(); ++it) g[it.key()] = it.value();
+                    break;
+                }
+            }
+            // Older/basic responses may expose the exit number only in
+            // English instructions. Restrict this fallback to explicit ordinals.
+            if (g.value(QStringLiteral("roundaboutExit")).toInt() <= 0) {
+                const auto match = QRegularExpression(QStringLiteral("\\b(\\d+)(?:st|nd|rd|th)\\s+exit\\b|\\bexit\\s+(\\d+)\\b"),
+                    QRegularExpression::CaseInsensitiveOption).match(action.value(QStringLiteral("instruction")).toString());
+                if (match.hasMatch()) {
+                    const int number = (match.captured(1).isEmpty() ? match.captured(2) : match.captured(1)).toInt();
+                    if (number > 0 && number <= 30) g[QStringLiteral("roundaboutExit")] = number;
+                }
+            }
+            action[QStringLiteral("junctionGuidance")] = g;
+        }
+        actions[i] = action;
     }
 }
 

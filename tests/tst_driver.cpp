@@ -326,6 +326,20 @@ void TstDriver::parser_structuredJunctionGuidance()
     const auto entry = parsed.at(2).toMap().value(QStringLiteral("junctionGuidance")).toMap();
     QCOMPARE(entry.value(QStringLiteral("roundaboutExit")).toInt(), 3);
     QCOMPARE(entry.value(QStringLiteral("roundaboutAngle")).toDouble(), -244.0);
+
+    // Basic HERE response with no detailed actions: preserve explicit exit
+    // number from the instruction rather than showing a misleading arrow.
+    auto basic = actions;
+    auto basicEntry = basic.at(2).toObject();
+    basicEntry[QStringLiteral("instruction")] = QStringLiteral("Take the 1st exit from roundabout");
+    basic[2] = basicEntry;
+    s[QStringLiteral("actions")] = basic;
+    s.remove(QStringLiteral("turnByTurnActions"));
+    route[QStringLiteral("sections")] = QJsonArray{s};
+    root[QStringLiteral("routes")] = QJsonArray{route};
+    const auto fallback = ItineraryParser::parseRoutes(root, QStringLiteral("car"));
+    const auto fallbackEntry = fallback.first().toMap().value(QStringLiteral("actions")).toList().at(2).toMap().value(QStringLiteral("junctionGuidance")).toMap();
+    QCOMPARE(fallbackEntry.value(QStringLiteral("roundaboutExit")).toInt(), 1);
 }
 
 void TstDriver::parser_tomtomRoute()

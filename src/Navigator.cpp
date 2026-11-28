@@ -524,7 +524,7 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
     if (reliableCourse && bestPerp >= 0 && bestPerp <= threshold) {
         const qreal angle = NavGeo::angleDiff(headingDeg, m_snappedHeading);
         wrongCourse = angle > 120 && bestPerp > 5;
-        if (m_stepIndex < m_maneuvers.size() - 1 && bestPerp > qMax(qreal(12), qreal(1.5) * accuracyM)) {
+        if (m_stepIndex < m_maneuvers.size() - 1 && bestPerp > qMax(qreal(12), qreal(1.5) * qreal(accuracyM))) {
             const qreal junction = m_maneuvers[m_stepIndex].distanceAlong;
             if (qAbs(m_traveled - junction) < 5) {
                 for (int i = m_lastMatchPoint; i + 1 < m_coords.size(); ++i) {

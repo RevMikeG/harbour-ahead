@@ -2,6 +2,8 @@
 
 #include <QMap>
 #include "FlexiblePolyline.h"
+#include "NavGeo.h"
+#include <cmath>
 
 #include <QDateTime>
 #include <QGeoCoordinate>
@@ -121,7 +123,44 @@ QVariantMap junctionGuidance(const QJsonObject &a)
     return g;
 }
 
-void enrichActions(QVariantList &actions, const QJsonArray &rich, int baseOffset)
+// Signed bearing change in degrees: clockwise positive, anticlockwise negative.
+double signedBearingChange(double from, double to)
+{
+    double a = std::fmod(to - from + 540.0, 360.0) - 180.0;
+    return a;
+}
+
+// A schematic of the chosen path only. Do not infer the locations of other exits.
+QVariantMap roundaboutGeometry(const QVariantList &coords, int entry, int exit)
+{
+    QVariantMap result;
+    if (entry < 1 || exit <= entry || exit + 1 >= coords.size()) return result;
+    const auto at = [&coords](int i) { return coords.at(i).value<QGeoCoordinate>(); };
+    const auto bearing = [&at](int i, int j) {
+        const auto a = at(i), b = at(j);
+        return NavGeo::bearingDegrees(a.latitude(), a.longitude(), b.latitude(), b.longitude());
+    };
+    const auto distance = [&at](int i, int j) { return at(i).distanceTo(at(j)); };
+    int before = entry - 1, after = exit + 1;
+    while (before > 0 && distance(before, entry) < 8) --before;
+    while (after + 1 < coords.size() && distance(exit, after) < 8) ++after;
+    if (distance(before, entry) < 3 || distance(exit, after) < 3) return result;
+    double sweep = 0, previous = 0;
+    int segments = 0;
+    for (int i = entry; i < exit; ++i) {
+        if (distance(i, i + 1) < 1) continue;
+        const double b = bearing(i, i + 1);
+        if (segments) sweep += signedBearingChange(previous, b);
+        previous = b;
+        ++segments;
+    }
+    if (segments < 2 || std::abs(sweep) < 15 || std::abs(sweep) > 360) return result;
+    result[QStringLiteral("roundaboutClockwise")] = sweep > 0;
+    result[QStringLiteral("roundaboutExitBearing")] = signedBearingChange(bearing(before, entry), bearing(exit, after));
+    return result;
+}
+
+void enrichActions(QVariantList &actions, const QJsonArray &rich, int baseOffset, const QVariantList &coords)
 {
     for (int i = 0; i < actions.size(); ++i) {
         QVariantMap action = actions.at(i).toMap();
@@ -139,6 +178,8 @@ void enrichActions(QVariantList &actions, const QJsonArray &rich, int baseOffset
                     const auto exit = rich.at(j + 1).toObject();
                     if (exit.value(QStringLiteral("action")).toString() == QLatin1String("roundaboutExit")) {
                         const auto eg = junctionGuidance(exit);
+                        const auto geometry = roundaboutGeometry(coords, offset, exit.value(QStringLiteral("offset")).toInt(-1));
+                        for (auto it = geometry.constBegin(); it != geometry.constEnd(); ++it) g[it.key()] = it.value();
                         for (const QString &key : {QStringLiteral("roundaboutExit"), QStringLiteral("roundaboutAngle")})
                             if (eg.contains(key)) g[key] = eg.value(key);
                     }
@@ -434,6 +475,7 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
             QString action = QStringLiteral("turn"), direction;
             if (maneuver == QLatin1String("DEPART")) action = QStringLiteral("depart");
             else if (maneuver == QLatin1String("ARRIVE") || maneuver.startsWith(QLatin1String("ARRIVE_"))) action = QStringLiteral("arrive");
+            else if (maneuver.contains(QLatin1String("ROUNDABOUT")) && maneuver.startsWith(QLatin1String("EXIT_"))) action = QStringLiteral("roundaboutExit");
             else if (maneuver.contains(QLatin1String("ROUNDABOUT"))) action = QStringLiteral("roundaboutEnter");
             else if (maneuver.contains(QLatin1String("UTURN")) || maneuver.contains(QLatin1String("U_TURN"))) action = QStringLiteral("uTurn");
             else if (maneuver.startsWith(QLatin1String("KEEP_"))) action = QStringLiteral("fork");
@@ -462,6 +504,15 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
             const int distance = in.value(QStringLiteral("routeOffsetInMeters")).toInt();
             a[QStringLiteral("duration")] = qMax(0, next.value(QStringLiteral("travelTimeInSeconds")).toInt(duration) - elapsed);
             a[QStringLiteral("length")] = qMax(0, next.value(QStringLiteral("routeOffsetInMeters")).toInt(length) - distance);
+            if (action == QLatin1String("roundaboutEnter")) {
+                const QString nextKind = next.value(QStringLiteral("maneuver")).toString();
+                if (nextKind.startsWith(QLatin1String("EXIT_")) && nextKind.contains(QLatin1String("ROUNDABOUT"))) {
+                    const auto geometry = roundaboutGeometry(coords, index, next.value(QStringLiteral("pointIndex")).toInt(-1));
+                    for (auto it = geometry.constBegin(); it != geometry.constEnd(); ++it) g[it.key()] = it.value();
+                    const int exitNo = next.value(QStringLiteral("roundaboutExitNumber")).toInt();
+                    if (exitNo > 0) g[QStringLiteral("roundaboutExit")] = exitNo;
+                }
+            }
             a[QStringLiteral("junctionGuidance")] = g;
             actions.append(a);
         }
@@ -530,8 +581,8 @@ QVariantList ItineraryParser::parseRoutes(const QJsonObject &root, const QString
             QVariantList a = parseActions(s.value(QStringLiteral("actions")).toArray(), pointOffset);
             if (mode == QLatin1String("car")) {
                 const auto rich = s.value(QStringLiteral("turnByTurnActions")).toArray();
-                enrichActions(aLocal, rich, 0);
-                enrichActions(a, rich, pointOffset);
+                enrichActions(aLocal, rich, 0, c);
+                enrichActions(a, rich, pointOffset, c);
                 traffic.append(trafficSegments(s, c.size(), pointOffset));
                 speedLimits.append(speedLimitSegments(s, c.size(), pointOffset));
                 tollStretches(s, &tollOrder, &tollSegs);

@@ -242,13 +242,76 @@ Item {
             anchors.fill: parent
             readonly property real pad: root.cardSide * 0.08
 
-            Icon {
+            Item {
                 id: turnIcon
                 x: turnContent.pad
                 y: turnContent.pad
-                name: Fmt.turnIcon(Navigator.maneuverAction, Navigator.maneuverDirection)
-                size: root.cardSide * 0.34
-                color: "#ffffff"
+                width: root.cardSide * 0.42
+                height: width
+                readonly property var guidance: Navigator.junctionGuidance
+                readonly property bool roundabout: Navigator.maneuverAction === "roundaboutEnter"
+                readonly property bool schematic: roundabout
+                    && guidance.roundaboutExitBearing !== undefined
+                    && guidance.roundaboutClockwise !== undefined
+                Icon {
+                    anchors.centerIn: parent
+                    visible: !turnIcon.schematic
+                    name: Fmt.turnIcon(Navigator.maneuverAction, Navigator.maneuverDirection)
+                    size: parent.width
+                    color: "#ffffff"
+                }
+                Canvas {
+                    id: roundaboutCanvas
+                    anchors.fill: parent
+                    visible: turnIcon.schematic
+                    onVisibleChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    Connections {
+                        target: Navigator
+                        onManeuverChanged: roundaboutCanvas.requestPaint()
+                    }
+                    onPaint: {
+                        var ctx = getContext("2d")
+                        ctx.clearRect(0, 0, width, height)
+                        if (!turnIcon.schematic) return
+                        var cx = width / 2, cy = height / 2
+                        var r = width * 0.25
+                        var start = Math.PI / 2
+                        // Exit bearing is measured relative to the approaching vehicle.
+                        var end = (Number(turnIcon.guidance.roundaboutExitBearing) - 90) * Math.PI / 180
+                        var clockwise = turnIcon.guidance.roundaboutClockwise
+                        ctx.lineWidth = Math.max(2, width * 0.065)
+                        ctx.lineCap = "round"
+                        ctx.lineJoin = "round"
+                        ctx.strokeStyle = "rgba(255,255,255,0.35)"
+                        ctx.beginPath()
+                        ctx.arc(cx, cy, r, 0, Math.PI * 2)
+                        ctx.stroke()
+                        ctx.strokeStyle = "#ffffff"
+                        ctx.beginPath()
+                        ctx.moveTo(cx, height * 0.94)
+                        ctx.lineTo(cx, cy + r)
+                        ctx.arc(cx, cy, r, start, end, !clockwise)
+                        var tipX = cx + Math.cos(end) * width * 0.42
+                        var tipY = cy + Math.sin(end) * height * 0.42
+                        ctx.lineTo(tipX, tipY)
+                        ctx.stroke()
+                        var arrow = width * 0.13
+                        ctx.beginPath()
+                        ctx.moveTo(tipX - Math.cos(end - 0.55) * arrow, tipY - Math.sin(end - 0.55) * arrow)
+                        ctx.lineTo(tipX, tipY)
+                        ctx.lineTo(tipX - Math.cos(end + 0.55) * arrow, tipY - Math.sin(end + 0.55) * arrow)
+                        ctx.stroke()
+                    }
+                }
+                MText {
+                    anchors.centerIn: parent
+                    visible: turnIcon.schematic && (turnIcon.guidance.roundaboutExit || 0) > 0
+                    font.pixelSize: parent.width * 0.22
+                    color: "#ffffff"
+                    text: turnIcon.guidance.roundaboutExit || ""
+                }
             }
             MText {
                 id: turnDistance

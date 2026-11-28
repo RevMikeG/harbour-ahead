@@ -73,6 +73,26 @@ Item {
                 }
             }
 
+            Divider { width: parent.width }
+
+            ListRow {
+                width: col.width
+                iconName: "settings"
+                iconBg: M.surfaceVariant
+                title: qsTr("Settings")
+                showChevron: true
+                onClicked: root.settingsTapped()
+            }
+            ListRow {
+                width: col.width
+                iconName: "info"
+                iconBg: M.surfaceVariant
+                title: qsTr("About Ahead")
+                showChevron: true
+                showDivider: false
+                onClicked: root.aboutTapped()
+            }
+
             // Places you saved ("Save place" on a place card): a row under the
             // buttons that swipes left and right. Press and hold removes one.
             Flickable {
@@ -122,26 +142,6 @@ Item {
                     showDivider: index < AppSettings.recents.length - 1
                     onClicked: root.placeTapped(modelData)
                 }
-            }
-
-            Divider { width: parent.width }
-
-            ListRow {
-                width: col.width
-                iconName: "settings"
-                iconBg: M.surfaceVariant
-                title: qsTr("Settings")
-                showChevron: true
-                onClicked: root.settingsTapped()
-            }
-            ListRow {
-                width: col.width
-                iconName: "info"
-                iconBg: M.surfaceVariant
-                title: qsTr("About Driver")
-                showChevron: true
-                showDivider: false
-                onClicked: root.aboutTapped()
             }
 
             Item { width: 1; height: M.spacingL }

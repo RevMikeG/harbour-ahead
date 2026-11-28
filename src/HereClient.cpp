@@ -60,6 +60,8 @@ QPointer<QNetworkReply> HereClient::send(const QUrl &url, const QByteArray &body
         reply->deleteLater();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QJsonObject json = QJsonDocument::fromJson(reply->readAll()).object();
+        if (url.host() == QLatin1String("api.tomtom.com"))
+            qInfo("TomTom response: HTTP %d, network error %d", status, int(reply->error()));
         if (reply->error() == QNetworkReply::OperationCanceledError) {
             cb(false, json, QCoreApplication::translate("HereClient", "Request timed out"));
             return;

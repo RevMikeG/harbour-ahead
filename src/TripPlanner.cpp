@@ -224,7 +224,10 @@ void TripPlanner::request(const QString &mode)
         const auto url = HereUrls::tomtomRoute(m_settings->tomtomApiKey(), navPoint(m_from), navPoint(m_to), m_settings->lang(), 2);
         m_pending.append(m_client->get(url, QStringLiteral("route_tomtom"), [this, gen, mode](bool ok, const QJsonObject &json, const QString &err) {
             if (gen != m_generation) return;
-            finish(mode, ok, ok ? ItineraryParser::parseTomtom(json) : QVariantList(), err);
+            const QVariantList items = ok ? ItineraryParser::parseTomtom(json) : QVariantList();
+            if (ok) qInfo("TomTom parsed %d usable routes", items.size());
+            finish(mode, ok && !items.isEmpty(), items,
+                   ok && items.isEmpty() ? tr("TomTom returned no usable driving route.") : err);
         }));
         return;
     }

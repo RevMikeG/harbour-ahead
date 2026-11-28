@@ -401,10 +401,10 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
             }
             if (coords.isEmpty()) break;
         }
-        if (coords.size() < 2) continue;
+        if (coords.size() < 2) { qWarning("TomTom: missing route geometry"); continue; }
         const int duration = sum.value(QStringLiteral("travelTimeInSeconds")).toInt();
         const int length = sum.value(QStringLiteral("lengthInMeters")).toInt();
-        if (duration <= 0 || length <= 0) continue;
+        if (duration <= 0 || length <= 0) { qWarning("TomTom: invalid route summary"); continue; }
         for (const auto &sv : r.value(QStringLiteral("sections")).toArray()) {
             const auto s = sv.toObject();
             const int start = s.value(QStringLiteral("startPointIndex")).toInt(-1);
@@ -428,7 +428,7 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
         for (int i = 0; i < instructions.size(); ++i) {
             const auto in = instructions.at(i).toObject();
             const int index = in.value(QStringLiteral("pointIndex")).toInt(-1);
-            if (index < 0 || index >= coords.size() || index < previous) { valid = false; break; }
+            if (index < 0 || index >= coords.size() || index < previous) { qWarning("TomTom: invalid instruction point index %d (previous %d, points %d)", index, previous, coords.size()); valid = false; break; }
             previous = index;
             const auto maneuver = in.value(QStringLiteral("maneuver")).toString();
             QString action = QStringLiteral("turn"), direction;
@@ -465,7 +465,10 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
             a[QStringLiteral("junctionGuidance")] = g;
             actions.append(a);
         }
-        if (!valid || actions.size() < 2 || actions.last().toMap().value(QStringLiteral("action")).toString() != QLatin1String("arrive")) continue;
+        if (!valid || actions.size() < 2 || actions.last().toMap().value(QStringLiteral("action")).toString() != QLatin1String("arrive")) {
+            qWarning("TomTom: rejected instructions (count %d, valid %d, final arrival %d)", instructions.size(), int(valid), int(!actions.isEmpty() && actions.last().toMap().value(QStringLiteral("action")).toString() == QLatin1String("arrive")));
+            continue;
+        }
         QVariantMap it, leg;
         const auto dep = sum.value(QStringLiteral("departureTime")).toString();
         const auto arr = sum.value(QStringLiteral("arrivalTime")).toString();

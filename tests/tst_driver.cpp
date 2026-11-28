@@ -333,7 +333,10 @@ void TstDriver::parser_tomtomRoute()
     const auto root = QJsonDocument::fromJson(R"json({"routes":[{
       "summary":{"lengthInMeters":200,"travelTimeInSeconds":40,"trafficDelayInSeconds":10,"noTrafficTravelTimeInSeconds":25},
       "legs":[{"points":[{"latitude":53.8,"longitude":-1.55},{"latitude":53.801,"longitude":-1.55},{"latitude":53.802,"longitude":-1.55}]}],
-      "sections":[{"sectionType":"TRAFFIC","startPointIndex":0,"endPointIndex":1,"magnitudeOfDelay":3},
+      "sections":[{"sectionType":"SPEED_LIMIT","startPointIndex":0,"endPointIndex":1,"maxSpeedLimitInKmh":48},
+        {"sectionType":"SPEED_LIMIT","startPointIndex":1,"endPointIndex":2,"maxSpeedLimitInKmh":80},
+        {"sectionType":"SPEED_LIMIT","startPointIndex":0,"endPointIndex":9,"maxSpeedLimitInKmh":100},
+        {"sectionType":"TRAFFIC","startPointIndex":0,"endPointIndex":1,"magnitudeOfDelay":3},
         {"sectionType":"LANES","startPointIndex":0,"endPointIndex":1,"lanes":[{"directions":["LEFT"],"follow":"LEFT"},{"directions":["STRAIGHT"]}]}],
       "guidance":{"instructions":[{"maneuver":"DEPART","pointIndex":0,"travelTimeInSeconds":0,"routeOffsetInMeters":0},
       {"maneuver":"TURN_LEFT","pointIndex":1,"travelTimeInSeconds":15,"routeOffsetInMeters":100,"message":"Turn left"},
@@ -345,6 +348,10 @@ void TstDriver::parser_tomtomRoute()
     QCOMPARE(it.value(QStringLiteral("provider")).toString(), QStringLiteral("tomtom"));
     QCOMPARE(it.value(QStringLiteral("trafficDelay")).toInt(), 10);
     QCOMPARE(it.value(QStringLiteral("laneSections")).toList().size(), 1);
+    const auto limits = it.value(QStringLiteral("speedLimits")).toList();
+    QCOMPARE(limits.size(), 2);
+    QCOMPARE(limits.first().toMap().value(QStringLiteral("kmh")).toInt(), 48);
+    QCOMPARE(limits.last().toMap().value(QStringLiteral("kmh")).toInt(), 80);
     QCOMPARE(it.value(QStringLiteral("traffic")).toList().size(), 1);
     const auto actions = it.value(QStringLiteral("actions")).toList();
     QCOMPARE(actions.size(), 3);
@@ -1876,14 +1883,13 @@ void TstDriver::roadalerts_speedLimitFromRouteThenRoadData()
     at(1500);
     QCOMPARE(ra.speedLimit(), 30);
 
-    // Off the route (free drive): the downloaded road data, held for a few
-    // seconds when it has a gap, then dropped.
+    // Off the route (free drive): downloaded road data; hide immediately if unknown.
     ra.clearRoute();
     at(1600);
     QCOMPARE(ra.speedLimit(), 80);
     const QGeoCoordinate far = onTestRoute(9000000);   // nowhere near the way
     ra.updatePosition(far.latitude(), far.longitude(), 14.0, 90.0, t + 2000);
-    QCOMPARE(ra.speedLimit(), 80);
+    QCOMPARE(ra.speedLimit(), 0);
     ra.updatePosition(far.latitude(), far.longitude(), 14.0, 90.0, t + 12000);
     QCOMPARE(ra.speedLimit(), 0);
     ra.setActive(false);

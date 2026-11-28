@@ -428,7 +428,7 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
     for (const auto &rv : root.value(QStringLiteral("routes")).toArray()) {
         const auto r = rv.toObject();
         const auto sum = r.value(QStringLiteral("summary")).toObject();
-        QVariantList coords, actions, traffic, laneSections;
+        QVariantList coords, actions, traffic, laneSections, speedLimits;
         for (const auto &lv : r.value(QStringLiteral("legs")).toArray()) {
             for (const auto &pv : lv.toObject().value(QStringLiteral("points")).toArray()) {
                 const auto p = pv.toObject();
@@ -459,6 +459,13 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
                 t[QStringLiteral("level")] = s.value(QStringLiteral("magnitudeOfDelay")).toInt() >= 3 ? 2 : 1;
                 t[QStringLiteral("delaySeconds")] = s.value(QStringLiteral("delayInSeconds")).toInt();
                 traffic.append(t);
+            } else if (type == QLatin1String("SPEED_LIMIT") && end > start) {
+                const auto limit = s.value(QStringLiteral("maxSpeedLimitInKmh"));
+                const int kmh = limit.toInt();
+                if (limit.isDouble() && kmh > 0 && kmh <= 250)
+                    speedLimits.append(QVariantMap{{QStringLiteral("start"), start},
+                                                  {QStringLiteral("end"), end},
+                                                  {QStringLiteral("kmh"), kmh}});
             } else if (type == QLatin1String("LANES") && !s.value(QStringLiteral("lanes")).toArray().isEmpty()) {
                 laneSections.append(s.toVariantMap());
             }
@@ -537,7 +544,7 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
         it[QStringLiteral("actions")] = actions;
         it[QStringLiteral("traffic")] = traffic;
         it[QStringLiteral("laneSections")] = laneSections;
-        it[QStringLiteral("speedLimits")] = QVariantList();
+        it[QStringLiteral("speedLimits")] = speedLimits;
         it[QStringLiteral("transfers")] = 0;
         it[QStringLiteral("walkDuration")] = 0;
         leg[QStringLiteral("type")] = QStringLiteral("car");

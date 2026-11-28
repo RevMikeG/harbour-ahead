@@ -38,6 +38,7 @@ QUrl HereUrls::tomtomRoute(const QString &key, LatLng from, LatLng to, const QSt
     q.addQueryItem(QStringLiteral("language"), lang == QLatin1String("en") ? QStringLiteral("en-GB") : lang);
     q.addQueryItem(QStringLiteral("sectionType"), QStringLiteral("traffic"));
     q.addQueryItem(QStringLiteral("sectionType"), QStringLiteral("lanes"));
+    q.addQueryItem(QStringLiteral("sectionType"), QStringLiteral("speedLimit"));
     q.addQueryItem(QStringLiteral("instructionAnnouncementPoints"), QStringLiteral("all"));
     q.addQueryItem(QStringLiteral("computeTravelTimeFor"), QStringLiteral("all"));
     q.addQueryItem(QStringLiteral("maxAlternatives"), QString::number(alternatives));

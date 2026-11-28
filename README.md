@@ -87,7 +87,7 @@ Create an account at the [TomTom developer portal](https://developer.tomtom.com/
 
 TomTom routing requests include live traffic and traffic sections. The app uses the returned journey duration and congestion information, plus lane data where available.
 
-TomTom support is experimental. Country-specific toll avoidance and TomTom route-derived speed limits are not implemented. HERE remains the default routing provider and can be selected again at any time.
+TomTom support is experimental. Country-specific toll avoidance is not implemented. TomTom route-derived legal speed limits are requested when planning routes and recalculating; downloaded road data remains the fallback. HERE remains the default routing provider and can be selected again at any time.
 
 Settings displays monthly UTC request counts for HERE, TomTom and Valhalla. Counts are local to the device, include failed attempts and exclude map/traffic tiles handled by the renderer. They are not provider billing totals.
 

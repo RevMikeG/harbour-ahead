@@ -6,7 +6,7 @@ import "../theme"
 Item {
     id: root
     property int limit: RoadAlerts.speedLimit
-    readonly property int shown: AppSettings.units === "imperial" ? Math.round(limit / 1.609) : limit
+    readonly property int shown: AppSettings.units === "imperial" ? Math.round(limit / 1.609344) : limit
 
     visible: limit > 0 && AppSettings.speedLimitSign
     width: 64 * M.dp

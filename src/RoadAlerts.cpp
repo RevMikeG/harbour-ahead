@@ -99,6 +99,7 @@ void RoadAlerts::setRoute(const QVariantList &coordinates)
         m_cum.clear();
     }
     m_limitSpans.clear();
+    setLimit(0);
     clearAlert();
 }
 
@@ -116,6 +117,7 @@ void RoadAlerts::setRouteLimits(const QVariantList &limits)
 
 void RoadAlerts::clearRoute()
 {
+    setLimit(0);
     m_limitSpans.clear();
     m_coords.clear();
     m_cum.clear();
@@ -144,8 +146,8 @@ void RoadAlerts::setLimit(int kmh)
 }
 
 // The limit comes from the route when it has one for this stretch, otherwise
-// from the downloaded road data. It is held for a few seconds when the data
-// has a gap (a junction, a missing tag) so the sign doesn't flicker.
+// from downloaded road data. Hide unknown limits rather than retaining a
+// possibly incorrect limit after turning onto another road.
 void RoadAlerts::updateLimit(double lat, double lng, bool onRoute, qint64 ts)
 {
     int kmh = 0;
@@ -162,7 +164,7 @@ void RoadAlerts::updateLimit(double lat, double lng, bool onRoute, qint64 ts)
     if (kmh > 0) {
         m_limitTs = ts;
         setLimit(kmh);
-    } else if (m_limit > 0 && ts - m_limitTs > 8000) {
+    } else {
         setLimit(0);
     }
 }

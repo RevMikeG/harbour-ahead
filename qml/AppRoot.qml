@@ -228,11 +228,10 @@ Item {
         root.navTilt = itin.mode === "car" && AppSettings.view3d ? 60 : 0
         root._lastOverlayFraction = -1
         root._overlayCum = []
-        mapView.setPovZoom(root.povZoom)
         mapView.startFollowMode(root.navTilt, simulate)
         stack.clear()
         var item = stack.push(Qt.resolvedUrl("screens/NavigationScreen.qml"),
-                              {"simulate": simulate === true, "povControls": root.navTilt > 0, "povZoom": root.povZoom})
+                              {"simulate": simulate === true, "povControls": false, "povZoom": root.povZoom})
         root.navItem = item
         if (item) {
             item.gpsAccuracy = Qt.binding(function() { return mapView.fixAccuracy })
@@ -332,6 +331,7 @@ Item {
     Connections {
         target: mapView
         onFollowInterrupted: if (root.navItem) root.navItem.following = false
+        onFollowResumed: if (root.navItem) root.navItem.following = true
     }
 
     // Greys out the part of the selected route already covered, up to the

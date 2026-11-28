@@ -73,20 +73,34 @@ Item {
     property bool _needFollowZoom: false
     // How close the pitched driving view sits; 18.3 is the default street-level look.
     property real _povZoom: 18.3
+    property bool _drivingZoom: false
+    property real _animatedZoom: 18.3
+    on_AnimatedZoomChanged: if (root._following && root._drivingZoom && !root._needFollowZoom) map.zoomLevel = _animatedZoom
+    Behavior on _animatedZoom { NumberAnimation { duration: 2000; easing.type: Easing.InOutQuad } }
+
+    function setDrivingDistance(meters, lat) {
+        // Approximate visible ground range from Web Mercator scale, using
+        // the actual viewport and allowing space for the guidance panels.
+        // Pitched projection requires on-device calibration.
+        var pixels = Math.max(100, root.height * 0.65) / Math.max(0.1, root._mapScale)
+        var circumference = 40075016.686 * Math.max(0.01, Math.cos(lat * Math.PI / 180))
+        var zoom = Math.log(circumference * pixels / (512 * meters)) / Math.LN2
+        root.setPovZoom(Math.max(2, Math.min(21, zoom)))
+    }
 
     function setPovZoom(z) {
         root._povZoom = z
-        if (root._following && root._followTilt > 0 && !root._needFollowZoom)
-            map.zoomLevel = z
+        root._animatedZoom = z
     }
 
-    function setFollow(active, tilt) {
+    function setFollow(active, tilt, driving) {
         root._following = active
+        root._drivingZoom = active && driving === true
         root._followTilt = tilt
         map.pitch = active ? tilt : 0
         if (!active || tilt <= 0)
             map.bearing = 0
-        root._needFollowZoom = active && tilt > 0
+        root._needFollowZoom = active && root._drivingZoom
         meDot.navigating = active
     }
 
@@ -103,16 +117,16 @@ Item {
         root._tracking = true
         if (!root._following)
             return
-        if (root._followTilt > 0) {
-            // The pitched view owns the zoom (panning or pinching ends follow
+        if (root._drivingZoom) {
+            // The driving view owns the zoom (panning or pinching ends follow
             // mode), so re-assert it: the route-fit animation or a style swap
             // can otherwise leave the camera at the wrong zoom.
             if (root._needFollowZoom) {
                 map.stopFitView()
                 root._needFollowZoom = false
             }
-            if (Math.abs(map.zoomLevel - root._povZoom) > 0.01)
-                map.zoomLevel = root._povZoom
+            if (Math.abs(map.zoomLevel - root._animatedZoom) > 0.01)
+                map.zoomLevel = root._animatedZoom
         }
         if (root._followTilt > 0) {
             // Aim the camera ahead of the car so the car sits low on the

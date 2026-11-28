@@ -153,15 +153,17 @@ Item {
     function _enterFreeDrive() {
         if (root.freeDriving || root.navigating) return
         root.freeDriving = true
+        root.resetDrivingZoom()
         var tilt = AppSettings.view3d ? 60 : 0
         root.view3d = tilt > 0
         if (root.view3d) root.applyStyle()
-        if (mapLoader.item) mapLoader.item.setFollow(true, tilt)
+        if (mapLoader.item) mapLoader.item.setFollow(true, tilt, true)
     }
 
     function _leaveFreeDrive(keep3d) {
         if (!root.freeDriving) return
         root.freeDriving = false
+        root.resetDrivingZoom()
         root._fastFixes = 0
         root._slowSinceMs = 0
         if (root.navigating) return
@@ -296,6 +298,7 @@ Item {
             }
             root.setFollowTarget(lat, lng, root.myHeading >= 0 ? root.myHeading : 0, root.mySpeed)
         }
+        root.sampleDrivingZoom(speed, nowMs)
         RoadAlerts.updatePosition(lat, lng, root.mySpeed, heading, nowMs)
     }
 
@@ -309,6 +312,10 @@ Item {
     }
 
     onFollowInterrupted: {
+        if (root.navigating && Navigator.mode === "car") {
+            root._navFollowing = false
+            gestureResume.restart()
+        }
         // The user took the map: stop following. Flattening swaps the style on
         // Android, which must not happen under their finger, hence the delay.
         if (root.followMe && !root.navigating) {
@@ -358,13 +365,16 @@ Item {
     // tilt 0 keeps it flat and north-up (walk/bike).
     function startFollowMode(tilt, simulate) {
         root.navigating = true
+        root._navFollowing = true
+        root.resetDrivingZoom()
+        gestureResume.stop()
         root._haveTarget = false
         root.view3d = tilt > 0
         if (root.view3d) root.applyStyle()
         // While simulating, the real PositionSource's fixes (if any) must
         // not also feed Navigator alongside the simulated ones.
         root.simulating = simulate === true
-        if (mapLoader.item) mapLoader.item.setFollow(true, tilt)
+        if (mapLoader.item) mapLoader.item.setFollow(true, tilt, Navigator.mode === "car")
         // setMargins() is deliberately NOT called here any more: on a real
         // device it was pulling the camera away to a completely different,
         // far-off view the instant navigation started — before any GPS fix
@@ -374,12 +384,99 @@ Item {
         // again; until then the banner/bottom bar simply overlap the map.
     }
 
-    function setPovZoom(z) {
-        if (mapLoader.item) mapLoader.item.setPovZoom(z)
+    // Five fixed bands, with 3 mph hysteresis on either side of each
+    // boundary and ten seconds of sustained speed before changing bands.
+    property int zoomBand: -1
+    property int _candidateBand: -1
+    property double _candidateSince: 0
+    property double _lastZoomSample: 0
+    property bool _navFollowing: false
+    property bool _manualZoom: false
+    readonly property var _zoomBoundaries: [35, 45, 55, 65]
+    readonly property var _lookaheadMiles: [0.5, 2/3, 50/36, 60*140/3600, 3.5]
+    readonly property bool drivingZoomActive: (navigating && Navigator.mode === "car" && _navFollowing) || (freeDriving && followMe)
+
+    function resetDrivingZoom() {
+        zoomBand = -1
+        _candidateBand = -1
+        _lastZoomSample = 0
+        _manualZoom = false
+        zoomResume.stop()
     }
+
+    function sampleDrivingZoom(speed, nowMs) {
+        if (!drivingZoomActive || speed < 0 || !isFinite(speed))
+            return
+        var mph = speed * 2.236936292
+        var candidate = zoomBand
+        if (candidate < 0) {
+            candidate = 0
+            while (candidate < 4 && mph >= _zoomBoundaries[candidate])
+                candidate++
+            zoomBand = candidate
+            applyDrivingZoom()
+        } else {
+            while (candidate < 4 && mph >= _zoomBoundaries[candidate] + 3)
+                candidate++
+            while (candidate > 0 && mph < _zoomBoundaries[candidate - 1] - 3)
+                candidate--
+            if (candidate === zoomBand) {
+                _candidateBand = -1
+            } else if (candidate !== _candidateBand || nowMs - _lastZoomSample > 5000) {
+                _candidateBand = candidate
+                _candidateSince = nowMs
+            } else if (nowMs - _candidateSince >= 10000) {
+                zoomBand = candidate
+                _candidateBand = -1
+                applyDrivingZoom()
+            }
+        }
+        _lastZoomSample = nowMs
+    }
+
+    function applyDrivingZoom() {
+        if (!drivingZoomActive || _manualZoom || zoomBand < 0 || !mapLoader.item)
+            return
+        mapLoader.item.setDrivingDistance(_lookaheadMiles[zoomBand] * 1609.344,
+                                          root.myLat)
+    }
+
+    function setPovZoom(z) {
+        if (mapLoader.item) {
+            _manualZoom = true
+            mapLoader.item.setPovZoom(z)
+            zoomResume.restart()
+        }
+    }
+
+    Timer {
+        id: zoomResume
+        interval: 30000
+        onTriggered: {
+            root._manualZoom = false
+            root.applyDrivingZoom()
+        }
+    }
+
+    // Pinching or panning deliberately leaves the follow camera alone for
+    // thirty seconds; return to the automatic band afterwards.
+    Timer {
+        id: gestureResume
+        interval: 30000
+        onTriggered: {
+            if (root.navigating && Navigator.mode === "car" && !root._navFollowing) {
+                root.setFollowActive(true, root.view3d ? 60 : 0)
+                root.followResumed()
+            }
+        }
+    }
+    signal followResumed()
 
     function stopFollowMode() {
         root.navigating = false
+        root._navFollowing = false
+        gestureResume.stop()
+        root.resetDrivingZoom()
         root.simulating = false
         root._haveTarget = false
         if (mapLoader.item) mapLoader.item.setFollow(false, 0)
@@ -394,7 +491,10 @@ Item {
     // the traveled overlay — used for the "Overview"/"Follow" button and to
     // resume following after a pan (MapView.followInterrupted) interrupted it.
     function setFollowActive(active, tilt) {
-        if (mapLoader.item) mapLoader.item.setFollow(active, tilt)
+        gestureResume.stop()
+        root._navFollowing = active
+        if (mapLoader.item) mapLoader.item.setFollow(active, tilt, Navigator.mode === "car")
+        if (active) root.applyDrivingZoom()
     }
 
     function updateFollowPosition(lat, lng, headingDeg) {

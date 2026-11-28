@@ -376,11 +376,6 @@ Item {
         onManeuverChanged: root.updateTraveledOverlay()
     }
 
-    function openLayers() {
-        var item = stack.push(Qt.resolvedUrl("screens/LayersSheet.qml"), {})
-        if (item) item.closed.connect(function() { stack.pop() })
-    }
-
     function openMenu() {
         var item = stack.push(Qt.resolvedUrl("screens/HomeSheet.qml"), {"scrollable": true})
         if (item) {
@@ -389,7 +384,6 @@ Item {
             item.placeTapped.connect(function(place) { root.openPlaceCard(place) })
             item.settingsTapped.connect(function() { root.openSettings() })
             item.aboutTapped.connect(function() { root.openAbout() })
-            item.layersTapped.connect(function() { root.openLayers() })
         }
     }
 
@@ -468,7 +462,6 @@ Item {
         z: 20
         visible: stack.depth === 0 && !root.navItem
         locating: mapView.followMe
-        onLayersClicked: root.openLayers()
         onLocateClicked: mapView.locateMe()
     }
 
@@ -669,9 +662,7 @@ Item {
             TripPlanner.selectedMode = "transit"
             root.startPlanning(root.devSamplePlace())
             root.startNavigation(true)
-        } else if (name === "layers") {
-            root.openLayers()
-        } else if (name === "settings") {
+        } else if (name === "layers" || name === "settings") {
             root.openSettings()
         } else if (name === "signdata") {
             var packsScreen = stack.push(Qt.resolvedUrl("screens/SignPacksScreen.qml"), {})

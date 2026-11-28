@@ -6,14 +6,8 @@ import "../components"
 Column {
     id: root
     spacing: M.spacingS
-    signal layersClicked()
     signal locateClicked()
     property bool locating: false
-
-    RoundIconButton {
-        iconName: "layers"
-        onClicked: root.layersClicked()
-    }
 
     RoundIconButton {
         iconName: "my_location"

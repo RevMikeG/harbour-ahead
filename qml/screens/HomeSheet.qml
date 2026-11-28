@@ -12,7 +12,6 @@ Item {
     property bool scrollable: false
 
     signal closed()
-    signal layersTapped()
     signal searchTapped()
     signal placeTapped(var place)
     signal settingsTapped()
@@ -110,13 +109,6 @@ Item {
                 title: qsTr("Settings")
                 showChevron: true
                 onClicked: root.settingsTapped()
-            }
-            ListRow {
-                width: col.width
-                iconName: "layers"
-                title: qsTr("Map layers")
-                showChevron: true
-                onClicked: root.layersTapped()
             }
             ListRow {
                 width: col.width

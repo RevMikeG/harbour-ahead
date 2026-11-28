@@ -96,7 +96,7 @@ Item {
     function applyFlatStyle() {
         if (!mapLoader.item) return
         if (AppSettings.hasHereKey) {
-            var json = AppTools.hereStyleJson(AppSettings.mapStyle, AppSettings.traffic, M.dark)
+            var json = AppTools.hereStyleJson("explore", AppSettings.traffic, M.dark)
             if (json.length > 0) {
                 mapLoader.item.setStyleJson(json)
                 return

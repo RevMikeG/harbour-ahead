@@ -3,6 +3,7 @@
 // Material Icons Round codepoints, confirmed against assets/fonts/MaterialIcons.codepoints.
 var GLYPHS = {
     "search": 0xe8b6,
+    "menu": 0xe5d2,
     "arrow_back": 0xe5c4,
     "close": 0xe5cd,
     "my_location": 0xe55c,

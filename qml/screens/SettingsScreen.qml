@@ -188,9 +188,16 @@ Item {
                 wrapMode: Text.WordWrap
                 text: qsTr("OpenFreeMap uses free vector tiles. Minimal reduces repeated road labels and hides points of interest. Traffic uses the selected driving provider and its API key. Automatic uses HERE in flat view and OpenFreeMap in 3D.")
             }
+            Silica.TextSwitch {
+                width: parent.width
+                text: AppSettings.drivingProvider === "tomtom" ? qsTr("Traffic (TomTom)") : qsTr("Traffic (HERE)")
+                description: qsTr("Show live traffic on the map using the selected driving provider.")
+                checked: AppSettings.traffic
+                onClicked: AppSettings.traffic = checked
+            }
             Silica.ComboBox {
                 width: parent.width
-                label: qsTr("Day or night")
+                label: qsTr("Map theme (day or night)")
                 currentIndex: AppSettings.theme === "light" ? 1 : AppSettings.theme === "dark" ? 2 : 0
                 menu: Silica.ContextMenu {
                     Silica.MenuItem { text: qsTr("Auto"); onClicked: AppSettings.theme = "auto" }

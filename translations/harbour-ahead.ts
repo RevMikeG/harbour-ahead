@@ -48,7 +48,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Ahead is a modified fork of Driver (github.com/defecador/harbour-driver), licensed under GNU GPL v3.0 or later. Source: github.com/RevMikeG/harbour-driver.</source>
+        <source>Original Driver: defecador and contributors. Ahead modifications: RevMikeG and contributors. Licensed under GNU GPL v3.0 or later, without warranty.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

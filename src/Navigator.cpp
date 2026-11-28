@@ -729,7 +729,7 @@ void Navigator::maybeCheckTraffic(qint64 ts)
 {
     if (!m_settings || !m_client || m_client->fixtureMode() || m_simClockOn
             || m_settings->trafficReroute() == QLatin1String("off")
-            || m_mode != QLatin1String("car") || routingProvider() != QLatin1String("tomtom")
+            || m_mode != QLatin1String("car") || routingProvider() != QLatin1String("TomTom")
             || m_settings->tomtomApiKey().isEmpty() || m_state != QLatin1String("guiding"))
         return;
     if (m_lastTrafficCheck < 0) { m_lastTrafficCheck = ts; return; }

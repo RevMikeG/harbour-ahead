@@ -28,13 +28,49 @@ Item {
     property string _sheetBeforeDrive: ""
     property bool _noDataShown: false
 
+    property bool planningActive: false
+    property var planningDetails: null
+
     function meAsPlace() {
-        return {
-            "title": qsTr("Your location"),
-            "address": "",
-            "lat": mapView.myLat, "lng": mapView.myLng,
-            "navLat": mapView.myLat, "navLng": mapView.myLng
+        if (mapView.hasFreshFix() || AppTools.fixtures || AppTools.devScreen !== "") {
+            return {
+                "title": qsTr("Your location"), "address": "",
+                "lat": mapView.myLat, "lng": mapView.myLng,
+                "navLat": mapView.myLat, "navLng": mapView.myLng
+            }
         }
+        var saved = AppSettings.lastLocation()
+        if (saved.lat !== undefined && saved.lng !== undefined) {
+            return {
+                "title": qsTr("Last known location"), "address": "",
+                "lat": saved.lat, "lng": saved.lng,
+                "navLat": saved.lat, "navLng": saved.lng,
+                "locationSource": "cached"
+            }
+        }
+        return {"title": qsTr("Waiting for GPS"), "locationSource": "pending"}
+    }
+
+    function provisional(place) {
+        return place.locationSource === "cached" || place.locationSource === "pending"
+    }
+
+    function refreshPlanningLocation() {
+        if (!root.planningActive || root.navItem || !mapView.hasFreshFix())
+            return
+        var fromPending = root.provisional(TripPlanner.from)
+        var toPending = root.provisional(TripPlanner.to)
+        if (!fromPending && !toPending)
+            return
+        var live = root.meAsPlace()
+        if (fromPending) TripPlanner.from = live
+        if (toPending) TripPlanner.to = live
+        // An open details page must not start an itinerary being replaced.
+        if (root.planningDetails && stack._stack[stack._stack.length - 1] === root.planningDetails) {
+            root.planningDetails = null
+            stack.pop()
+        }
+        TripPlanner.plan()
     }
 
     function openSearch() {
@@ -72,6 +108,8 @@ Item {
     }
 
     function startPlanning(toPlace) {
+        root.planningActive = true
+        root.planningDetails = null
         TripPlanner.from = root.meAsPlace()
         TripPlanner.to = toPlace
         TripPlanner.plan()
@@ -82,6 +120,9 @@ Item {
                 root.openDetails()
             })
             item.closed.connect(function() {
+                root.planningActive = false
+                root.planningDetails = null
+                TripPlanner.clear()
                 stack.clear()
                 mapView.clearRoutes()
                 mapView.clearPins()
@@ -117,7 +158,8 @@ Item {
         var url = mode === "transit" ? Qt.resolvedUrl("screens/TransitDetailsScreen.qml") : Qt.resolvedUrl("screens/RouteDetailsScreen.qml")
         var item = stack.push(url, {})
         if (item) {
-            item.closed.connect(function() { stack.pop() })
+            root.planningDetails = item
+            item.closed.connect(function() { root.planningDetails = null; stack.pop() })
             item.startNavigation.connect(function() { root.startNavigation(false) })
         }
     }
@@ -139,6 +181,16 @@ Item {
     // screen and (once wired to a Settings toggle, Milestone 2 step 6) by
     // testers without driving anywhere.
     function startNavigation(simulate) {
+        if (!simulate && AppTools.devScreen === "" && !AppTools.fixtures) {
+            if (root.provisional(TripPlanner.from) || root.provisional(TripPlanner.to)) {
+                snackbar.show(qsTr("Waiting for GPS before starting navigation."), "", 4000)
+                return
+            }
+            if (!mapView.hasFreshFix()) {
+                snackbar.show(qsTr("Waiting for a reliable GPS fix."), "", 4000)
+                return
+            }
+        }
         var itin = TripPlanner.selected
         // Same emptiness check as updateRoutePreview() below: a QVariantMap
         // exposed to QML doesn't reliably support Object.keys(), so check a
@@ -146,6 +198,10 @@ Item {
         if (!itin || !itin.coordinates || itin.coordinates.length < 2) {
             // Not planned yet (e.g. a dev screen that just called
             // startPlanning()): wait for that fixture/network response.
+            if (AppTools.devScreen === "" && !AppTools.fixtures) {
+                snackbar.show(qsTr("Wait for route calculation to finish."), "", 4000)
+                return
+            }
             var conn = function() {
                 TripPlanner.resultsChanged.disconnect(conn)
                 root.startNavigation(simulate)
@@ -153,6 +209,8 @@ Item {
             TripPlanner.resultsChanged.connect(conn)
             return
         }
+        root.planningActive = false
+        root.planningDetails = null
         root.navItinerary = itin
         // Free drive ends here; the 3D style stays when the route is a car one.
         root._resumeFollow = false
@@ -343,6 +401,7 @@ Item {
         id: mapView
         anchors.fill: parent
         freeDriveAllowed: stack.depth === 0 && !root.navItem
+        onUsableFixReceived: root.refreshPlanningLocation()
         onMapClicked: root.mapTappedDuringNav(coordinate)
         onMapLongPressed: {
             if (root.mapTappedDuringNav(coordinate))

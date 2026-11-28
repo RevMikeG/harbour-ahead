@@ -17,6 +17,13 @@ Item {
     // Accuracy (m) of the latest fix, or -1; Navigator only gets fixes
     // better than maxFixAccuracy.
     property real fixAccuracy: -1
+    property double lastUsableFixMs: 0
+    signal usableFixReceived()
+
+    function hasFreshFix() {
+        return hasFix && fixAccuracy >= 0 && fixAccuracy <= maxFixAccuracy
+                && lastUsableFixMs > 0 && new Date().getTime() - lastUsableFixMs <= 30000
+    }
     readonly property real maxFixAccuracy: AppTools.android ? 150 : 100
 
     // While navigating, real GPS fixes drive Navigator (unless a simulated
@@ -470,10 +477,12 @@ Item {
                     root.setFollowMe(true, false)
                 }
             }
+            root.lastUsableFixMs = nowMs
             root._handleFix(root.myLat, root.myLng, accuracy,
                             position.speedValid ? position.speed : -1,
                             position.directionValid ? position.direction : -1,
-                            new Date().getTime())
+                            nowMs)
+            root.usableFixReceived()
         }
     }
 

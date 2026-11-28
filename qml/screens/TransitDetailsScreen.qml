@@ -241,7 +241,9 @@ Item {
             height: 64 * M.dp
             PrimaryButton {
                 anchors.centerIn: parent
-                text: qsTr("Start navigation")
+                readonly property bool provisional: TripPlanner.from.locationSource === "cached" || TripPlanner.to.locationSource === "cached"
+                text: provisional ? qsTr("Waiting for GPS") : qsTr("Start navigation")
+                enabled: !provisional
                 iconName: "navigation"
                 onClicked: root.startNavigation()
             }

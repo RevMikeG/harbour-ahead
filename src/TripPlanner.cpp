@@ -72,6 +72,15 @@ void TripPlanner::plan()
     clear();
     if (m_from.isEmpty() || m_to.isEmpty())
         return;
+    if (m_from.value(QStringLiteral("locationSource")).toString() == QLatin1String("pending")
+            || m_to.value(QStringLiteral("locationSource")).toString() == QLatin1String("pending")) {
+        for (const QString &mode : kModes) {
+            m_status[mode] = QStringLiteral("error");
+            m_errors[mode] = tr("Waiting for GPS. You can also choose a starting point manually.");
+        }
+        emit resultsChanged();
+        return;
+    }
     for (const QString &mode : kModes) {
         const bool tomtom = mode == QLatin1String("car") && m_settings->drivingProvider() == QLatin1String("tomtom") && !m_client->fixtureMode();
         if (tomtom && m_settings->tomtomApiKey().isEmpty()) {

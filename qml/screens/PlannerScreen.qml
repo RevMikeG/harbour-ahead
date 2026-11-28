@@ -126,6 +126,15 @@ Item {
             }
         }
 
+        MText {
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            color: M.inkMuted
+            visible: TripPlanner.from.locationSource === "cached" || TripPlanner.to.locationSource === "cached"
+            text: qsTr("Provisional route from saved location. Updating when GPS is ready.")
+        }
+
         ModeTabs {
             width: parent.width
             selectedMode: TripPlanner.selectedMode

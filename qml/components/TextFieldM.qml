@@ -4,6 +4,7 @@ import "../theme"
 Item {
     id: root
     property alias text: input.text
+    property alias inputMethodHints: input.inputMethodHints
     property string placeholder: ""
     property string label: ""
     property bool echoModeMask: false

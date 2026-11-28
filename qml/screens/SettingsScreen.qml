@@ -73,16 +73,25 @@ Item {
                 width: parent.width
                 label: qsTr("HERE API key")
                 placeholder: qsTr("Paste your key")
-                text: AppSettings.hereApiKey
-                onTextChanged: AppSettings.hereApiKey = text
+                id: hereKeyField
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhPreferLatin | Qt.ImhSensitiveData
+                Component.onCompleted: text = AppSettings.hereApiKey
+                onAccepted: AppSettings.hereApiKey = text
             }
 
             Row {
                 spacing: M.spacingS
                 PrimaryButton {
+                    text: qsTr("Save key")
+                    onClicked: AppSettings.hereApiKey = hereKeyField.text
+                }
+                PrimaryButton {
                     text: qsTr("Test key")
                     iconName: "vpn_key"
-                    onClicked: SearchController.testKey()
+                    onClicked: {
+                        AppSettings.hereApiKey = hereKeyField.text
+                        SearchController.testKey()
+                    }
                 }
             }
 
@@ -113,8 +122,21 @@ Item {
                 width: parent.width
                 label: qsTr("TomTom API key")
                 placeholder: qsTr("Paste your key")
-                text: AppSettings.tomtomApiKey
-                onTextChanged: AppSettings.tomtomApiKey = text
+                id: tomtomKeyField
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhPreferLatin | Qt.ImhSensitiveData
+                Component.onCompleted: text = AppSettings.tomtomApiKey
+                onAccepted: AppSettings.tomtomApiKey = text
+            }
+            PrimaryButton {
+                text: qsTr("Save TomTom key")
+                onClicked: AppSettings.tomtomApiKey = tomtomKeyField.text
+            }
+            MText {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                variant: "caption"
+                color: M.inkMuted
+                text: qsTr("Entered: %1 characters. Saved: %2 characters.").arg(tomtomKeyField.text.trim().length).arg(AppSettings.tomtomApiKey.length)
             }
             MText {
                 width: parent.width

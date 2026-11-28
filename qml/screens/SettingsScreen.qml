@@ -60,7 +60,7 @@ Item {
                 placeholderText: qsTr("Paste your key")
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhPreferLatin | Qt.ImhSensitiveData
                 Component.onCompleted: text = AppSettings.hereApiKey
-                EnterKey.onClicked: { AppSettings.hereApiKey = text; focus = false }
+                Silica.EnterKey.onClicked: { AppSettings.hereApiKey = text; focus = false }
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -103,7 +103,7 @@ Item {
                 placeholderText: qsTr("Paste your key")
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhPreferLatin | Qt.ImhSensitiveData
                 Component.onCompleted: text = AppSettings.tomtomApiKey
-                EnterKey.onClicked: { AppSettings.tomtomApiKey = text; focus = false }
+                Silica.EnterKey.onClicked: { AppSettings.tomtomApiKey = text; focus = false }
             }
             Silica.Button {
                 anchors.horizontalCenter: parent.horizontalCenter

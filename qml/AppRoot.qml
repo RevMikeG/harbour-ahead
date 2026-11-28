@@ -17,7 +17,7 @@ Item {
     // keep the bottom sheet and full-screen pages.
     readonly property bool wide: width >= 840 * M.dp && width > height * 1.1
     readonly property real panelW: Math.min(440 * M.dp, width * 0.42)
-    readonly property bool panelHidden: sheet.sheetState === "hidden" && stack.depth === 0
+    readonly property bool panelHidden: stack.depth === 0
     readonly property real mapLeftInset: wide && !navItem && !panelHidden ? panelW : 0
     onMapLeftInsetChanged: mapView.setMargins(mapLeftInset, 0, 0, 0)
 
@@ -25,7 +25,6 @@ Item {
     // screens on top of the map are closed, and the sheet state to restore
     // when the driving view ends.
     property bool _resumeFollow: false
-    property string _sheetBeforeDrive: ""
     property bool _noDataShown: false
 
     property bool planningActive: false
@@ -73,13 +72,14 @@ Item {
         TripPlanner.plan()
     }
 
-    function openSearch() {
+    function openSearch(planDirectly) {
         var item = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), {})
         if (item) {
             item.placeChosen.connect(function(place) {
                 stack.pop()
                 AppSettings.addRecent(place)
-                root.openPlaceCard(place)
+                if (planDirectly === true) root.startPlanning(place)
+                else root.openPlaceCard(place)
             })
             item.closed.connect(function() { stack.pop() })
         }
@@ -381,6 +381,18 @@ Item {
         if (item) item.closed.connect(function() { stack.pop() })
     }
 
+    function openMenu() {
+        var item = stack.push(Qt.resolvedUrl("screens/HomeSheet.qml"), {"scrollable": true})
+        if (item) {
+            item.closed.connect(function() { stack.pop() })
+            item.searchTapped.connect(function() { root.openSearch(false) })
+            item.placeTapped.connect(function(place) { root.openPlaceCard(place) })
+            item.settingsTapped.connect(function() { root.openSettings() })
+            item.aboutTapped.connect(function() { root.openAbout() })
+            item.layersTapped.connect(function() { root.openLayers() })
+        }
+    }
+
     function openSettings() {
         var item = stack.push(Qt.resolvedUrl("screens/SettingsScreen.qml"), {})
         if (item) {
@@ -454,27 +466,36 @@ Item {
         anchors.topMargin: M.spacingM
         anchors.rightMargin: M.spacingM
         z: 20
-        visible: (root.wide || sheet.sheetState !== "full") && stack.depth === 0
+        visible: stack.depth === 0 && !root.navItem
         locating: mapView.followMe
         onLayersClicked: root.openLayers()
         onLocateClicked: mapView.locateMe()
     }
 
-    BottomSheet {
-        id: sheet
-        z: 10
-        sidePanel: root.wide
-        panelWidth: root.panelW
-        // Room for the saved-places row when there is one.
-        peekHeight: (172 + (AppSettings.savedPlaces.length > 0 ? 52 : 0)) * M.dp
-        visible: stack.depth === 0
+    Row {
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: M.spacingL
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: M.spacingM
+        z: 20
+        visible: stack.depth === 0 && !mapView.freeDriving && !root.navItem
 
-        HomeSheet {
-            scrollable: root.wide || sheet.sheetState === "full"
-            onSearchTapped: root.openSearch()
-            onPlaceTapped: root.openPlaceCard(place)
-            onSettingsTapped: root.openSettings()
-            onAboutTapped: root.openAbout()
+        RoundIconButton {
+            width: 56 * M.dp; height: width
+            iconName: "search"
+            onClicked: root.openSearch(false)
+        }
+        RoundIconButton {
+            width: 56 * M.dp; height: width
+            iconName: "menu"
+            onClicked: root.openMenu()
+        }
+        RoundIconButton {
+            width: 56 * M.dp; height: width
+            iconName: "directions"
+            bg: M.primary
+            iconColor: M.primaryInk
+            onClicked: root.openSearch(true)
         }
     }
 
@@ -492,7 +513,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.margins: M.spacingM
         anchors.leftMargin: root.mapLeftInset + M.spacingM
-        anchors.bottomMargin: (stack.depth === 0 && !root.wide ? sheet.peekHeight : 0) + M.spacingM
+        anchors.bottomMargin: (stack.depth === 0 && !mapView.freeDriving ? 80 * M.dp : 0) + M.spacingM
     }
 
     // --- Free drive and road alerts ---------------------------------------
@@ -541,22 +562,6 @@ Item {
             if (RoadAlerts.noData && !root._noDataShown) {
                 root._noDataShown = true
                 snackbar.show(qsTr("No sign data for this area. Download a country in Settings."), "", 6000)
-            }
-        }
-    }
-
-    // The driving view takes the whole screen; the sheet comes back afterwards.
-    Connections {
-        target: mapView
-        onFreeDrivingChanged: {
-            if (mapView.freeDriving) {
-                root._sheetBeforeDrive = sheet.sheetState
-                if (stack.depth === 0)
-                    sheet.snapTo("hidden")
-            } else {
-                if (root._sheetBeforeDrive !== "" && sheet.sheetState === "hidden" && stack.depth === 0)
-                    sheet.snapTo(root._sheetBeforeDrive)
-                root._sheetBeforeDrive = ""
             }
         }
     }

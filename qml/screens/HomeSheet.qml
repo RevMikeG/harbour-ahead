@@ -11,13 +11,41 @@ Item {
     // being dragged (the side panel, or the sheet pulled all the way up).
     property bool scrollable: false
 
+    signal closed()
+    signal layersTapped()
     signal searchTapped()
     signal placeTapped(var place)
     signal settingsTapped()
     signal aboutTapped()
 
+    Rectangle { anchors.fill: parent; color: M.bg }
+
+    Item {
+        id: header
+        anchors.top: parent.top
+        anchors.topMargin: M.topInset
+        width: parent.width
+        height: 56 * M.dp
+        RoundIconButton {
+            anchors.left: parent.left
+            anchors.leftMargin: M.spacingM
+            anchors.verticalCenter: parent.verticalCenter
+            iconName: "arrow_back"
+            elevation: 0
+            onClicked: root.closed()
+        }
+        MText {
+            anchors.centerIn: parent
+            variant: "subtitle"
+            text: qsTr("Ahead")
+        }
+    }
+
     Flickable {
-        anchors.fill: parent
+        anchors.top: header.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
         contentHeight: col.height
         clip: true
         interactive: root.scrollable && contentHeight > height
@@ -85,6 +113,13 @@ Item {
             }
             ListRow {
                 width: col.width
+                iconName: "layers"
+                title: qsTr("Map layers")
+                showChevron: true
+                onClicked: root.layersTapped()
+            }
+            ListRow {
+                width: col.width
                 iconName: "info"
                 iconBg: M.surfaceVariant
                 title: qsTr("About Ahead")
@@ -92,6 +127,8 @@ Item {
                 showDivider: false
                 onClicked: root.aboutTapped()
             }
+
+            MText { visible: AppSettings.savedPlaces.length > 0; x: M.spacingM; text: qsTr("Saved places"); variant: "caption"; color: M.inkMuted }
 
             // Places you saved ("Save place" on a place card): a row under the
             // buttons that swipes left and right. Press and hold removes one.
@@ -130,6 +167,8 @@ Item {
 
             Item { width: 1; height: M.spacingXs }
             Divider { width: parent.width; visible: AppSettings.recents.length > 0 }
+
+            MText { visible: AppSettings.recents.length > 0; x: M.spacingM; text: qsTr("Recent destinations"); variant: "caption"; color: M.inkMuted }
 
             Repeater {
                 model: AppSettings.recents

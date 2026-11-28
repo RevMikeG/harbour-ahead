@@ -512,6 +512,21 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
             a[QStringLiteral("duration")] = qMax(0, next.value(QStringLiteral("travelTimeInSeconds")).toInt(duration) - elapsed);
             a[QStringLiteral("length")] = qMax(0, next.value(QStringLiteral("routeOffsetInMeters")).toInt(length) - distance);
             if (action == QLatin1String("roundaboutEnter")) {
+                // Routing v1 provides quantized roundabout directions, not a
+                // measured overall exit angle. Use these only as a schematic.
+                const QString side = in.value(QStringLiteral("drivingSide")).toString();
+                if (side == QLatin1String("LEFT") || side == QLatin1String("RIGHT")) {
+                    double bearing = 0;
+                    bool known = true;
+                    if (maneuver == QLatin1String("ROUNDABOUT_LEFT")) bearing = -90;
+                    else if (maneuver == QLatin1String("ROUNDABOUT_RIGHT")) bearing = 90;
+                    else if (maneuver == QLatin1String("ROUNDABOUT_BACK")) bearing = 180;
+                    else if (maneuver != QLatin1String("ROUNDABOUT_CROSS")) known = false;
+                    if (known) {
+                        g[QStringLiteral("roundaboutClockwise")] = side == QLatin1String("LEFT");
+                        g[QStringLiteral("roundaboutExitBearing")] = bearing;
+                    }
+                }
                 const QString nextKind = next.value(QStringLiteral("maneuver")).toString();
                 if (nextKind.startsWith(QLatin1String("EXIT_")) && nextKind.contains(QLatin1String("ROUNDABOUT"))) {
                     const auto geometry = roundaboutGeometry(coords, index, next.value(QStringLiteral("pointIndex")).toInt(-1));

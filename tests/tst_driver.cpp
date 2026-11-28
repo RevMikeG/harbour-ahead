@@ -339,7 +339,7 @@ void TstDriver::parser_tomtomRoute()
         {"sectionType":"TRAFFIC","startPointIndex":0,"endPointIndex":1,"magnitudeOfDelay":3},
         {"sectionType":"LANES","startPointIndex":0,"endPointIndex":1,"lanes":[{"directions":["LEFT"],"follow":"LEFT"},{"directions":["STRAIGHT"]}]}],
       "guidance":{"instructions":[{"maneuver":"DEPART","pointIndex":0,"travelTimeInSeconds":0,"routeOffsetInMeters":0},
-      {"maneuver":"TURN_LEFT","pointIndex":1,"travelTimeInSeconds":15,"routeOffsetInMeters":100,"message":"Turn left"},
+      {"maneuver":"ROUNDABOUT_LEFT","drivingSide":"LEFT","roundaboutExitNumber":1,"pointIndex":1,"travelTimeInSeconds":15,"routeOffsetInMeters":100,"message":"Take the first exit"},
       {"maneuver":"ARRIVE","pointIndex":2,"travelTimeInSeconds":40,"routeOffsetInMeters":200}]}
     }]})json").object();
     const auto routes = ItineraryParser::parseTomtom(root);
@@ -357,6 +357,10 @@ void TstDriver::parser_tomtomRoute()
     QCOMPARE(actions.size(), 3);
     QCOMPARE(actions.at(1).toMap().value(QStringLiteral("duration")).toInt(), 25);
     QCOMPARE(actions.at(1).toMap().value(QStringLiteral("direction")).toString(), QStringLiteral("left"));
+    const auto roundabout = actions.at(1).toMap().value(QStringLiteral("junctionGuidance")).toMap();
+    QCOMPARE(roundabout.value(QStringLiteral("roundaboutExit")).toInt(), 1);
+    QVERIFY(roundabout.value(QStringLiteral("roundaboutClockwise")).toBool());
+    QCOMPARE(roundabout.value(QStringLiteral("roundaboutExitBearing")).toDouble(), -90.0);
 }
 
 void TstDriver::navigator_tomtomLanePreview()

@@ -292,7 +292,10 @@ Item {
                         ctx.beginPath()
                         ctx.moveTo(cx, height * 0.94)
                         ctx.lineTo(cx, cy + r)
-                        ctx.arc(cx, cy, r, start, end, !clockwise)
+                        // A U-turn returns down the entry side; explicitly draw a full circle.
+                        var sweepEnd = Math.abs(Number(turnIcon.guidance.roundaboutExitBearing)) >= 179.9
+                                     ? start + (clockwise ? 2 : -2) * Math.PI : end
+                        ctx.arc(cx, cy, r, start, sweepEnd, !clockwise)
                         var tipX = cx + Math.cos(end) * width * 0.42
                         var tipY = cy + Math.sin(end) * height * 0.42
                         ctx.lineTo(tipX, tipY)

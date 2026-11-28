@@ -510,11 +510,59 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
     if (m_coords.size() < 2)
         return;
 
+    const qreal previousProgress = m_traveled;
+    const int previousMatch = m_lastMatchPoint;
     const qreal bestPerp = matchPositionToRoute(lat, lng);
-    m_snapped = bestPerp >= 0 && bestPerp <= offRouteThreshold(m_lastAccuracy);
+    const qreal threshold = offRouteThreshold(m_lastAccuracy);
+    // Trust course only for a moving car with a reasonably accurate fix.
+    // At a missed turn, projection can clamp to the junction and falsely
+    // report that the maneuver has been completed.
+    const bool reliableCourse = m_mode == QLatin1String("car")
+            && speedMps >= 4.0 && accuracyM >= 0 && accuracyM <= 20
+            && headingDeg >= 0 && headingDeg < 360;
+    bool wrongCourse = false;
+    if (reliableCourse && bestPerp >= 0 && bestPerp <= threshold) {
+        const qreal angle = NavGeo::angleDiff(headingDeg, m_snappedHeading);
+        wrongCourse = angle > 120 && bestPerp > 5;
+        if (m_stepIndex < m_maneuvers.size() - 1 && bestPerp > qMax(qreal(12), qreal(1.5) * accuracyM)) {
+            const qreal junction = m_maneuvers[m_stepIndex].distanceAlong;
+            if (qAbs(m_traveled - junction) < 5) {
+                for (int i = m_lastMatchPoint; i + 1 < m_coords.size(); ++i) {
+                    if (m_cumDist[i] + 0.5 < junction || m_cumDist[i + 1] - m_cumDist[i] < 0.5)
+                        continue;
+                    const double outgoing = NavGeo::bearingDegrees(m_coords[i].first, m_coords[i].second,
+                                                                      m_coords[i + 1].first, m_coords[i + 1].second);
+                    if (NavGeo::angleDiff(headingDeg, outgoing) > 70)
+                        wrongCourse = true;
+                    break;
+                }
+            }
+        }
+    }
+    m_snapped = bestPerp >= 0 && bestPerp <= threshold && !wrongCourse;
+    if (!m_snapped) {
+        // A rejected fix must not advance progress or the matching window.
+        m_traveled = previousProgress;
+        m_lastMatchPoint = previousMatch;
+    }
+    const bool wasOffRoute = m_offRoute;
+    checkOffRoute(wrongCourse ? threshold + 1 : bestPerp, ts);
+    if (wasOffRoute != m_offRoute)
+        qInfo("Navigation: off route %d, deviation %.1f m, accuracy %.1f m, course mismatch %d",
+              int(m_offRoute), double(bestPerp), accuracyM, int(wrongCourse));
     emit snappedChanged();
-    advanceStepPointer();
-    checkStopsReached(lat, lng);
+    if (m_snapped && !m_rerouting) {
+        if (m_mode == QLatin1String("car")) {
+            // Require a little progress beyond a maneuver, not merely
+            // projection onto its junction point.
+            while (m_stepIndex < m_maneuvers.size() - 1
+                   && m_traveled > m_maneuvers[m_stepIndex].distanceAlong + 5.0)
+                ++m_stepIndex;
+        } else {
+            advanceStepPointer();
+        }
+        checkStopsReached(lat, lng);
+    }
     updateDerivedProperties();
 
     if (m_state == QStringLiteral("waitingForGps")) {
@@ -522,7 +570,9 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
         emit stateChanged();
     }
 
-    if (m_stepIndex == m_maneuvers.size() - 1 && m_distanceToManeuver <= kArrivalRadius) {
+    if (m_snapped && !m_offRoute && !m_rerouting && m_stepIndex == m_maneuvers.size() - 1
+            && m_distanceToManeuver <= kArrivalRadius
+            && NavGeo::metersBetween(lat, lng, m_coords.last().first, m_coords.last().second) <= kArrivalRadius) {
         m_state = QStringLiteral("arrived");
         m_rerouting = false;
         emit stateChanged();
@@ -531,8 +581,8 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
         return;
     }
 
-    checkAnnouncements(ts);
-    checkOffRoute(bestPerp, ts);
+    if (m_snapped && !m_rerouting)
+        checkAnnouncements(ts);
     const qint64 delay = bestPerp > kFarOffRouteFactor * offRouteThreshold(m_lastAccuracy)
             ? kFarOffRouteDelayMs : kOffRouteDelayMs;
     if (m_offRoute && !m_rerouting && m_offRouteSinceMs >= 0 && ts - m_offRouteSinceMs >= delay)
@@ -549,6 +599,7 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
     }
     m_lastRerouteMs = tsMs;
     ++m_rerouteCount;
+    qInfo("Navigation: requesting reroute, attempt %d", m_rerouteCount);
     m_rerouting = true;
     emit stateChanged();
     emit announce(tr("Recalculating route…"), QStringLiteral("rerouting"));
@@ -638,6 +689,7 @@ void Navigator::dropFailedStop()
 void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
 {
     m_rerouting = false;
+    qInfo("Navigation: reroute %s", ok ? "succeeded" : "failed");
     if (!ok)
         dropFailedStop();
     if (ok) {

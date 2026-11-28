@@ -63,6 +63,9 @@ private slots:
     void navigator_failedAddStopIsDropped();
     void navigator_stopIsReachedAndTripContinues();
     void navigator_offRouteWaitsBeforeRerouting();
+    void navigator_missedRightTurn();
+    void navigator_completedRightTurn();
+    void navigator_offRouteCannotArrive();
     void navigator_rerouteRespectsCooldownAndPerTripLimit();
     void navigator_slightlyOffRouteWaitsLonger();
     void navigator_snapsFixesOntoTheRoute();
@@ -745,6 +748,74 @@ void TstDriver::navigator_stopIsReachedByWalkingUpToIt()
     QCOMPARE(nav.stopCount(), 1);
     feedAt(130, 3000);                       // 20 m short: reached
     QCOMPARE(nav.stopCount(), 0);
+    QCOMPARE(nav.state(), QStringLiteral("guiding"));
+}
+
+
+void TstDriver::navigator_missedRightTurn()
+{
+    const auto junction = onTestRoute(100);
+    const auto roundabout = QGeoCoordinate(northOfRouteStart(-100).latitude(), junction.longitude());
+    const auto destination = QGeoCoordinate(northOfRouteStart(-200).latitude(), junction.longitude());
+    const auto itinerary = makeItinerary(QStringLiteral("car"),
+        {onTestRoute(0), junction, roundabout, destination},
+        {makeAction("depart", "", "Head east", 10, 0),
+         makeAction("turn", "right", "Turn right", 10, 1),
+         makeAction("roundaboutEnter", "", "Roundabout", 10, 2),
+         makeAction("arrive", "", "Arrive", 0, 3)});
+    Navigator nav(nullptr, nullptr);
+    nav.start(itinerary, destOf(destination));
+    int calls = 0;
+    nav.setRerouteRequesterForTesting([&](double, double, int) { ++calls; });
+    auto feed = [&](double m, qint64 ts) {
+        const auto p = onTestRoute(m);
+        nav.updatePosition(p.latitude(), p.longitude(), 5, 10, 90, ts);
+    };
+    feed(90, 1000);
+    feed(100, 2000);
+    QCOMPARE(nav.instruction(), QStringLiteral("Turn right"));
+    feed(115, 3000);
+    QVERIFY(nav.offRoute());
+    QCOMPARE(nav.instruction(), QStringLiteral("Turn right"));
+    QCOMPARE(calls, 0);
+    feed(140, 5000);
+    QCOMPARE(calls, 1);
+    QCOMPARE(nav.instruction(), QStringLiteral("Turn right"));
+    QVERIFY(!nav.snapped());
+}
+
+void TstDriver::navigator_completedRightTurn()
+{
+    const auto junction = onTestRoute(100);
+    const auto next = QGeoCoordinate(northOfRouteStart(-100).latitude(), junction.longitude());
+    const auto dest = QGeoCoordinate(northOfRouteStart(-200).latitude(), junction.longitude());
+    const auto itinerary = makeItinerary(QStringLiteral("car"), {onTestRoute(0), junction, next, dest},
+        {makeAction("depart", "", "Head east", 10, 0),
+         makeAction("turn", "right", "Turn right", 10, 1),
+         makeAction("roundaboutEnter", "", "Roundabout", 10, 2),
+         makeAction("arrive", "", "Arrive", 0, 3)});
+    Navigator nav(nullptr, nullptr);
+    nav.start(itinerary, destOf(dest));
+    nav.updatePosition(junction.latitude(), junction.longitude(), 5, 10, 90, 1000);
+    QCOMPARE(nav.instruction(), QStringLiteral("Turn right"));
+    nav.updatePosition(northOfRouteStart(-15).latitude(), junction.longitude(), 5, 10, 180, 2000);
+    QVERIFY(!nav.offRoute());
+    QCOMPARE(nav.instruction(), QStringLiteral("Roundabout"));
+}
+
+void TstDriver::navigator_offRouteCannotArrive()
+{
+    const auto dest = onTestRoute(400);
+    Navigator nav(nullptr, nullptr);
+    nav.start(makeItinerary(QStringLiteral("car"), {onTestRoute(0), dest},
+        {makeAction("depart", "", "", 60, 0), makeAction("arrive", "", "", 0, 1)}), destOf(dest));
+    const auto p = onTestRoute(390);
+    nav.updatePosition(p.latitude(), p.longitude(), 5, 10, 90, 1000);
+    // Start a fresh trip and approach a point beside the destination.
+    nav.start(makeItinerary(QStringLiteral("car"), {onTestRoute(0), dest},
+        {makeAction("depart", "", "", 60, 0), makeAction("arrive", "", "", 0, 1)}), destOf(dest));
+    nav.updatePosition(northOfRouteStart(80).latitude(), dest.longitude(), 5, 10, 90, 2000);
+    QVERIFY(nav.offRoute());
     QCOMPARE(nav.state(), QStringLiteral("guiding"));
 }
 

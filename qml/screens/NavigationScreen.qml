@@ -136,7 +136,7 @@ Item {
     // showing; its size follows the window (so it shrinks in split screen).
     // The other states (transit, waiting for GPS, ...) use a short, wider
     // card. Motorway ramps and exits get the blue motorway-sign look.
-    readonly property bool turnCard: onFootOrWheels && Navigator.state === "guiding" && !Navigator.rerouting
+    readonly property bool turnCard: onFootOrWheels && Navigator.state === "guiding" && !Navigator.rerouting && !Navigator.offRoute
     readonly property real cardSide: Math.max(104 * M.dp, Math.min(240 * M.dp, Math.min(width, height) * 0.36))
     readonly property bool driving: Navigator.mode === "car"
     readonly property real drivingText: Math.max(22 * M.dp, cardSide * 0.17)
@@ -407,6 +407,12 @@ Item {
             anchors.centerIn: parent
             spacing: M.spacingXs
             MText { anchors.horizontalCenter: parent.horizontalCenter; variant: "subtitle"; color: "#ffffff"; text: qsTr("Recalculating…") }
+        }
+
+        Column {
+            visible: root.onFootOrWheels && Navigator.state === "guiding" && Navigator.offRoute && !Navigator.rerouting
+            anchors.centerIn: parent
+            MText { variant: "subtitle"; color: "#ffffff"; text: qsTr("Off route — checking…") }
         }
 
         Column {

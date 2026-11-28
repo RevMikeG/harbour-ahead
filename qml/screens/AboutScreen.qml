@@ -51,28 +51,6 @@ Item {
                     text: qsTr("Ahead is an independent navigation and trip planner for Sailfish OS. Version %1. Based on Driver by defecador.").arg(AppTools.appVersion)
                 }
 
-                MText { variant: "subtitle"; text: qsTr("Support") }
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: M.inkMuted
-                    text: qsTr("Support the original Driver developer:")
-                }
-                Item {
-                    width: coffeeLink.width
-                    height: coffeeLink.height + M.spacingS
-                    MText {
-                        id: coffeeLink
-                        color: M.primary
-                        font.underline: true
-                        text: "https://ko-fi.com/gallerman73107"
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: Qt.openUrlExternally("https://ko-fi.com/gallerman73107#linkModal")
-                    }
-                }
-
                 MText { variant: "subtitle"; text: qsTr("Data & maps") }
                 MText {
                     width: parent.width

@@ -107,7 +107,19 @@ Item {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     color: M.inkMuted
-                    text: qsTr("Ahead is a modified fork of Driver (github.com/defecador/harbour-driver), licensed under GNU GPL v3.0 or later. Source: github.com/RevMikeG/harbour-driver.")
+                    text: qsTr("Original Driver: defecador and contributors. Ahead modifications: RevMikeG and contributors. Licensed under GNU GPL v3.0 or later, without warranty.")
+                }
+
+                MText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: M.primary
+                    font.underline: true
+                    text: "github.com/RevMikeG/harbour-ahead"
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/harbour-ahead")
+                    }
                 }
 
                 Item { width: 1; height: M.spacingM }

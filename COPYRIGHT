@@ -1,0 +1,23 @@
+Ahead — navigation and trip planner for Sailfish OS
+
+Original work: Driver, by defecador and its contributors.
+https://github.com/defecador/harbour-driver
+
+Ahead modifications: Copyright (C) 2026 RevMikeG and contributors,
+to the extent of their respective copyrightable contributions.
+https://github.com/RevMikeG/harbour-ahead
+
+Ahead is a modified fork of Driver. Modifications made in 2026 include
+routing, navigation guidance, map styling, application identity and
+Sailfish OS packaging. See the Git history for dates and individual
+contributions. Original copyright and attribution notices are retained.
+
+The application is licensed under the GNU General Public License,
+version 3 or (at your option) any later version (GPL-3.0-or-later).
+See LICENSE for the full licence text. The software is provided without
+warranty, as described in that licence.
+
+Third-party fonts, icons, data, services and dependencies remain subject
+to their respective licences and terms. See README.md and the licence
+notices in assets/fonts/ for further information. This notice does not
+assert copyright over third-party materials or grant rights to their data.

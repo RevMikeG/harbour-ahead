@@ -203,4 +203,4 @@ Contributions should target the development branch and preserve the existing lic
 - Map rendering: Mapbox GL QML on Sailfish OS.
 - Font and icon assets retain their own licences: see `assets/fonts/OFL.txt` and `assets/fonts/LICENSE-MaterialIcons.txt`.
 
-Ahead is distributed under **GPL-3.0-or-later**. See [LICENSE](LICENSE). Third-party services, data, fonts and other assets remain subject to their respective terms and licences. The application's open-source licence does not grant additional rights to commercial mapping or routing data.
+Ahead is distributed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [COPYRIGHT](COPYRIGHT). Third-party services, data, fonts and other assets remain subject to their respective terms and licences. The application's open-source licence does not grant additional rights to commercial mapping or routing data.

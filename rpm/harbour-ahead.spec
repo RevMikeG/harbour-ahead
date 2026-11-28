@@ -3,7 +3,7 @@ Name:       harbour-ahead
 Summary:    Ahead navigation and trip planner
 Version:    0.9.0
 Release:    1
-License:    GPLv3
+License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
 Obsoletes:  harbour-driver < 0.9.1
@@ -57,6 +57,8 @@ desktop-file-install --delete-original       \
 
 %files
 %defattr(-,root,root,-)
+%license LICENSE
+%doc COPYRIGHT
 %{_bindir}/%{name}
 %{_datadir}/%{name}
 %exclude %{_datadir}/%{name}/fixtures

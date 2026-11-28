@@ -151,7 +151,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>About Driver</source>
+        <source>About Ahead</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -705,6 +705,18 @@
         <source>OpenFreeMap uses free vector tiles. Minimal reduces repeated road labels and hides points of interest. HERE traffic tiles still use your HERE key. Automatic uses HERE in flat view and OpenFreeMap in 3D.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Save key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save TomTom key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Entered: %1 characters. Saved: %2 characters.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SignPacks</name>
@@ -830,6 +842,10 @@
     </message>
     <message>
         <source>Add your TomTom API key in Settings to plan driving routes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>TomTom returned no usable driving route.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

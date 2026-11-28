@@ -4,19 +4,7 @@
 <context>
     <name>AboutScreen</name>
     <message>
-        <source>About Driver</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Driver is an independent, unofficial trip planner for Sailfish OS. Version %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Data &amp; maps</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Routing, transit, search and map tiles © HERE. Use of the HERE services is subject to HERE&apos;s End User Terms and Privacy Policy.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -32,23 +20,35 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Driver is free software, released under the GNU General Public License v3.0.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Support</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>If you like it, you can thank me with a coffee 🙂</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>When no HERE key is set, the map falls back to OpenFreeMap / OpenStreetMap contributors. The 3D driving view uses OpenFreeMap vector tiles, and the greenest cycling route is calculated by Valhalla (FOSSGIS) from OpenStreetMap data © OpenStreetMap contributors.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Stop sign, give-way sign and speed camera warnings use OpenStreetMap data © OpenStreetMap contributors, available under the Open Database License (ODbL).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>About Ahead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ahead is an independent navigation and trip planner for Sailfish OS. Version %1. Based on Driver by defecador.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Support the original Driver developer:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>HERE routing, transit, search and optional map and traffic tiles © HERE, subject to HERE&apos;s terms and privacy policy. Optional TomTom driving routing and lane guidance © TomTom, subject to TomTom&apos;s terms.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors. The greenest cycling route is calculated by Valhalla (FOSSGIS) from OpenStreetMap data.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ahead is a modified fork of Driver (github.com/defecador/harbour-driver), licensed under GNU GPL v3.0 or later. Source: github.com/RevMikeG/harbour-driver.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -89,14 +89,6 @@
 <context>
     <name>FirstRunTerms</name>
     <message>
-        <source>Welcome to Driver</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Driver plans trips using HERE&apos;s routing, transit and map services. By continuing, you agree to HERE&apos;s End User Terms and Privacy Policy, which apply once you add your own HERE API key in Settings.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>HERE Terms</source>
         <translation type="unfinished"></translation>
     </message>
@@ -106,6 +98,14 @@
     </message>
     <message>
         <source>Continue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Welcome to Ahead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ahead uses OpenFreeMap and optional HERE and TomTom services. HERE&apos;s terms and privacy policy apply when using your HERE key; TomTom&apos;s terms apply when using your TomTom key.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -125,6 +125,10 @@
     </message>
     <message>
         <source>No connection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>TomTom request failed (HTTP %1). Check your key and service access.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -308,6 +312,14 @@
     </message>
     <message>
         <source>Accuracy %1 m, too rough</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arrive %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Planned delay +%1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -641,6 +653,58 @@
         <source>Show the speed limit of the road</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Driving route provider</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>HERE</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>TomTom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>TomTom API key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>TomTom is experimental: driving routes only. HERE remains in use for search, traffic overlay and public transport. Country-specific toll avoidance is not available with TomTom.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Map provider</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OpenFreeMap</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vector map label density</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minimal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Detailed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OpenFreeMap uses free vector tiles. Minimal reduces repeated road labels and hides points of interest. HERE traffic tiles still use your HERE key. Automatic uses HERE in flat view and OpenFreeMap in 3D.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SignPacks</name>
@@ -762,6 +826,10 @@
     <name>TripPlanner</name>
     <message>
         <source>Add your HERE API key in Settings to plan routes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add your TomTom API key in Settings to plan driving routes.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

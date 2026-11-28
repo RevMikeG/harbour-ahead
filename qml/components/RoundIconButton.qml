@@ -34,9 +34,26 @@ Item {
 
     Icon {
         anchors.centerIn: parent
+        visible: root.iconName !== "menu"
         name: root.iconName
         size: root.iconSize
         color: root.iconColor
+    }
+
+    // Draw menu directly: the bundled icon font may lack its glyph.
+    Column {
+        anchors.centerIn: parent
+        visible: root.iconName === "menu"
+        spacing: 4 * M.dp
+        Repeater {
+            model: 3
+            Rectangle {
+                width: root.iconSize
+                height: 2 * M.dp
+                radius: height / 2
+                color: root.iconColor
+            }
+        }
     }
 
     Ripple {

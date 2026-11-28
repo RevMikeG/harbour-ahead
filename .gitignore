@@ -29,5 +29,6 @@ tst_driver
 
 # Compiled outputs
 /harbour-driver
+/harbour-ahead
 /tst_driver
 tests/tst_driver

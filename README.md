@@ -135,8 +135,8 @@ Depending on the feature and selected provider, search terms, location, route en
 The active development branch is `development`. The original default branch is not the Ahead development branch.
 
 ```bash
-git clone --branch development https://github.com/RevMikeG/harbour-driver.git
-cd harbour-driver
+git clone --branch development https://github.com/RevMikeG/harbour-ahead.git
+cd harbour-ahead
 ```
 
 ### Sailfish OS (Qt 5)
@@ -187,7 +187,7 @@ Versions and scope may change as development progresses.
 
 ## Feedback and contributions
 
-Report problems or suggest improvements through [GitHub Issues](https://github.com/RevMikeG/harbour-driver/issues). For navigation bugs, include the app version, Sailfish OS version, selected routing and map providers, and a description of the behaviour. Remove API keys and personal location details before posting logs or screenshots.
+Report problems or suggest improvements through [GitHub Issues](https://github.com/RevMikeG/harbour-ahead/issues). For navigation bugs, include the app version, Sailfish OS version, selected routing and map providers, and a description of the behaviour. Remove API keys and personal location details before posting logs or screenshots.
 
 Contributions should target the development branch and preserve the existing licence and upstream attribution.
 

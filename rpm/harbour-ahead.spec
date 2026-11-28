@@ -4,7 +4,7 @@ Summary:    Ahead navigation and trip planner
 Version:    0.9.0
 Release:    1
 License:    GPLv3
-URL:        https://github.com/RevMikeG/harbour-driver
+URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
 Obsoletes:  harbour-driver < 0.9.1
 Requires:   sailfishsilica-qt5 >= 0.10.9

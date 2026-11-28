@@ -12,6 +12,9 @@
 #include "ItineraryParser.h"
 #include "NavGeo.h"
 #include "Navigator.h"
+#include "TripPlanner.h"
+#include "AppSettings.h"
+#include "HereClient.h"
 #include "RoadAlerts.h"
 #include "SignPacks.h"
 #include "SpeedLimitStore.h"
@@ -52,6 +55,7 @@ private slots:
     // --- NavGeo ------------------------------------------------------
     void navgeo_metersBetweenMatchesKnownDistance();
     void navgeo_daylight();
+    void planner_requestsModesOnDemand();
     void navgeo_projectOntoSegmentFindsMidpoint();
     void navgeo_projectOntoSegmentClampsPastEndpoints();
 
@@ -107,6 +111,43 @@ private slots:
 // Encoded with a from-scratch encoder that mirrors FlexiblePolyline::decode()
 // (version=1, precision=5, no third dimension); verified in Python to decode
 // back to these exact points before being pasted in here.
+void TstDriver::planner_requestsModesOnDemand()
+{
+    AppSettings settings;
+    HereClient client;
+    client.setFixtureDir(QStringLiteral(FIXTURE_DIR));
+    TripPlanner planner(&settings, &client);
+    const QVariantMap from{{QStringLiteral("lat"), 52.5}, {QStringLiteral("lng"), 13.4}};
+    const QVariantMap to{{QStringLiteral("lat"), 52.52}, {QStringLiteral("lng"), 13.38}};
+    const QString car = QStringLiteral("car");
+    const QString walk = QStringLiteral("pedestrian");
+    const QString transit = QStringLiteral("transit");
+    planner.setFrom(from);
+    planner.setTo(to);
+    planner.plan();
+    QCOMPARE(planner.status().size(), 1);
+    QCOMPARE(planner.status().value(car).toString(), QStringLiteral("loading"));
+    QTRY_VERIFY(planner.status().value(car).toString() != QLatin1String("loading"));
+    const QVariantMap first = planner.results();
+    planner.setSelectedMode(walk);
+    QCOMPARE(planner.status().size(), 2);
+    QCOMPARE(planner.status().value(walk).toString(), QStringLiteral("loading"));
+    QTRY_VERIFY(planner.status().value(walk).toString() != QLatin1String("loading"));
+    planner.setSelectedMode(car);
+    QCOMPARE(planner.results().value(car), first.value(car));
+    QVERIFY(planner.status().value(car).toString() != QLatin1String("loading"));
+    QVERIFY(!planner.status().contains(transit));
+    planner.setTo(from);
+    planner.plan();
+    QCOMPARE(planner.status().size(), 1);
+    QVERIFY(!planner.results().contains(walk));
+    planner.clear();
+    planner.setSelectedMode(transit);
+    QVERIFY(planner.status().isEmpty());
+    QTest::qWait(400);
+    QVERIFY(planner.status().isEmpty());
+}
+
 void TstDriver::polyline_decodesKnownEncoding()
 {
     const auto pts = FlexiblePolyline::decode(QStringLiteral("BFoz5xJ67i1B1B7PzIha9L7Y"));

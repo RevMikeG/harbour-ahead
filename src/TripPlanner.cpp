@@ -25,9 +25,11 @@ TripPlanner::TripPlanner(AppSettings *settings, HereClient *client, QObject *par
 
 void TripPlanner::setSelectedMode(const QString &m)
 {
+    if (!kModes.contains(m)) return;
     if (m == m_mode) return;
     m_mode = m;
     m_index = 0;
+    if (m_planning) requestIfNeeded(m);
     emit selectionChanged();
 }
 
@@ -46,6 +48,7 @@ QVariantMap TripPlanner::selected() const
 
 void TripPlanner::clear()
 {
+    m_planning = false;
     ++m_generation;
     for (auto &r : m_pending)
         if (r) r->abort();
@@ -72,29 +75,46 @@ void TripPlanner::plan()
     clear();
     if (m_from.isEmpty() || m_to.isEmpty())
         return;
+    m_planning = true;
+    requestIfNeeded(m_mode);
+}
+
+void TripPlanner::retrySelected()
+{
+    if (!m_planning || (m_status.value(m_mode).toString() != QLatin1String("error")
+            && m_status.value(m_mode).toString() != QLatin1String("empty")))
+        return;
+    m_status.remove(m_mode);
+    m_errors.remove(m_mode);
+    m_results.remove(m_mode);
+    m_index = 0;
+    requestIfNeeded(m_mode);
+}
+
+void TripPlanner::requestIfNeeded(const QString &mode)
+{
+    if (!m_planning || m_status.contains(mode))
+        return;
     if (m_from.value(QStringLiteral("locationSource")).toString() == QLatin1String("pending")
             || m_to.value(QStringLiteral("locationSource")).toString() == QLatin1String("pending")) {
-        for (const QString &mode : kModes) {
-            m_status[mode] = QStringLiteral("error");
-            m_errors[mode] = tr("Waiting for GPS. You can also choose a starting point manually.");
-        }
+        m_status[mode] = QStringLiteral("error");
+        m_errors[mode] = tr("Waiting for GPS. You can also choose a starting point manually.");
         emit resultsChanged();
         return;
     }
-    for (const QString &mode : kModes) {
-        const bool tomtom = mode == QLatin1String("car") && m_settings->drivingProvider() == QLatin1String("tomtom") && !m_client->fixtureMode();
-        if (tomtom && m_settings->tomtomApiKey().isEmpty()) {
-            m_status[mode] = QStringLiteral("error");
-            m_errors[mode] = tr("Add your TomTom API key in Settings to plan driving routes.");
-            continue;
-        }
-        if (!tomtom && !m_client->fixtureMode() && !m_settings->hasHereKey()) {
-            m_status[mode] = QStringLiteral("error");
-            m_errors[mode] = tr("Add your HERE API key in Settings to plan routes.");
-            continue;
-        }
+    const bool tomtom = mode == QLatin1String("car")
+            && m_settings->drivingProvider() == QLatin1String("tomtom") && !m_client->fixtureMode();
+    if (tomtom && m_settings->tomtomApiKey().isEmpty()) {
+        m_status[mode] = QStringLiteral("error");
+        m_errors[mode] = tr("Add your TomTom API key in Settings to plan driving routes.");
+    } else if (!tomtom && !m_client->fixtureMode() && !m_settings->hasHereKey()) {
+        m_status[mode] = QStringLiteral("error");
+        m_errors[mode] = tr("Add your HERE API key in Settings to plan routes.");
+    } else {
         m_status[mode] = QStringLiteral("loading");
+        emit resultsChanged();
         request(mode);
+        return;
     }
     emit resultsChanged();
 }
@@ -150,7 +170,7 @@ void TripPlanner::setAvoidToll(const QString &country, bool avoid)
     else
         m_avoidTolls.removeAll(country);
     emit tollsChanged();
-    if (m_from.isEmpty() || m_to.isEmpty())
+    if (!m_planning || m_from.isEmpty() || m_to.isEmpty())
         return;
     // Only the car route is planned again.
     ++m_carGen;

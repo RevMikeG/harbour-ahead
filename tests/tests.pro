@@ -21,6 +21,7 @@ SOURCES += \
     ../src/NavigatorTransit.cpp \
     ../src/AppSettings.cpp \
     ../src/HereClient.cpp \
+    ../src/TripPlanner.cpp \
     ../src/RoadAlerts.cpp \
     ../src/SignPacks.cpp \
     ../src/SpeedLimitStore.cpp
@@ -33,6 +34,7 @@ HEADERS += \
     ../src/Navigator.h \
     ../src/AppSettings.h \
     ../src/HereClient.h \
+    ../src/TripPlanner.h \
     ../src/RoadAlerts.h \
     ../src/SignPacks.h \
     ../src/SpeedLimitStore.h

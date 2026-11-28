@@ -443,7 +443,7 @@ Item {
     }
 
     function updateRoutePreview() {
-        if (stack.depth === 0) return
+        if (stack.depth === 0 || !root.planningActive || root.navItem) return
         var list = TripPlanner.results[TripPlanner.selectedMode] || []
         mapView.showRoutes(list, TripPlanner.selectedIndex)
         if (list.length > 0) {
@@ -608,18 +608,18 @@ Item {
         } else if (name === "planner") {
             root.startPlanning(root.devSamplePlace())
         } else if (name === "plannerpreview") {
-            root.startPlanning(root.devSamplePlace())
             TripPlanner.selectedMode = "car"
+            root.startPlanning(root.devSamplePlace())
         } else if (name === "plannerbike") {
-            root.startPlanning(root.devSamplePlace())
             TripPlanner.selectedMode = "bicycle"
-        } else if (name === "routedetails") {
             root.startPlanning(root.devSamplePlace())
+        } else if (name === "routedetails") {
             TripPlanner.selectedMode = "car"
+            root.startPlanning(root.devSamplePlace())
             root.openDetails()
         } else if (name === "transitdetails") {
-            root.startPlanning(root.devSamplePlace())
             TripPlanner.selectedMode = "transit"
+            root.startPlanning(root.devSamplePlace())
             root.openDetails()
         } else if (name === "navigate") {
             // Simulated car navigation over the sample fixture route, for
@@ -659,15 +659,15 @@ Item {
             AppSettings.addSavedPlace({"title": "Treptower Park, Berlin", "address": "", "lat": 52.49, "lng": 13.46})
         } else if (name === "navwalkstop") {
             // Simulated walk with a tapped-map "add stop" candidate showing.
-            root.startPlanning(root.devSamplePlace())
             TripPlanner.selectedMode = "pedestrian"
+            root.startPlanning(root.devSamplePlace())
             root.startNavigation(true)
             devStopTap.start()
         } else if (name === "navtransit") {
             // Simulated transit navigation (walk -> wait -> ride -> alight
             // -> walk -> arrived) over the sample fixture trip.
-            root.startPlanning(root.devSamplePlace())
             TripPlanner.selectedMode = "transit"
+            root.startPlanning(root.devSamplePlace())
             root.startNavigation(true)
         } else if (name === "layers") {
             root.openLayers()

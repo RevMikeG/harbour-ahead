@@ -10,7 +10,7 @@
 class AppSettings;
 class HereClient;
 
-// Plans one A→B trip in all four modes at once (4 HERE requests) and keeps the results.
+// Plans the selected transport mode on demand, caching results for one A→B trip.
 class TripPlanner : public QObject
 {
     Q_OBJECT
@@ -47,6 +47,7 @@ public:
     // roads of one country (ISO 3166 alpha-3 code, as HERE reports it).
     Q_INVOKABLE void setAvoidToll(const QString &country, bool avoid);
     Q_INVOKABLE void plan();
+    Q_INVOKABLE void retrySelected();
     Q_INVOKABLE void swap();
     Q_INVOKABLE void clear();
 
@@ -58,6 +59,7 @@ signals:
     void tollsChanged();
 
 private:
+    void requestIfNeeded(const QString &mode);
     void request(const QString &mode);
     void requestCar(int gen, int carGen, int round);
     void resetTolls();
@@ -71,6 +73,7 @@ private:
     QVariantMap m_from, m_to, m_results, m_status, m_errors;
     QString m_mode = QStringLiteral("car");
     int m_index = 0;
+    bool m_planning = false;
     int m_generation = 0;
     int m_carGen = 0;
     QStringList m_tollOrder;                 // countries with tolls on the first plan

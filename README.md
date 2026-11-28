@@ -75,7 +75,7 @@ The refreshed 0.9.0 uses the independent `harbour-ahead` package and `io.github.
 
 Create an account at the [HERE developer portal](https://developer.here.com/) and obtain an API key with access to the services you intend to use. Enter it in Ahead's settings.
 
-HERE is used for search, public transport, walking, standard cycling, optional car routing, raster maps and the general traffic overlay. Selecting TomTom for driving does not remove all HERE usage. Planning multiple transport modes can generate additional requests.
+HERE is used for search, public transport, walking, standard cycling, optional car routing, raster maps and the general traffic overlay. Selecting TomTom for driving does not remove all HERE usage. Ahead requests only the selected transport mode, retaining results for the current origin and destination. Selecting additional modes requests their routes on demand.
 
 ### TomTom API key (optional)
 

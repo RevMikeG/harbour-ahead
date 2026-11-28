@@ -39,7 +39,7 @@ Item {
 
     Connections {
         target: TripPlanner
-        onSelectedModeChanged: root.previewIndex = -1
+        onSelectionChanged: root.previewIndex = -1
         onResultsChanged: root.previewIndex = -1
     }
 
@@ -181,6 +181,11 @@ Item {
                 color: M.inkMuted
                 text: parent.status_ === "error" ? (TripPlanner.errors[TripPlanner.selectedMode] || qsTr("Couldn't plan this route."))
                                                   : qsTr("No routes found.")
+            }
+            PrimaryButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Retry")
+                onClicked: TripPlanner.retrySelected()
             }
         }
 

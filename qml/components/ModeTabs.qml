@@ -2,8 +2,7 @@ import QtQuick 2.6
 import "../theme"
 import "../theme/Fmt.js" as Fmt
 
-// Car / Transit / Walk / Bike tabs, each showing its own best duration underneath
-// so the modes can be compared at a glance, WeGo-style.
+// Transport tabs show a mode name until its route has been requested.
 Item {
     id: root
     property var modes: ["car", "transit", "pedestrian", "bicycle"]
@@ -13,6 +12,16 @@ Item {
     signal modeSelected(string mode)
 
     height: 60 * M.dp
+
+    function modeName(mode) {
+        switch (mode) {
+        case "car": return qsTr("Drive")
+        case "transit": return qsTr("Transit")
+        case "pedestrian": return qsTr("Walk")
+        case "bicycle": return qsTr("Cycle")
+        default: return ""
+        }
+    }
 
     function bestDuration(mode) {
         var list = root.results[mode]
@@ -54,7 +63,7 @@ Item {
                         color: tab.selected ? M.buttonInk : M.inkMuted
                         text: root.status[modelData] === "loading" ? qsTr("…")
                             : root.status[modelData] === "error" ? qsTr("!")
-                            : root.bestDuration(modelData)
+                            : root.bestDuration(modelData) || root.modeName(modelData)
                     }
                 }
 

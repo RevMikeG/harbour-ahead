@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QSettings>
 #include <QTimer>
+#include <QUrl>
 #include <QGeoCoordinate>
 #include <QVariantMap>
 
@@ -33,6 +34,8 @@ class AppSettings : public QObject
     Q_PROPERTY(QVariantList savedPlaces READ savedPlaces NOTIFY savedPlacesChanged)
     Q_PROPERTY(bool termsAccepted READ termsAccepted WRITE setTermsAccepted NOTIFY termsAcceptedChanged)
     Q_PROPERTY(QString lang READ lang CONSTANT)
+    Q_PROPERTY(QVariantMap apiUsage READ apiUsage NOTIFY apiUsageChanged)
+    Q_PROPERTY(QString apiUsageMonth READ apiUsageMonth NOTIFY apiUsageChanged)
 
 public:
     explicit AppSettings(QObject *parent = nullptr);
@@ -76,6 +79,10 @@ public:
     bool termsAccepted() const;
     void setTermsAccepted(bool a);
     QString lang() const;
+    QVariantMap apiUsage() const;
+    QString apiUsageMonth() const;
+    void countApiRequest(const QUrl &url);
+    static QString apiRequestCategory(const QUrl &url);
 
     Q_INVOKABLE QVariantMap lastLocation() const;
     Q_INVOKABLE void rememberLocation(double lat, double lng);
@@ -94,6 +101,7 @@ signals:
     void trafficChanged();
     void view3dChanged();
     void daylightChanged();
+    void apiUsageChanged();
     void vibrationChanged();
     void warnSignsChanged();
     void speedCamerasChanged();
@@ -112,6 +120,7 @@ private:
     QTimer m_daylightTimer;
     QGeoCoordinate m_daylightLocation;
     bool m_daylight = true;
+    QString m_usageMonth;
 };
 
 #endif

@@ -8,6 +8,7 @@
 #include <functional>
 
 class QNetworkReply;
+class AppSettings;
 
 // Thin HTTP layer for HERE. In fixture mode it answers from local JSON files instead,
 // so the UI can be developed and screenshotted without an API key.
@@ -21,6 +22,7 @@ public:
 
     void setFixtureDir(const QString &dir) { m_fixtureDir = dir; }
     bool fixtureMode() const { return !m_fixtureDir.isEmpty(); }
+    void setUsageSettings(AppSettings *settings) { m_usageSettings = settings; }
 
     // Returns the reply so callers can abort it; null in fixture mode.
     QPointer<QNetworkReply> get(const QUrl &url, const QString &fixture, Callback cb);
@@ -30,6 +32,7 @@ public:
 private:
     QPointer<QNetworkReply> send(const QUrl &url, const QByteArray &body, bool post, const QString &fixture, Callback cb);
 
+    AppSettings *m_usageSettings = nullptr;
     QNetworkAccessManager m_nam;
     QString m_fixtureDir;
 };

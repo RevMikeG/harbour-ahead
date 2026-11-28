@@ -80,6 +80,7 @@ int main(int argc, char *argv[])
 
     AppSettings settings;
     HereClient client;
+    client.setUsageSettings(&settings);
     if (fixtures)
         client.setFixtureDir(SailfishApp::pathTo(QStringLiteral("fixtures")).toLocalFile());
     TripPlanner planner(&settings, &client);

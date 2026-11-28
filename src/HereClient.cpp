@@ -1,4 +1,5 @@
 #include "HereClient.h"
+#include "AppSettings.h"
 #include "HereUrls.h"
 #include "ItineraryParser.h"
 
@@ -44,6 +45,7 @@ QPointer<QNetworkReply> HereClient::send(const QUrl &url, const QByteArray &body
         qInfo("HERE %s %s", post ? "POST" : "GET", qPrintable(HereUrls::redact(url.toString())));
     else
         qInfo("GET %s", qPrintable(url.host()));
+    if (m_usageSettings) m_usageSettings->countApiRequest(url);
     QNetworkRequest req(url);
     req.setRawHeader("User-Agent", QByteArray("harbour-driver/") + QCoreApplication::applicationVersion().toUtf8()
                      + " (Sailfish OS)");

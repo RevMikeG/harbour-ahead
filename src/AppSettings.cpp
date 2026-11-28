@@ -24,6 +24,59 @@ AppSettings::AppSettings(QObject *parent)
     updateDaylight();
     connect(&m_daylightTimer, &QTimer::timeout, this, &AppSettings::updateDaylight);
     m_daylightTimer.start(30000);
+    m_usageMonth = apiUsageMonth();
+    connect(&m_daylightTimer, &QTimer::timeout, this, [this]() {
+        const QString month = apiUsageMonth();
+        if (month != m_usageMonth) {
+            m_usageMonth = month;
+            emit apiUsageChanged();
+        }
+    });
+}
+
+QString AppSettings::apiUsageMonth() const
+{
+    return QDateTime::currentDateTimeUtc().date().toString(QStringLiteral("yyyy-MM"));
+}
+
+QVariantMap AppSettings::apiUsage() const
+{
+    return m_s.value(QStringLiteral("usage/") + apiUsageMonth()).toMap();
+}
+
+QString AppSettings::apiRequestCategory(const QUrl &url)
+{
+    const QString host = url.host().toLower();
+    if (host == QLatin1String("api.tomtom.com")) {
+        if (url.path().startsWith(QLatin1String("/routing/")))
+            return QStringLiteral("tomtomRouting");
+        return QStringLiteral("tomtomOther");
+    }
+    if (host == QLatin1String("transit.router.hereapi.com"))
+        return QStringLiteral("hereTransit");
+    if (host == QLatin1String("router.hereapi.com"))
+        return QStringLiteral("hereRouting");
+    if (host.endsWith(QLatin1String(".search.hereapi.com")))
+        return QStringLiteral("hereSearch");
+    if (host.endsWith(QLatin1String(".hereapi.com")))
+        return QStringLiteral("hereOther");
+    if (host == QLatin1String("valhalla1.openstreetmap.de"))
+        return QStringLiteral("valhallaRouting");
+    return QString();
+}
+
+void AppSettings::countApiRequest(const QUrl &url)
+{
+    const QString category = apiRequestCategory(url);
+    if (category.isEmpty()) return;
+    const QString month = apiUsageMonth();
+    const QString key = QStringLiteral("usage/") + month;
+    QVariantMap counts = m_s.value(key).toMap();
+    counts[category] = counts.value(category).toLongLong() + 1;
+    m_s.setValue(key, counts);
+    m_s.sync();
+    m_usageMonth = month;
+    emit apiUsageChanged();
 }
 
 void AppSettings::updateDaylight()

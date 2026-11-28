@@ -52,6 +52,7 @@ private slots:
     void urls_transitReturnIncludesActions();
     void urls_redactHidesApiKeyValue();
     void urls_trafficFollowsDrivingProvider();
+    void usage_classifiesRequests();
 
     // --- NavGeo ------------------------------------------------------
     void navgeo_metersBetweenMatchesKnownDistance();
@@ -165,6 +166,17 @@ void TstDriver::urls_trafficFollowsDrivingProvider()
     const QString hereTile = HereUrls::selectedTrafficTiles(QStringLiteral("here"), here, tomtom, false);
     QVERIFY(hereTile.contains(QStringLiteral("traffic.maps.hereapi.com")));
     QVERIFY(!hereTile.contains(tomtom));
+}
+
+void TstDriver::usage_classifiesRequests()
+{
+    QCOMPARE(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://autosuggest.search.hereapi.com/v1/autosuggest"))), QStringLiteral("hereSearch"));
+    QCOMPARE(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://router.hereapi.com/v8/routes"))), QStringLiteral("hereRouting"));
+    QCOMPARE(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://transit.router.hereapi.com/v8/routes"))), QStringLiteral("hereTransit"));
+    QCOMPARE(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://api.tomtom.com/routing/1/calculateRoute/test/json"))), QStringLiteral("tomtomRouting"));
+    QCOMPARE(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://valhalla1.openstreetmap.de/route"))), QStringLiteral("valhallaRouting"));
+    QVERIFY(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://example.org/"))).isEmpty());
+    QVERIFY(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://router.hereapi.com.example.org/"))).isEmpty());
 }
 
 void TstDriver::polyline_decodesKnownEncoding()

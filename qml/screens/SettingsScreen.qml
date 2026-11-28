@@ -127,6 +127,38 @@ Item {
                 text: qsTr("TomTom is experimental: driving routes only. HERE remains in use for search and public transport. Country-specific toll avoidance is not available with TomTom.")
             }
 
+            Silica.SectionHeader { text: qsTr("API usage") }
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                text: qsTr("Month: %1 (UTC)").arg(AppSettings.apiUsageMonth)
+                color: Silica.Theme.secondaryColor
+            }
+            Repeater {
+                model: [
+                    {key: "hereSearch", label: qsTr("HERE search")},
+                    {key: "hereRouting", label: qsTr("HERE road routing")},
+                    {key: "hereTransit", label: qsTr("HERE public transport")},
+                    {key: "hereOther", label: qsTr("HERE other")},
+                    {key: "tomtomRouting", label: qsTr("TomTom routing")},
+                    {key: "tomtomOther", label: qsTr("TomTom other")},
+                    {key: "valhallaRouting", label: qsTr("Valhalla routing")}
+                ]
+                delegate: Silica.DetailItem {
+                    width: content.width
+                    label: modelData.label
+                    value: String(AppSettings.apiUsage[modelData.key] || 0)
+                }
+            }
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                text: qsTr("Counts requests attempted by Ahead on this device, including failures and retries. Map and traffic tiles are not counted. Provider billing totals and quotas may differ; check your provider dashboard.")
+                wrapMode: Text.WordWrap
+                color: Silica.Theme.secondaryColor
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+            }
+
             Silica.SectionHeader { text: qsTr("Maps and appearance") }
             Silica.ComboBox {
                 width: parent.width

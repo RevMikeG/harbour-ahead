@@ -89,6 +89,8 @@ TomTom routing requests include live traffic and traffic sections. The app uses 
 
 TomTom support is experimental. Country-specific toll avoidance and TomTom route-derived speed limits are not implemented. HERE remains the default routing provider and can be selected again at any time.
 
+Settings displays monthly UTC request counts for HERE, TomTom and Valhalla. Counts are local to the device, include failed attempts and exclude map/traffic tiles handled by the renderer. They are not provider billing totals.
+
 API keys are supplied by users, not bundled with the app. Review each provider's current pricing, quotas, terms and privacy policy before using its services. Free vector tiles do not mean unlimited commercial routing or traffic requests.
 
 ## Navigation and traffic

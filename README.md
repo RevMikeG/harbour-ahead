@@ -6,20 +6,26 @@ Ahead is an independent navigation and multimodal journey planner for Sailfish O
 
 Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver) by defecador. It is free and open-source software, licensed under GPL-3.0-or-later.
 
-> **Development status: 0.9.1.** This branch is under active development. TomTom routing, lane guidance and the new map styles are experimental and require further road testing. Ahead is not affiliated with HERE, TomTom or OpenFreeMap.
+> **Development status: 0.9.1 — stabilisation and road testing.** The planned functional improvements for this version are implemented, but the latest changes are not yet fully road-tested. TomTom guidance, proactive traffic rerouting, speed limits and roundabout diagrams remain experimental. Ahead is not affiliated with HERE, TomTom or OpenFreeMap.
 
 ## Features
 
-- Driving, walking, cycling and public transport journey planning.
+- Driving, walking, cycling and public transport journey planning, with routes requested only when the corresponding transport mode is selected.
+- Full-screen map with floating Search, Menu and Plan Route buttons, plus map appearance and location shortcuts.
+- Native Sailfish Silica settings, saved places and recent destinations.
 - Turn-by-turn navigation, GPS route matching and off-route recalculation.
 - Independent selection of map background and driving routing provider.
 - OpenFreeMap vector mapping, with custom HERE-inspired daytime colours and a dark nighttime palette adapted from [Pure Maps HERE Vector](https://github.com/RevMikeG/pure-maps-here-vector).
 - Bright magenta selected route, alternative routes and congestion colouring.
-- Optional tilted, heading-up driving view with 3D buildings.
+- Optional tilted, heading-up driving view with 3D buildings and speed-dependent automatic zoom.
 - Driving-focused guidance with enlarged maneuver text, junction information, distance, arrival time and current speed.
 - Experimental TomTom lane guidance within 750 metres of the relevant lane section, when the provider supplies usable lane data.
 - Visual driving maneuver banner limited to the next two miles, except when off route.
 - Free-drive mode, without a planned destination.
+- Provider-matched HERE or TomTom traffic overlays.
+- Experimental proactive faster-route offers during TomTom driving navigation, with optional automatic acceptance.
+- Geometry-based roundabout diagrams when reliable paired entry and exit data are available; generic guidance otherwise.
+- Local monthly API request counters.
 - Restore the last reliable GPS location on startup, without treating it as a live fix.
 - Offline road-sign data packs for supported areas, with configurable warnings.
 - Metric or imperial units, automatic sunrise/sunset, manual day/night themes and the Classic interface.
@@ -31,10 +37,10 @@ The background map and driving routing engine are independent. For example, you 
 | Function | Provider |
 | --- | --- |
 | Vector background (default) | OpenFreeMap / OpenMapTiles / OpenStreetMap |
-| Optional raster background | HERE Explore or Satellite |
+| Optional raster background | HERE |
 | Driving routes and off-route recalculation | HERE (default) or experimental TomTom |
 | Traffic-aware driving route calculation | Selected driving routing provider |
-| General map traffic overlay | HERE |
+| General map traffic overlay | Selected driving routing provider (HERE or TomTom) |
 | Address and place search | HERE |
 | Walking and standard cycling routes | HERE |
 | Green cycling option | Valhalla / FOSSGIS / OpenStreetMap |
@@ -43,7 +49,7 @@ The background map and driving routing engine are independent. For example, you 
 
 ### Map appearance
 
-In **Settings → Map provider**, choose:
+In **Menu → Settings → Maps and appearance → Map provider**, choose:
 
 - **OpenFreeMap:** free public vector tiles, with no map API key required.
 - **HERE:** HERE raster maps, requiring a HERE key.
@@ -53,7 +59,7 @@ The vector map has three label-density settings: **Minimal** (default), **Normal
 
 Day and night styles are intended to resemble the palettes used by the customised Pure Maps HERE Vector project. The vector and raster maps are not identical: their underlying road geometry, data and rendering differ.
 
-The selected route is magenta (`#E300FF`), with slower sections highlighted in orange or red when traffic data is available. Disabling the general HERE traffic overlay in Map layers does not disable traffic-aware route calculation.
+The selected route is magenta (`#E300FF`), with slower sections highlighted in orange or red when traffic data is available. The floating layers button opens **Map appearance**, containing just the traffic toggle and Auto / Day / Night theme choices. The former HERE Explore and Satellite style selector is hidden. Traffic and theme can also be changed in Settings. Auto theme uses calculated daylight at the most recently known location (local time fallback if unavailable). Disabling the traffic overlay does not disable traffic-aware routing.
 
 ## Getting started
 
@@ -62,10 +68,10 @@ The selected route is magenta (`#E300FF`), with slower sections highlighted in o
 Install the ARM64 RPM built for a compatible Sailfish OS target. The map renderer requires [mapboxgl-qml](https://github.com/rinigus/mapbox-gl-qml), available through [Chum](https://openrepos.net/content/chum). The RPM declares this dependency.
 
 1. Open Ahead and review the service terms.
-2. Open **Settings** and enter your HERE API key, then select **Test key**.
-3. Optionally add a TomTom API key and select **TomTom** under Driving route provider.
+2. Tap the middle floating **Menu** button, open **Settings**, enter your HERE API key and select **Save key** or **Test key**.
+3. Optionally enter and save a TomTom API key, then select **TomTom** under Driving route provider.
 4. Select your map provider, label density, theme and units.
-5. Search for a destination, choose a route and start navigation.
+5. Tap **Search** to browse a destination or **Plan Route** to go directly to route planning. Choose a route and start navigation.
 
 ### Upgrading from Driver
 
@@ -79,7 +85,7 @@ HERE is used for search, public transport, walking, standard cycling, optional c
 
 ### TomTom API key (optional)
 
-Create an account at the [TomTom developer portal](https://developer.tomtom.com/) and obtain a key with Routing API access. In Ahead:
+Create an account at the [TomTom developer portal](https://developer.tomtom.com/) and obtain a key with Routing API access and Traffic API access if you want the TomTom map overlay. In Ahead:
 
 1. Enter the key under **TomTom API key**.
 2. Set **Driving route provider** to **TomTom**.
@@ -99,7 +105,33 @@ The app tracks progress along the selected route, displays the upcoming maneuver
 
 Traffic is considered during initial car route calculation and off-route recalculation. The optional traffic overlay follows the selected driving routing provider. A missing provider key disables its traffic layer rather than silently using the other provider.
 
-**Version 0.9.1 does not periodically re-evaluate the existing route or proactively offer faster routes when congestion develops.** The planned delay displayed in driving guidance comes from the calculated itinerary, rather than a continuously refreshed traffic estimate.
+### Proactive traffic checks (experimental, TomTom only)
+
+During active TomTom driving guidance, Ahead can reconstruct the remaining route using the standard Calculate Route API and request a better alternative. It compares the alternative against the traffic-adjusted reference route, rather than the original journey ETA.
+
+In **Settings → Navigation → Faster routes (TomTom)** choose:
+
+- **Off:** no proactive traffic requests.
+- **Offer faster route (default):** present a route-change offer.
+- **Automatic:** adopt qualifying alternatives automatically.
+
+Checks are limited to one every five minutes (up to 12 additional routing requests per hour) and require savings of at least three minutes **and** 5%. Checks are deferred near manoeuvres or when GPS or route matching is unreliable. Stale offers expire, and off-route recalculation remains independent of this feature. The separate TomTom Route Monitoring service is not required by this implementation. Live API behaviour and road testing are still outstanding; HERE proactive checks are not implemented. The displayed planned traffic delay is based on the active itinerary, not a continuously refreshed ETA.
+
+### Driving zoom and roundabouts
+
+Driving navigation and free drive use five speed bands to adjust the map's approximate forward viewing distance:
+
+| Speed (mph) | Forward viewing distance (miles) |
+| --- | --- |
+| Below 35 | 0.5 |
+| 35–44 | 0.67 |
+| 45–54 | 1.39 |
+| 55–64 | 2.33 |
+| 65+ | 3.5 |
+
+Band changes use hysteresis and a settling period to reduce zoom fluctuations. Manual navigation zoom temporarily suspends automatic following, with a nominal 30-second return interval. Actual visible distance depends on map projection, screen size and tilt; road calibration is still needed.
+
+Roundabout guidance uses the provider's exit number and, when separate entry and exit instructions provide sufficient route geometry, a schematic showing the selected exit bearing and circulation direction. Combined TomTom instructions or incomplete geometry may still show a generic roundabout icon. The diagram does not claim to show every physical exit.
 
 Public transport guidance follows the individual legs of a journey, including walking connections, departure countdowns and stop information. Walking and cycling navigation also support adding intermediate stops. Feature availability depends on the data supplied by each provider.
 
@@ -113,7 +145,7 @@ Supported features include:
 
 - Stop and give-way warnings.
 - Optional speed camera warnings (disabled by default).
-- Speed-limit display using available route data or downloaded local speed-limit data.
+- Speed-limit display using active HERE or TomTom route data first, then downloaded local speed-limit data. If neither is available, the sign is hidden rather than retaining an unknown limit. Limits are displayed in the selected units.
 
 Speed-limit and camera information may be missing, outdated or incorrect. Some jurisdictions restrict speed camera warnings. Check local rules before enabling them.
 
@@ -158,7 +190,7 @@ RPMS/harbour-ahead-0.9.1-1.aarch64.rpm
 Copy the RPM to your Sailfish device and install as a developer:
 
 ```bash
-devel-su rpm -Uvh ~/Downloads/harbour-ahead-0.9.1-1.aarch64.rpm
+devel-su rpm -Uvh --replacepkgs ~/Downloads/harbour-ahead-0.9.1-1.aarch64.rpm
 ```
 
 A separate fixtures RPM is generated for UI development and is not required for ordinary navigation. Device runtime compatibility and the final application build should be checked before distribution.
@@ -174,16 +206,10 @@ Fixture mode is intended for UI and regression testing, not for real journeys.
 
 ## Roadmap
 
-The following features are planned, not yet available:
-
-- **0.9.1 target:** implement proactive TomTom traffic monitoring with updated ETA and faster-route suggestions. Development and release testing will focus on Sailfish OS.
-- Improved roundabout diagrams based on actual exit geometry and driving side.
-- Further motorway and lane guidance refinements.
-- TomTom traffic overlay and investigation of route speed-limit support.
-- Native Sailfish main-map controls, dynamic three-minute lookahead zoom, on-demand transport-mode routing, provider-matched traffic overlays, API usage reporting, Harbour validation and release packaging.
-- **1.0.0 target:** first stable public release, subject to testing and service licence review.
-- **1.x target:** downloadable regional OpenStreetMap-based maps for use without a network connection, with local storage management, updates and a clear offline-map indicator. Download infrastructure and tile licensing must be suitable for bulk/offline use; the public OpenFreeMap endpoint must not be assumed to support bulk downloads.
-- **2.0 target:** full offline driving route calculation and off-route recalculation using downloaded regional routing data and an on-device routing engine. Retain HERE and TomTom as optional online providers for live traffic and connected navigation. Offline destination search is also a goal, subject to storage and engine feasibility.
+- **0.9.1:** planned functional work implemented; focus now on stabilisation, real-world road testing and bug fixes. Outstanding checks include manual zoom recovery, proactive TomTom traffic offers and acceptance, new roundabout diagrams, and route-derived speed limits.
+- **1.0.0:** first stable public release, subject to road testing, service terms and licence review, Sailfish Harbour compatibility assessment, dependency review, and ARM64 / ARM32 release builds and device compatibility testing. Formal release packaging is deferred until this stage.
+- **1.1 target:** downloadable regional OpenStreetMap-based maps for offline viewing, with local storage management, updates and an offline-map indicator. Download infrastructure and tile licensing must be suitable for bulk/offline use; the public OpenFreeMap endpoint must not be assumed to support bulk downloads.
+- **2.0 target:** full offline driving routing and off-route recalculation using downloadable regional data and an on-device routing engine. Retain HERE and TomTom as optional online providers for live traffic and connected navigation. Offline destination search is also a goal, subject to storage and engine feasibility.
 
 Versions and scope may change as development progresses.
 

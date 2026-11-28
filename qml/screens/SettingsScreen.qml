@@ -1,360 +1,272 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 
+// Native Silica controls embedded in Ahead's existing screen stack.
 Item {
     id: root
     signal closed()
     signal signDataRequested()
-
     property string keyStatus: ""
     property bool keyOk: false
     property string voiceError: ""
 
     Connections {
         target: SearchController
-        onKeyTested: {
-            root.keyStatus = message
-            root.keyOk = ok
-        }
+        onKeyTested: { root.keyStatus = message; root.keyOk = ok }
     }
-
     Connections {
         target: VoiceClips
         onError: root.voiceError = message
         onRecordingChanged: if (VoiceClips.recording.length > 0) root.voiceError = ""
     }
-
     Component.onDestruction: VoiceClips.stopRecording()
 
-    Rectangle { anchors.fill: parent; color: M.bg }
+    Rectangle { anchors.fill: parent; color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7" }
 
-    Column {
+    Silica.SilicaFlickable {
+        id: flick
         anchors.fill: parent
-
-        Item { width: 1; height: M.topInset }
-
-        Item {
-            width: parent.width
-            height: 56 * M.dp
-            RoundIconButton {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: M.spacingM
-                iconName: "arrow_back"
-                elevation: 0
-                onClicked: root.closed()
-            }
-            MText {
-                anchors.centerIn: parent
-                variant: "subtitle"
-                text: qsTr("Settings")
-            }
-        }
-        Divider { width: parent.width }
-
-        Flickable {
-            id: flick
-            width: parent.width
-            height: root.height - y
-            clip: true
-            contentWidth: width
-            contentHeight: content.height + M.spacingM * 2
-            boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        contentHeight: content.height + Silica.Theme.paddingLarge
+        Silica.VerticalScrollDecorator {}
 
         Column {
             id: content
-            width: flick.width - M.spacingM * 2
-            x: M.spacingM
-            y: M.spacingM
-            spacing: M.spacingM
+            width: flick.width
+            spacing: Silica.Theme.paddingMedium
 
-            TextFieldM {
+            Item {
                 width: parent.width
-                label: qsTr("HERE API key")
-                placeholder: qsTr("Paste your key")
-                id: hereKeyField
-                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhPreferLatin | Qt.ImhSensitiveData
-                Component.onCompleted: text = AppSettings.hereApiKey
-                onAccepted: AppSettings.hereApiKey = text
+                height: Silica.Theme.itemSizeLarge
+                Silica.PageHeader { title: qsTr("Settings") }
+                RoundIconButton {
+                    anchors.left: parent.left
+                    anchors.leftMargin: Silica.Theme.paddingMedium
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "arrow_back"
+                    elevation: 0
+                    onClicked: root.closed()
+                }
             }
 
+            Silica.SectionHeader { text: qsTr("Routing and API keys") }
+
+            Silica.TextField {
+                id: hereKeyField
+                width: parent.width
+                label: qsTr("HERE API key")
+                placeholderText: qsTr("Paste your key")
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhPreferLatin | Qt.ImhSensitiveData
+                Component.onCompleted: text = AppSettings.hereApiKey
+                EnterKey.onClicked: { AppSettings.hereApiKey = text; focus = false }
+            }
             Row {
-                spacing: M.spacingS
-                PrimaryButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: Silica.Theme.paddingSmall
+                Silica.Button {
                     text: qsTr("Save key")
-                    onClicked: AppSettings.hereApiKey = hereKeyField.text
+                    onClicked: { AppSettings.hereApiKey = hereKeyField.text; hereKeyField.focus = false }
                 }
-                PrimaryButton {
+                Silica.Button {
                     text: qsTr("Test key")
-                    iconName: "vpn_key"
                     onClicked: {
                         AppSettings.hereApiKey = hereKeyField.text
+                        hereKeyField.focus = false
                         SearchController.testKey()
                     }
                 }
             }
-
-            MText {
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2 * x
                 visible: root.keyStatus.length > 0
-                width: parent.width
                 wrapMode: Text.WordWrap
                 color: root.keyOk ? M.good : M.bad
                 text: root.keyStatus
             }
 
-            Divider { width: parent.width }
-            MText { variant: "caption"; color: M.inkMuted; text: qsTr("Driving route provider") }
-            Row {
-                spacing: M.spacingS
-                Chip {
-                    label: qsTr("HERE")
-                    filled: AppSettings.drivingProvider === "here"
-                    onClicked: AppSettings.drivingProvider = "here"
-                }
-                Chip {
-                    label: qsTr("TomTom")
-                    filled: AppSettings.drivingProvider === "tomtom"
-                    onClicked: AppSettings.drivingProvider = "tomtom"
+            Silica.ComboBox {
+                width: parent.width
+                label: qsTr("Driving route provider")
+                currentIndex: AppSettings.drivingProvider === "tomtom" ? 1 : 0
+                menu: Silica.ContextMenu {
+                    Silica.MenuItem { text: qsTr("HERE"); onClicked: AppSettings.drivingProvider = "here" }
+                    Silica.MenuItem { text: qsTr("TomTom"); onClicked: AppSettings.drivingProvider = "tomtom" }
                 }
             }
-            TextFieldM {
+            Silica.TextField {
+                id: tomtomKeyField
                 width: parent.width
                 label: qsTr("TomTom API key")
-                placeholder: qsTr("Paste your key")
-                id: tomtomKeyField
+                placeholderText: qsTr("Paste your key")
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhPreferLatin | Qt.ImhSensitiveData
                 Component.onCompleted: text = AppSettings.tomtomApiKey
-                onAccepted: AppSettings.tomtomApiKey = text
+                EnterKey.onClicked: { AppSettings.tomtomApiKey = text; focus = false }
             }
-            PrimaryButton {
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Save TomTom key")
-                onClicked: AppSettings.tomtomApiKey = tomtomKeyField.text
+                onClicked: { AppSettings.tomtomApiKey = tomtomKeyField.text; tomtomKeyField.focus = false }
             }
-            MText {
-                width: parent.width
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                color: Silica.Theme.secondaryColor
                 wrapMode: Text.WordWrap
-                variant: "caption"
-                color: M.inkMuted
                 text: qsTr("Entered: %1 characters. Saved: %2 characters.").arg(tomtomKeyField.text.trim().length).arg(AppSettings.tomtomApiKey.length)
             }
-            MText {
-                width: parent.width
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                color: Silica.Theme.secondaryColor
                 wrapMode: Text.WordWrap
-                color: M.inkMuted
-                variant: "caption"
                 text: qsTr("TomTom is experimental: driving routes only. HERE remains in use for search, traffic overlay and public transport. Country-specific toll avoidance is not available with TomTom.")
             }
-            Divider { width: parent.width }
 
-            MText { variant: "caption"; color: M.inkMuted; text: qsTr("Map provider") }
-            Flow {
+            Silica.SectionHeader { text: qsTr("Maps and appearance") }
+            Silica.ComboBox {
                 width: parent.width
-                spacing: M.spacingS
-                Repeater {
-                    model: [{"id":"openfreemap","label":qsTr("OpenFreeMap")},{"id":"here","label":qsTr("HERE")},{"id":"auto","label":qsTr("Automatic")}]
-                    delegate: Chip {
-                        label: modelData.label
-                        filled: AppSettings.mapProvider === modelData.id
-                        onClicked: AppSettings.mapProvider = modelData.id
-                    }
+                label: qsTr("Map provider")
+                currentIndex: AppSettings.mapProvider === "here" ? 1 : AppSettings.mapProvider === "auto" ? 2 : 0
+                menu: Silica.ContextMenu {
+                    Silica.MenuItem { text: qsTr("OpenFreeMap"); onClicked: AppSettings.mapProvider = "openfreemap" }
+                    Silica.MenuItem { text: qsTr("HERE"); onClicked: AppSettings.mapProvider = "here" }
+                    Silica.MenuItem { text: qsTr("Automatic"); onClicked: AppSettings.mapProvider = "auto" }
                 }
             }
-            MText { variant: "caption"; color: M.inkMuted; text: qsTr("Vector map label density") }
-            Flow {
+            Silica.ComboBox {
                 width: parent.width
-                spacing: M.spacingS
-                Repeater {
-                    model: [{"id":"minimal","label":qsTr("Minimal")},{"id":"normal","label":qsTr("Normal")},{"id":"detailed","label":qsTr("Detailed")}]
-                    delegate: Chip {
-                        label: modelData.label
-                        filled: AppSettings.mapLabels === modelData.id
-                        onClicked: AppSettings.mapLabels = modelData.id
-                    }
+                label: qsTr("Vector map label density")
+                currentIndex: AppSettings.mapLabels === "minimal" ? 0 : AppSettings.mapLabels === "detailed" ? 2 : 1
+                menu: Silica.ContextMenu {
+                    Silica.MenuItem { text: qsTr("Minimal"); onClicked: AppSettings.mapLabels = "minimal" }
+                    Silica.MenuItem { text: qsTr("Normal"); onClicked: AppSettings.mapLabels = "normal" }
+                    Silica.MenuItem { text: qsTr("Detailed"); onClicked: AppSettings.mapLabels = "detailed" }
                 }
             }
-            MText {
-                width: parent.width
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                color: Silica.Theme.secondaryColor
                 wrapMode: Text.WordWrap
-                variant: "caption"
-                color: M.inkMuted
                 text: qsTr("OpenFreeMap uses free vector tiles. Minimal reduces repeated road labels and hides points of interest. HERE traffic tiles still use your HERE key. Automatic uses HERE in flat view and OpenFreeMap in 3D.")
             }
-            Item {
+            Silica.ComboBox {
                 width: parent.width
-                height: 56 * M.dp
-                MText {
-                    anchors.left: parent.left
-                    anchors.right: view3dSwitch.left
-                    anchors.rightMargin: M.spacingS
-                    anchors.verticalCenter: parent.verticalCenter
-                    wrapMode: Text.WordWrap
-                    text: qsTr("3D view while driving (tilted map with 3D buildings)")
+                label: qsTr("Day or night")
+                currentIndex: AppSettings.theme === "light" ? 1 : AppSettings.theme === "dark" ? 2 : 0
+                menu: Silica.ContextMenu {
+                    Silica.MenuItem { text: qsTr("Auto"); onClicked: AppSettings.theme = "auto" }
+                    Silica.MenuItem { text: qsTr("Day"); onClicked: AppSettings.theme = "light" }
+                    Silica.MenuItem { text: qsTr("Night"); onClicked: AppSettings.theme = "dark" }
                 }
-                SwitchM {
-                    id: view3dSwitch
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    checked: AppSettings.view3d
-                    onToggled: AppSettings.view3d = checked
+            }
+            Silica.ComboBox {
+                width: parent.width
+                label: qsTr("Units")
+                currentIndex: AppSettings.units === "imperial" ? 1 : 0
+                menu: Silica.ContextMenu {
+                    Silica.MenuItem { text: qsTr("Metric"); onClicked: AppSettings.units = "metric" }
+                    Silica.MenuItem { text: qsTr("Imperial"); onClicked: AppSettings.units = "imperial" }
                 }
             }
 
-            Item {
+            Silica.SectionHeader { text: qsTr("Navigation") }
+            Silica.TextSwitch {
                 width: parent.width
-                height: 56 * M.dp
-                MText {
-                    anchors.left: parent.left
-                    anchors.right: vibrationSwitch.left
-                    anchors.rightMargin: M.spacingS
-                    anchors.verticalCenter: parent.verticalCenter
-                    wrapMode: Text.WordWrap
-                    text: qsTr("Vibrate on navigation prompts")
-                }
-                SwitchM {
-                    id: vibrationSwitch
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    checked: AppSettings.vibration
-                    onToggled: AppSettings.vibration = checked
-                }
+                text: qsTr("3D view while driving")
+                description: qsTr("Tilted map with 3D buildings")
+                checked: AppSettings.view3d
+                onClicked: AppSettings.view3d = checked
             }
-
-            Divider { width: parent.width }
-
-            MText { variant: "caption"; color: M.inkMuted; text: qsTr("Warnings while driving") }
-
-            Item {
+            Silica.TextSwitch {
                 width: parent.width
-                height: 56 * M.dp
-                MText {
-                    anchors.left: parent.left
-                    anchors.right: limitSwitch.left
-                    anchors.rightMargin: M.spacingS
-                    anchors.verticalCenter: parent.verticalCenter
-                    wrapMode: Text.WordWrap
-                    text: qsTr("Show the speed limit of the road")
-                }
-                SwitchM {
-                    id: limitSwitch
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    checked: AppSettings.speedLimitSign
-                    onToggled: AppSettings.speedLimitSign = checked
-                }
+                text: qsTr("Vibrate on navigation prompts")
+                checked: AppSettings.vibration
+                onClicked: AppSettings.vibration = checked
             }
-
-            Item {
+            Silica.SectionHeader { text: qsTr("Warnings while driving") }
+            Silica.TextSwitch {
                 width: parent.width
-                height: 56 * M.dp
-                MText {
-                    anchors.left: parent.left
-                    anchors.right: signsSwitch.left
-                    anchors.rightMargin: M.spacingS
-                    anchors.verticalCenter: parent.verticalCenter
-                    wrapMode: Text.WordWrap
-                    text: qsTr("Warn about stop and give-way signs ahead")
-                }
-                SwitchM {
-                    id: signsSwitch
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    checked: AppSettings.warnSigns
-                    onToggled: AppSettings.warnSigns = checked
-                }
+                text: qsTr("Show the speed limit of the road")
+                checked: AppSettings.speedLimitSign
+                onClicked: AppSettings.speedLimitSign = checked
             }
-
-            Item {
+            Silica.TextSwitch {
                 width: parent.width
-                height: 56 * M.dp
-                MText {
-                    anchors.left: parent.left
-                    anchors.right: camerasSwitch.left
-                    anchors.rightMargin: M.spacingS
-                    anchors.verticalCenter: parent.verticalCenter
-                    wrapMode: Text.WordWrap
-                    text: qsTr("Speed camera alerts")
-                }
-                SwitchM {
-                    id: camerasSwitch
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    checked: AppSettings.speedCameras
-                    onToggled: AppSettings.speedCameras = checked
-                }
+                text: qsTr("Warn about stop and give-way signs ahead")
+                checked: AppSettings.warnSigns
+                onClicked: AppSettings.warnSigns = checked
             }
-
-            MText {
+            Silica.TextSwitch {
                 width: parent.width
-                variant: "caption"
-                color: M.inkMuted
-                wrapMode: Text.WordWrap
-                text: qsTr("Warning about speed cameras while driving is banned in some countries, for example Germany and Switzerland. You are responsible for using this lawfully. Warnings come from OpenStreetMap data and can be incomplete.")
+                text: qsTr("Speed camera alerts")
+                description: qsTr("Warning about speed cameras while driving is banned in some countries, for example Germany and Switzerland. You are responsible for using this lawfully. Warnings come from OpenStreetMap data and can be incomplete.")
+                checked: AppSettings.speedCameras
+                onClicked: AppSettings.speedCameras = checked
             }
-
-            ListRow {
-                iconName: "download"
-                title: qsTr("Sign data by country")
-                subtitle: SignPacks.installedCount > 0
-                          ? qsTr("%n country downloaded", "", SignPacks.installedCount)
-                          : qsTr("Download the countries you drive in")
-                showChevron: true
-                showDivider: false
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Sign data by country")
                 onClicked: root.signDataRequested()
             }
-
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                color: Silica.Theme.secondaryColor
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                text: SignPacks.installedCount > 0
+                    ? qsTr("%n country downloaded", "", SignPacks.installedCount)
+                    : qsTr("Download the countries you drive in")
+            }
             Column {
                 width: parent.width
                 visible: VoiceClips.available
-                spacing: M.spacingS
-
-                MText {
-                    width: parent.width
-                    variant: "caption"
-                    color: M.inkMuted
+                spacing: Silica.Theme.paddingMedium
+                Silica.SectionHeader { text: qsTr("Voice warnings") }
+                Silica.Label {
+                    x: Silica.Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
                     wrapMode: Text.WordWrap
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    color: Silica.Theme.secondaryColor
                     text: qsTr("Your voice: record a short phrase for each warning. It plays when the sign is ahead, and music is turned down meanwhile.")
                 }
-
                 Repeater {
                     model: [
                         {"kind": "stop", "label": qsTr("Stop sign")},
                         {"kind": "giveWay", "label": qsTr("Give way")},
                         {"kind": "camera", "label": qsTr("Speed camera")}
                     ]
-                    delegate: Item {
+                    delegate: Column {
                         id: voiceRow
                         width: content.width
-                        height: 56 * M.dp
+                        spacing: Silica.Theme.paddingSmall
                         readonly property bool has: VoiceClips.revision >= 0 && VoiceClips.has(modelData.kind)
                         readonly property bool recording: VoiceClips.recording === modelData.kind
-
-                        Column {
-                            anchors.left: parent.left
-                            anchors.right: buttons.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            MText { text: modelData.label; variant: "subtitle" }
-                            MText {
-                                variant: "caption"
-                                color: voiceRow.recording ? M.bad : M.inkMuted
-                                text: voiceRow.recording ? qsTr("Recording... tap to stop")
-                                      : voiceRow.has ? qsTr("Recorded") : qsTr("Not recorded")
-                            }
+                        Silica.Label {
+                            x: Silica.Theme.horizontalPageMargin
+                            width: parent.width - 2 * x
+                            text: modelData.label + " — " + (voiceRow.recording ? qsTr("Recording... tap to stop") : voiceRow.has ? qsTr("Recorded") : qsTr("Not recorded"))
+                            wrapMode: Text.WordWrap
                         }
                         Row {
-                            id: buttons
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: M.spacingS
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: Silica.Theme.paddingSmall
                             RoundIconButton {
                                 elevation: 0
                                 iconName: voiceRow.recording ? "stop" : "mic"
                                 iconColor: voiceRow.recording ? M.bad : M.ink
                                 onClicked: {
-                                    if (voiceRow.recording)
-                                        VoiceClips.stopRecording()
-                                    else
-                                        VoiceClips.startRecording(modelData.kind)
+                                    if (voiceRow.recording) VoiceClips.stopRecording()
+                                    else VoiceClips.startRecording(modelData.kind)
                                 }
                             }
                             RoundIconButton {
@@ -374,56 +286,15 @@ Item {
                         }
                     }
                 }
-
-                MText {
+                Silica.Label {
+                    x: Silica.Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
                     visible: root.voiceError.length > 0
-                    width: parent.width
                     wrapMode: Text.WordWrap
                     color: M.bad
                     text: root.voiceError
                 }
             }
-
-            Divider { width: parent.width }
-
-            MText { variant: "caption"; color: M.inkMuted; text: qsTr("Day or night") }
-            Row {
-                spacing: M.spacingS
-                Chip {
-                    iconName: "brightness_auto"
-                    label: qsTr("Auto")
-                    filled: AppSettings.theme === "auto"
-                    onClicked: AppSettings.theme = "auto"
-                }
-                Chip {
-                    iconName: "light_mode"
-                    label: qsTr("Day")
-                    filled: AppSettings.theme === "light"
-                    onClicked: AppSettings.theme = "light"
-                }
-                Chip {
-                    iconName: "dark_mode"
-                    label: qsTr("Night")
-                    filled: AppSettings.theme === "dark"
-                    onClicked: AppSettings.theme = "dark"
-                }
-            }
-
-            MText { variant: "caption"; color: M.inkMuted; text: qsTr("Units") }
-            Row {
-                spacing: M.spacingS
-                Chip {
-                    label: qsTr("Metric")
-                    filled: AppSettings.units !== "imperial"
-                    onClicked: AppSettings.units = "metric"
-                }
-                Chip {
-                    label: qsTr("Imperial")
-                    filled: AppSettings.units === "imperial"
-                    onClicked: AppSettings.units = "imperial"
-                }
-            }
-        }
         }
     }
 }

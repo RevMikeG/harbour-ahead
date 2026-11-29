@@ -6,7 +6,6 @@ Release:    1
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
-Obsoletes:  harbour-driver < 0.9.1
 Requires:   sailfishsilica-qt5 >= 0.10.9
 Requires:   qt5-qtpositioning
 Requires:   qt5-qtdeclarative-import-positioning

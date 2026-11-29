@@ -81,11 +81,15 @@ Item {
     function setDrivingDistance(meters, lat) {
         // Approximate visible ground range from Web Mercator scale, using
         // the actual viewport and allowing space for the guidance panels.
-        // Pitched projection requires on-device calibration.
+        // The flat-map estimate frames too much foreground in the pitched
+        // driving view. Initial device calibration: zoom in by 1.75 levels
+        // at 60 degrees of pitch, preserving the ratios between speed bands.
+        // This is a visual calibration, not an exact ground-range guarantee.
         var pixels = Math.max(100, root.height * 0.65) / Math.max(0.1, root._mapScale)
         var circumference = 40075016.686 * Math.max(0.01, Math.cos(lat * Math.PI / 180))
         var zoom = Math.log(circumference * pixels / (512 * meters)) / Math.LN2
-        root.setPovZoom(Math.max(2, Math.min(21, zoom)))
+        var pitchCorrection = 1.75 * Math.max(0, Math.min(1, root._followTilt / 60))
+        root.setPovZoom(Math.max(2, Math.min(21, zoom + pitchCorrection)))
     }
 
     function setPovZoom(z) {

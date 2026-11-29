@@ -73,10 +73,6 @@ Install the ARM64 RPM built for a compatible Sailfish OS target. The map rendere
 4. Select your map provider, label density, theme and units.
 5. Tap **Search** to browse a destination or **Plan Route** to go directly to route planning. Choose a route and start navigation.
 
-### Upgrading from Driver
-
-The refreshed 0.9.0 uses the independent `harbour-ahead` package and `io.github.RevMikeG/Ahead` configuration identity. Back up and manually copy settings and downloaded packs from the old Driver identity before launching Ahead. The old package may be removed after verifying the new installation.
-
 ### HERE API key
 
 Create an account at the [HERE developer portal](https://developer.here.com/) and obtain an API key with access to the services you intend to use. Enter it in Ahead's settings.

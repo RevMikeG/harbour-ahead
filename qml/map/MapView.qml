@@ -414,6 +414,7 @@ Item {
             while (candidate < 4 && mph >= _zoomBoundaries[candidate])
                 candidate++
             zoomBand = candidate
+            _candidateBand = -1
             applyDrivingZoom()
         } else {
             while (candidate < 4 && mph >= _zoomBoundaries[candidate] + 3)
@@ -422,7 +423,9 @@ Item {
                 candidate--
             if (candidate === zoomBand) {
                 _candidateBand = -1
-            } else if (candidate !== _candidateBand || nowMs - _lastZoomSample > 5000) {
+            } else if (candidate !== _candidateBand || nowMs - _lastZoomSample > 15000) {
+                // Sailfish may deliver fixes less frequently than requested.
+                // A five-second gap must not continually restart settling.
                 _candidateBand = candidate
                 _candidateSince = nowMs
             } else if (nowMs - _candidateSince >= 10000) {
@@ -432,6 +435,8 @@ Item {
             }
         }
         _lastZoomSample = nowMs
+        // Reapply the current target if a style/viewport change invalidated it.
+        applyDrivingZoom()
     }
 
     function applyDrivingZoom() {

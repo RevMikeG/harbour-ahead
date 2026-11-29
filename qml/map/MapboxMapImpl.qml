@@ -89,6 +89,9 @@ Item {
     }
 
     function setPovZoom(z) {
+        // Do not restart the animation for negligible latitude/scale changes
+        // on every GPS fix. The target is distinct from the animated value.
+        if (Math.abs(root._povZoom - z) < 0.015) return
         root._povZoom = z
         root._animatedZoom = z
     }

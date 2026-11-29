@@ -98,6 +98,16 @@ QVariantList Navigator::upcomingLanes() const
     if (m_mode != QLatin1String("car") || routingProvider() != QLatin1String("TomTom")
         || m_state != QLatin1String("guiding") || !m_snapped || m_offRoute || m_rerouting)
         return {};
+    // A nearby lane section may belong to a later junction. Only show
+    // guidance ending at the current maneuver (with a small allowance for
+    // differing provider geometry anchors). Never preview across a junction.
+    if (m_stepIndex < 0 || m_stepIndex >= m_maneuvers.size())
+        return {};
+    const auto &maneuver = m_maneuvers.at(m_stepIndex);
+    if (maneuver.action == QLatin1String("arrive") || maneuver.action == QLatin1String("depart"))
+        return {};
+    const qreal junction = maneuver.distanceAlong;
+    constexpr qreal anchorTolerance = 30;
     QVariantList best;
     constexpr qreal lanePreviewMeters = 750;
     qreal closest = lanePreviewMeters + 1;
@@ -106,7 +116,19 @@ QVariantList Navigator::upcomingLanes() const
         const int start = s.value(QStringLiteral("startPointIndex"), -1).toInt();
         const int end = s.value(QStringLiteral("endPointIndex"), -1).toInt();
         if (start < 0 || end < start || end >= m_cumDist.size()) continue;
-        const qreal distance = m_cumDist.at(end) - m_traveled;
+        const qreal laneEnd = m_cumDist.at(end);
+        if (qAbs(laneEnd - junction) > anchorTolerance) continue;
+        // If two junctions are close together, reject a section whose end
+        // matches the following (or preceding) maneuver more closely.
+        bool otherJunction = false;
+        for (int i : {m_stepIndex - 1, m_stepIndex + 1}) {
+            if (i < 0 || i >= m_maneuvers.size()) continue;
+            const qreal other = m_maneuvers.at(i).distanceAlong;
+            if (other != junction && qAbs(laneEnd - other) <= qAbs(laneEnd - junction))
+                otherJunction = true;
+        }
+        if (otherJunction) continue;
+        const qreal distance = laneEnd - m_traveled;
         if (distance < 0 || distance > lanePreviewMeters || distance >= closest) continue;
         const auto lanes = s.value(QStringLiteral("lanes")).toList();
         bool recommended = false, valid = !lanes.isEmpty() && lanes.size() <= 8;

@@ -384,6 +384,13 @@ void TstDriver::navigator_tomtomLanePreview()
     nav.m_state = QStringLiteral("guiding");
     nav.m_snapped = true;
     nav.m_cumDist = {0, 100, 400, 900};
+    Navigator::Maneuver first, second;
+    first.action = QStringLiteral("roundaboutEnter");
+    first.distanceAlong = 400;
+    second.action = QStringLiteral("roundaboutEnter");
+    second.distanceAlong = 900;
+    nav.m_maneuvers = {first, second};
+    nav.m_stepIndex = 1;
     const auto json = QJsonDocument::fromJson(R"json({"provider":"tomtom","laneSections":[
       {"startPointIndex":2,"endPointIndex":3,"lanes":[{"directions":["LEFT"],"follow":"LEFT"},{"directions":["STRAIGHT"]}]}
     ]})json").object();
@@ -395,6 +402,15 @@ void TstDriver::navigator_tomtomLanePreview()
     nav.m_traveled = 150;
     QCOMPARE(nav.upcomingLanes().size(), 2);
     nav.m_traveled = 300;
+    // The same section is within 750 m, but belongs to the second roundabout.
+    nav.m_stepIndex = 0;
+    QVERIFY(nav.upcomingLanes().isEmpty());
+    // Even close consecutive maneuvers must not borrow each other's lanes.
+    nav.m_maneuvers[0].distanceAlong = 880;
+    QVERIFY(nav.upcomingLanes().isEmpty());
+    nav.m_maneuvers[0].distanceAlong = 400;
+    nav.m_stepIndex = 1;
+    nav.m_traveled = 405;
     QCOMPARE(nav.upcomingLanes().size(), 2);
     nav.m_offRoute = true;
     QVERIFY(nav.upcomingLanes().isEmpty());

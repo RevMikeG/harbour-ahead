@@ -19,7 +19,7 @@ Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver
 - Bright magenta selected route, alternative routes and congestion colouring.
 - Optional tilted, heading-up driving view with 3D buildings and speed-dependent automatic zoom.
 - Driving-focused guidance with enlarged maneuver text, junction information, distance, arrival time and current speed.
-- Experimental TomTom lane guidance within 750 metres of the relevant lane section, when the provider supplies usable lane data.
+- Experimental TomTom lane guidance within 750 metres, restricted to lane data matching the upcoming maneuver; hidden when that association cannot be established.
 - Visual driving maneuver banner limited to the next two miles, except when off route.
 - Free-drive mode, without a planned destination.
 - Provider-matched HERE or TomTom traffic overlays.

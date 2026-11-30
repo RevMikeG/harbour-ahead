@@ -44,7 +44,7 @@ int main(int argc, char *argv[])
     // QSettings resolves its config path from these same names, so a mismatch here silently
     // sends every settings write into a throwaway sandbox view that never survives a restart.
     app->setApplicationName(QStringLiteral("Ahead"));
-    app->setOrganizationName(QStringLiteral("io.github.RevMikeG"));
+    app->setOrganizationName(QStringLiteral("io.github.revmikeg"));
     app->setApplicationVersion(QStringLiteral(APP_VERSION));
 
     bool fixtures = false;

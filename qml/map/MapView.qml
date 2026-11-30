@@ -31,6 +31,17 @@ Item {
     // follows the position instead of sitting still.
     property bool navigating: false
     property bool simulating: false
+    // The arrival card remains visible until Done, but guidance has ended.
+    // Release GPS and stop driving-camera work before the display can sleep.
+    readonly property bool arrivalPaused: navigating && Navigator.state === "arrived"
+    onArrivalPausedChanged: {
+        if (arrivalPaused) {
+            gestureResume.stop()
+            resetDrivingZoom()
+            _haveTarget = false
+            lastUsableFixMs = 0
+        }
+    }
 
     // Free drive: without a destination the map follows the position, and
     // once the car moves at driving speed it tilts into the same heading-up
@@ -179,6 +190,7 @@ Item {
 
     // New position to glide to. speed < 0: worked out from the previous one.
     function setFollowTarget(lat, lng, heading, speed) {
+        if (root.arrivalPaused) return
         var now = new Date().getTime()
         var here = QtPositioning.coordinate(lat, lng)
         var moved = root._haveTarget ? QtPositioning.coordinate(root._tgtLat, root._tgtLng).distanceTo(here) : 0
@@ -231,7 +243,7 @@ Item {
         id: renderTimer
         interval: 33
         repeat: true
-        running: (root.navigating || root.followMe) && root._haveTarget
+        running: !root.arrivalPaused && (root.navigating || root.followMe) && root._haveTarget
         onRunningChanged: if (running) root._lastTickMs = new Date().getTime()
         onTriggered: root._renderTick()
     }
@@ -239,6 +251,7 @@ Item {
     // One usable GPS fix (or a simulated one). speed/heading are -1 when the
     // receiver didn't report them.
     function _handleFix(lat, lng, accuracy, speed, heading, nowMs) {
+        if (root.arrivalPaused) return
         var here = QtPositioning.coordinate(lat, lng)
         var navSpeed = speed >= 0 ? speed : 0
         var navHeading = heading
@@ -273,6 +286,7 @@ Item {
         if (root.navigating) {
             if (!root.simulating) {
                 Navigator.updatePosition(lat, lng, accuracy, navSpeed, navHeading)
+                if (Navigator.state === "arrived") return
                 // On the route the car is drawn on the road, not where GPS
                 // wandered to; off it, where it really is.
                 if (Navigator.snapped)
@@ -312,7 +326,7 @@ Item {
     }
 
     onFollowInterrupted: {
-        if (root.navigating && Navigator.mode === "car") {
+        if (!root.arrivalPaused && root.navigating && Navigator.mode === "car") {
             root._navFollowing = false
             gestureResume.restart()
         }
@@ -394,7 +408,7 @@ Item {
     property bool _manualZoom: false
     readonly property var _zoomBoundaries: [35, 45, 55, 65]
     readonly property var _lookaheadMiles: [0.5, 2/3, 50/36, 60*140/3600, 3.5]
-    readonly property bool drivingZoomActive: (navigating && Navigator.mode === "car" && _navFollowing) || (freeDriving && followMe)
+    readonly property bool drivingZoomActive: !arrivalPaused && ((navigating && Navigator.mode === "car" && _navFollowing) || (freeDriving && followMe))
 
     function resetDrivingZoom() {
         zoomBand = -1
@@ -469,7 +483,7 @@ Item {
         id: gestureResume
         interval: 30000
         onTriggered: {
-            if (root.navigating && Navigator.mode === "car" && !root._navFollowing) {
+            if (!root.arrivalPaused && root.navigating && Navigator.mode === "car" && !root._navFollowing) {
                 root.setFollowActive(true, root.view3d ? 60 : 0)
                 root.followResumed()
             }
@@ -530,7 +544,7 @@ Item {
 
     PositionSource {
         id: posSource
-        active: true
+        active: !root.arrivalPaused
         // Network/WiFi-based positioning can self-report a perfectly
         // reasonable accuracy while being wrong by kilometres (seen first-
         // hand: right after a reboot, before GPS has a satellite lock, a
@@ -547,6 +561,7 @@ Item {
         // millisecond-accurate and this is easier on the battery.
         updateInterval: root.navigating || root.freeDriving ? 1000 : (root.followMe ? 2000 : 4000)
         onPositionChanged: {
+            if (root.arrivalPaused) return
             root.hasFix = position.latitudeValid && position.longitudeValid
             if (root.hasFix) {
                 root.myLat = position.coordinate.latitude

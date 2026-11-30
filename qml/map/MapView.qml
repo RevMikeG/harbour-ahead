@@ -95,10 +95,14 @@ Item {
     readonly property bool vectorMap: AppSettings.mapProvider === "openfreemap"
         || !AppSettings.hasHereKey || (AppSettings.mapProvider === "auto" && root.view3d)
 
+    // Raster traffic tiles become excessively wide in the pitched view.
+    // Route-specific congestion segments are independent of this setting.
+    readonly property bool showTrafficOverlay: AppSettings.traffic && !root.view3d
+
     function applyStyle() {
         if (!mapLoader.item) return
         if (root.vectorMap) {
-            AppTools.request3dStyle(AppSettings.traffic, M.dark, root.view3d)
+            AppTools.request3dStyle(root.showTrafficOverlay, M.dark, root.view3d)
             return
         }
         applyFlatStyle()
@@ -107,7 +111,7 @@ Item {
     function applyFlatStyle() {
         if (!mapLoader.item) return
         if (AppSettings.hasHereKey) {
-            var json = AppTools.hereStyleJson("explore", AppSettings.traffic, M.dark)
+            var json = AppTools.hereStyleJson("explore", root.showTrafficOverlay, M.dark)
             if (json.length > 0) {
                 mapLoader.item.setStyleJson(json)
                 return

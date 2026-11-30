@@ -8,7 +8,7 @@ URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
 Requires:   sailfishsilica-qt5 >= 0.10.9
 Requires:   qt5-qtpositioning
-Requires:   qt5-qtdeclarative-import-positioning
+Requires:   qml(QtPositioning)
 Requires:   qt5-qtgraphicaleffects
 Requires:   mapboxgl-qml
 BuildRequires:  pkgconfig(sailfishapp) >= 1.0.2
@@ -47,6 +47,9 @@ via the --fixtures command-line flag. Not needed for normal use.
 
 %install
 %qmake5_install
+
+# Strip only the packaged executable; retain the local build for debugging.
+%{__strip} --strip-unneeded %{buildroot}%{_bindir}/%{name}
 
 install -Dm 0644 LICENSE %{buildroot}%{_datadir}/%{name}/LICENSE
 install -Dm 0644 COPYRIGHT %{buildroot}%{_datadir}/%{name}/COPYRIGHT

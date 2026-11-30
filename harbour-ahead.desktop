@@ -6,6 +6,6 @@ Exec=harbour-ahead
 Name=Ahead
 
 [X-Sailjail]
-OrganizationName=io.github.RevMikeG
+OrganizationName=io.github.revmikeg
 ApplicationName=Ahead
 Permissions=Internet;Location;Audio

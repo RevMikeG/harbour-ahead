@@ -44,6 +44,9 @@ via the --fixtures command-line flag. Not needed for normal use.
 %install
 %qmake5_install
 
+install -Dm 0644 LICENSE %{buildroot}%{_datadir}/%{name}/LICENSE
+install -Dm 0644 COPYRIGHT %{buildroot}%{_datadir}/%{name}/COPYRIGHT
+
 
 desktop-file-install --delete-original       \
   --dir %{buildroot}%{_datadir}/applications             \
@@ -56,8 +59,6 @@ desktop-file-install --delete-original       \
 
 %files
 %defattr(-,root,root,-)
-%license LICENSE
-%doc COPYRIGHT
 %{_bindir}/%{name}
 %{_datadir}/%{name}
 %exclude %{_datadir}/%{name}/fixtures

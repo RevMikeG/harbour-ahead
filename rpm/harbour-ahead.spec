@@ -20,6 +20,9 @@ BuildRequires:  pkgconfig(Qt5Positioning)
 BuildRequires:  pkgconfig(Qt5Test)
 BuildRequires:  desktop-file-utils
 
+# Internal QML modules are not public RPM capabilities.
+%global __provides_exclude_from ^%{_datadir}/%{name}/qml/.*$
+
 %description
 Ahead navigation and multimodal trip planning for Sailfish OS, forked from Driver.
 

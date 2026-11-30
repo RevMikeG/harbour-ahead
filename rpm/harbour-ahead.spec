@@ -24,7 +24,8 @@ BuildRequires:  desktop-file-utils
 %global __provides_exclude_from ^%{_datadir}/%{name}/qml/.*$
 
 %description
-Ahead navigation and multimodal trip planning for Sailfish OS, forked from Driver.
+Ahead provides navigation and multimodal trip planning for Sailfish OS.
+It is a fork of Driver.
 
 %package fixtures
 Summary:    Sample HERE API responses for %{name} UI development and screenshots
@@ -71,3 +72,9 @@ desktop-file-install --delete-original       \
 %files fixtures
 %defattr(-,root,root,-)
 %{_datadir}/%{name}/fixtures
+
+%changelog
+* Mon Nov 30 2026 RevMikeG - 0.9.1-1
+- Correct Harbour package metadata and private QML provides.
+- Install licence and copyright in the private application directory.
+- Remove Driver package replacement declaration.

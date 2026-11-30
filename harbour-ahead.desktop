@@ -8,4 +8,4 @@ Name=Ahead
 [X-Sailjail]
 OrganizationName=io.github.RevMikeG
 ApplicationName=Ahead
-Permissions=Internet;Location;Notifications
+Permissions=Internet;Location;Audio

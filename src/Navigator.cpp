@@ -253,6 +253,9 @@ void Navigator::resetProgressState()
     m_hasThen = false;
     m_remainingDistance = m_totalLength;
     m_remainingSeconds = 0;
+    m_rawRemainingSeconds = 0;
+    m_trafficTimeScale = 1;
+    m_trafficOriginRawSeconds = 0;
     m_offRoute = false;
     m_offRouteSinceMs = -1;
     m_rerouting = false;
@@ -407,7 +410,8 @@ void Navigator::updateDerivedProperties()
     qreal remaining = prevDuration * (1.0 - fraction);
     for (int k = m_stepIndex; k < m_maneuvers.size() - 1; ++k)
         remaining += m_maneuvers[k].duration;
-    m_remainingSeconds = int(remaining + 0.5);
+    m_rawRemainingSeconds = remaining;
+    m_remainingSeconds = int(qMax(qreal(0), remaining * m_trafficTimeScale) + 0.5);
     m_remainingDistance = qMax(qreal(0), m_totalLength - m_traveled);
 
     emit maneuverChanged();
@@ -780,6 +784,7 @@ void Navigator::maybeCheckTraffic(qint64 ts)
     m_lastTrafficCheck = ts;
     m_trafficOriginTime = ts;
     m_trafficOriginProgress = m_traveled;
+    m_trafficOriginRawSeconds = m_rawRemainingSeconds;
     m_trafficPending = true;
     const int gen = ++m_trafficGeneration;
     m_client->post(url, body, QStringLiteral("traffic_recheck"), [this, gen](bool ok, const QJsonObject &json, const QString &) {
@@ -789,9 +794,16 @@ void Navigator::maybeCheckTraffic(qint64 ts)
         // TomTom explicitly returns the reconstructed reference first.
         // Parse separately so a malformed reference cannot shift an alternative into slot zero.
         const QJsonArray routes = json.value(QStringLiteral("routes")).toArray();
-        if (routes.size() < 2) return;
+        if (routes.isEmpty()) return;
         const int baseline = routes.at(0).toObject().value(QStringLiteral("summary")).toObject()
                 .value(QStringLiteral("travelTimeInSeconds")).toInt();
+        if (baseline <= 0 || m_trafficOriginRawSeconds <= 0) return;
+        // Use the reconstructed reference route, never an unaccepted alternative.
+        // Scale the original remaining maneuver durations so subsequent fixes
+        // consume the updated estimate instead of restoring the original ETA.
+        m_trafficTimeScale = qreal(baseline) / m_trafficOriginRawSeconds;
+        updateDerivedProperties();
+        if (routes.size() < 2) return;
         const QVariantList alternatives = ItineraryParser::parseTomtom(QJsonObject{
                 {QStringLiteral("routes"), QJsonArray{routes.at(1)}}});
         if (alternatives.isEmpty()) return;

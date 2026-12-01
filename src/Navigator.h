@@ -326,6 +326,9 @@ private:
     bool m_hasThen = false;
     qreal m_remainingDistance = 0;
     int m_remainingSeconds = 0;
+    qreal m_rawRemainingSeconds = 0;
+    qreal m_trafficTimeScale = 1;
+    qreal m_trafficOriginRawSeconds = 0;
 
     bool m_offRoute = false;
     qint64 m_offRouteSinceMs = -1;

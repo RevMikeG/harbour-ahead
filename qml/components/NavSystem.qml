@@ -6,6 +6,7 @@ import Nemo.Notifications 1.0
 // replaces this file (android/qml/components/NavSystem.qml) with the same
 // interface.
 Item {
+    id: root
     // Guidance is running: keep the CPU (and so GPS and timers) alive.
     property bool active: false
     // Keep the display lit as well.
@@ -22,13 +23,12 @@ Item {
     KeepAlive { enabled: active }
 
     property bool managesDisplay: false
-    function updateDisplayRequest() {
-        if (managesDisplay)
-            DisplayBlanking.setPreventBlanking(screenOn)
+    DisplayBlanking {
+        id: displayGuard
+        preventBlanking: root.managesDisplay && root.screenOn
+        onPreventBlankingChanged: if (root.managesDisplay)
+            console.info("Ahead display prevention:", preventBlanking)
     }
-    onScreenOnChanged: updateDisplayRequest()
-    onManagesDisplayChanged: updateDisplayRequest()
-    Component.onCompleted: updateDisplayRequest()
 
     Notification {
         id: notification
@@ -37,5 +37,4 @@ Item {
         urgency: Notification.Critical
     }
 
-    Component.onDestruction: if (managesDisplay) DisplayBlanking.setPreventBlanking(false)
 }

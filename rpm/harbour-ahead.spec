@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.3
-Release:    1
+Release:    2
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -109,6 +109,9 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.3-2
+- Instantiate the native DisplayBlanking QML object and bind its property directly.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.3-1
 - Keep display blanking inhibited for the foreground navigation session, including transient routing states.
 - Apply the native display prevention request explicitly.

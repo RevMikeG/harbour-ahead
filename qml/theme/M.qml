@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick 2.6
+import Sailfish.Silica 1.0
 
 // Design tokens for the WeGo-style UI: sizes, colours and text styles.
 // Kept separate from Silica's own Theme so the app doesn't inherit Silica's look.
@@ -62,12 +63,12 @@ QtObject {
     readonly property real spacingL: 24 * dp
 
     // --- Type ------------------------------------------------------
-    readonly property string fontFamily: "Fira Sans"
-    readonly property real sizeTitle: 20 * dp
-    readonly property real sizeSubtitle: 16 * dp
-    readonly property real sizeBody: 14 * dp
-    readonly property real sizeCaption: 12 * dp
-    readonly property real sizeButton: 15 * dp
+    readonly property string fontFamily: Theme.fontFamily
+    readonly property real sizeTitle: Theme.fontSizeLarge
+    readonly property real sizeSubtitle: Theme.fontSizeMedium
+    readonly property real sizeBody: Theme.fontSizeSmall
+    readonly property real sizeCaption: Theme.fontSizeExtraSmall
+    readonly property real sizeButton: Theme.fontSizeSmall
 
     readonly property int weightRegular: Font.Normal
     readonly property int weightMedium: Font.Medium

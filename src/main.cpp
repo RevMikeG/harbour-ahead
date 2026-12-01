@@ -67,15 +67,8 @@ int main(int argc, char *argv[])
             devLight = true;
     }
 
-    const int regular = QFontDatabase::addApplicationFont(SailfishApp::pathTo(QStringLiteral("assets/fonts/FiraSans-Regular.ttf")).toLocalFile());
-    QFontDatabase::addApplicationFont(SailfishApp::pathTo(QStringLiteral("assets/fonts/FiraSans-Medium.ttf")).toLocalFile());
-    QFontDatabase::addApplicationFont(SailfishApp::pathTo(QStringLiteral("assets/fonts/FiraSans-SemiBold.ttf")).toLocalFile());
+    // Keep specialist navigation icons; use the Sailfish system font for text.
     QFontDatabase::addApplicationFont(SailfishApp::pathTo(QStringLiteral("assets/fonts/MaterialIconsRound-Regular.otf")).toLocalFile());
-    if (regular >= 0) {
-        const QStringList families = QFontDatabase::applicationFontFamilies(regular);
-        if (!families.isEmpty())
-            app->setFont(QFont(families.first()));
-    }
 
     QQuickView *view = SailfishApp::createView();
 

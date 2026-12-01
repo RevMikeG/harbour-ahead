@@ -249,7 +249,7 @@ Item {
             Silica.TextSwitch {
                 width: parent.width
                 text: qsTr("Spoken navigation")
-                description: NavigationSpeech.available ? qsTr("Offline voice guidance") : qsTr("Install PicoTTS (pico2wave), eSpeak NG or eSpeak to enable audio.")
+                description: NavigationSpeech.available ? qsTr("Built-in offline PicoTTS voice guidance") : qsTr("Bundled PicoTTS voice resources are unavailable in this build.")
                 checked: AppSettings.voiceGuidance
                 onClicked: AppSettings.voiceGuidance = checked
             }

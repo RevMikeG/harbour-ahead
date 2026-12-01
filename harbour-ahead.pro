@@ -3,7 +3,7 @@
 TARGET = harbour-ahead
 
 CONFIG += sailfishapp c++14
-QT += network positioning multimedia
+QT += network positioning multimedia concurrent
 
 VERSION = 0.9.1
 DEFINES += APP_VERSION=\\\"$${VERSION}\\\"
@@ -49,6 +49,17 @@ DISTFILES += \
     qml/AppRoot.qml \
     rpm/harbour-ahead.spec \
     harbour-ahead.desktop
+
+# PicoTTS is imported from the pinned upstream revision separately for local
+# development. A checkout without the import remains buildable, without speech.
+PICO_DIR = $PWD/third_party/picotts/lib
+exists($PICO_DIR/picoapi.h) {
+    DEFINES += AHEAD_BUNDLED_PICO
+    INCLUDEPATH += $PICO_DIR
+    SOURCES += $files($PICO_DIR/*.c)
+    HEADERS += $files($PICO_DIR/*.h)
+    LIBS += -lm
+}
 
 assets.files = assets
 assets.path = /usr/share/$${TARGET}

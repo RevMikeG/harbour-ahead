@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.1
-Release:    13
+Release:    14
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -15,6 +15,7 @@ Requires:   qml(QtMultimedia)
 Requires:   mapboxgl-qml
 BuildRequires:  pkgconfig(sailfishapp) >= 1.0.2
 BuildRequires:  pkgconfig(Qt5Multimedia)
+BuildRequires:  pkgconfig(Qt5Concurrent)
 BuildRequires:  pkgconfig(Qt5Core)
 BuildRequires:  pkgconfig(Qt5Qml)
 BuildRequires:  pkgconfig(Qt5Quick)
@@ -56,6 +57,11 @@ via the --fixtures command-line flag. Not needed for normal use.
 
 install -Dm 0644 LICENSE %{buildroot}%{_datadir}/%{name}/LICENSE
 install -Dm 0644 COPYRIGHT %{buildroot}%{_datadir}/%{name}/COPYRIGHT
+if [ -f third_party/picotts/COPYING ]; then
+    for notice in COPYING NOTICE UPSTREAM-README.md UPSTREAM-REVISION; do
+        install -Dm 0644 "third_party/picotts/$notice" "%{buildroot}%{_datadir}/%{name}/licenses/picotts/$notice"
+    done
+fi
 
 
 desktop-file-install --delete-original       \
@@ -80,6 +86,10 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.1-14
+- Integrate optional bundled PicoTTS source and voices for local testing.
+- Synthesize on a single worker thread and play through Qt Multimedia without external processes.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.1-13
 - Detect PicoTTS and play its generated WAV files through Qt Multimedia.
 - Retain eSpeak fallback and stop stale speech on mute or new instructions.

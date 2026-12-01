@@ -1,10 +1,12 @@
 #ifndef NAVIGATIONSPEECH_H
 #define NAVIGATIONSPEECH_H
 #include <QObject>
-#include <QProcess>
 #include <QString>
+#include <QByteArray>
+#include <QFutureWatcher>
 #include <QTemporaryDir>
 #include <QMediaPlayer>
+
 class NavigationSpeech : public QObject
 {
     Q_OBJECT
@@ -12,17 +14,18 @@ class NavigationSpeech : public QObject
 public:
     explicit NavigationSpeech(QObject *parent = nullptr);
     ~NavigationSpeech() override;
-    bool available() const { return !m_engine.isEmpty(); }
+    bool available() const { return m_available; }
     Q_INVOKABLE void say(const QString &text, const QString &language);
     Q_INVOKABLE void stop();
 private:
     void startPending();
-    QProcess m_process;
-    QString m_engine, m_text, m_language;
+    void completed();
     QTemporaryDir m_temp;
     QMediaPlayer m_player;
-    bool m_pico = false;
-    bool m_discard = false;
-    QString m_wave;
+    QFutureWatcher<QByteArray> m_worker;
+    QString m_voices, m_text, m_language;
+    bool m_available = false;
+    bool m_busy = false;
+    quint64 m_generation = 0, m_runningGeneration = 0;
 };
 #endif

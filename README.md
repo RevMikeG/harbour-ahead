@@ -48,8 +48,7 @@ The background map and driving routing engine are independent. For example, you 
 | Traffic-aware driving route calculation | Selected driving routing provider |
 | General map traffic overlay | Selected driving routing provider (HERE or TomTom) |
 | Address and place search | HERE |
-| Walking and standard cycling routes | HERE |
-| Green cycling option | Valhalla / FOSSGIS / OpenStreetMap |
+| Walking and cycling routes | HERE |
 | Public transport | HERE |
 | Downloadable road alerts | OpenStreetMap-derived sign packs |
 
@@ -87,7 +86,7 @@ In Settings, select System language, English (UK), English (US), Deutsch, Franç
 
 Create an account at the [HERE developer portal](https://developer.here.com/) and obtain an API key with access to the services you intend to use. Enter it in Ahead's settings.
 
-HERE is used for search, public transport, walking, standard cycling, optional car routing, and raster maps. The traffic overlay follows the selected driving provider. Selecting TomTom for driving does not remove all HERE usage. Ahead requests only the selected transport mode, retaining results for the current origin and destination. Selecting additional modes requests their routes on demand.
+HERE is used for search, public transport, walking, cycling, optional car routing, and raster maps. The traffic overlay follows the selected driving provider. Selecting TomTom for driving does not remove all HERE usage. Ahead requests only the selected transport mode, retaining results for the current origin and destination. Selecting additional modes requests their routes on demand.
 
 ### TomTom API key (optional)
 
@@ -241,7 +240,6 @@ Contributions should target the development branch and preserve the existing lic
 - Vector tiles: [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://openmaptiles.org/), based on [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 - HERE services: © HERE, subject to [terms](https://legal.here.com/en-gb/terms) and [privacy policy](https://legal.here.com/en-gb/privacy).
 - TomTom driving services: © TomTom, subject to applicable [developer terms](https://developer.tomtom.com/terms-and-conditions).
-- Green cycling: Valhalla via FOSSGIS, based on OpenStreetMap.
 - Map rendering: [Mapbox GL QML](https://github.com/rinigus/mapbox-gl-qml) 3.2.1 and QMapLibre 3.0.0+git2 (MapLibre GL Native), staged from Chum for local ARM64 builds. The corresponding mapping source archive is provided alongside the RPM in the GitHub release assets; upstream licence notices are included in the packaged application.
 - Offline speech: PicoTTS, Apache 2.0; see `third_party/picotts/` for upstream notices and revision information.
 - Font and icon assets retain their own licences: see `assets/fonts/OFL.txt` and `assets/fonts/LICENSE-MaterialIcons.txt`.

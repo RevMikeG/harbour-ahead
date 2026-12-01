@@ -39,6 +39,7 @@ class Navigator : public QObject
     Q_PROPERTY(QVariantList upcomingLanes READ upcomingLanes NOTIFY maneuverChanged)
     Q_PROPERTY(double currentSpeed READ currentSpeed NOTIFY maneuverChanged)
     Q_PROPERTY(int plannedTrafficDelay READ plannedTrafficDelay NOTIFY maneuverChanged)
+    Q_PROPERTY(int currentTrafficDelay READ currentTrafficDelay NOTIFY maneuverChanged)
     Q_PROPERTY(QVariantMap junctionGuidance READ junctionGuidance NOTIFY maneuverChanged)
     Q_PROPERTY(qreal distanceToManeuver READ distanceToManeuver NOTIFY maneuverChanged)
 
@@ -111,6 +112,7 @@ public:
     QVariantList upcomingLanes() const;
     double currentSpeed() const { return m_lastSpeed; }
     int plannedTrafficDelay() const { return m_itinerary.value(QStringLiteral("trafficDelay")).toInt(); }
+    int currentTrafficDelay() const { return m_currentTrafficDelay; }
     qreal distanceToManeuver() const { return m_distanceToManeuver; }
 
     bool hasThen() const { return m_hasThen; }
@@ -327,6 +329,7 @@ private:
     qreal m_remainingDistance = 0;
     int m_remainingSeconds = 0;
     qreal m_rawRemainingSeconds = 0;
+    int m_currentTrafficDelay = 0;
     qreal m_trafficTimeScale = 1;
     qreal m_trafficOriginRawSeconds = 0;
 

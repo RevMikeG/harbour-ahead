@@ -775,12 +775,12 @@ Item {
                 }
             }
             MText {
-                visible: Navigator.plannedTrafficDelay > 0
+                visible: Navigator.currentTrafficDelay > 0
                 width: parent.width
                 font.pixelSize: root.drivingText
                 font.bold: true
                 wrapMode: Text.WordWrap
-                text: qsTr("Planned delay +%1").arg(Fmt.duration(Navigator.plannedTrafficDelay))
+                text: qsTr("Current delay +%1").arg(Fmt.duration(Navigator.currentTrafficDelay))
             }
         }
 

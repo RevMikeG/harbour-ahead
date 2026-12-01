@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.1
-Release:    4
+Release:    5
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -77,6 +77,10 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.1-5
+- Show current delay from the latest TomTom reference-route traffic check.
+- Clear the displayed delay when TomTom reports zero delay.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.1-4
 - Refresh remaining journey time and ETA from TomTom's reconstructed reference route, including single-route responses.
 - Retain the refreshed estimate across GPS updates; reset on route replacement.

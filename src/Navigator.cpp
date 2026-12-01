@@ -254,6 +254,7 @@ void Navigator::resetProgressState()
     m_remainingDistance = m_totalLength;
     m_remainingSeconds = 0;
     m_rawRemainingSeconds = 0;
+    m_currentTrafficDelay = qMax(0, plannedTrafficDelay());
     m_trafficTimeScale = 1;
     m_trafficOriginRawSeconds = 0;
     m_offRoute = false;
@@ -802,6 +803,10 @@ void Navigator::maybeCheckTraffic(qint64 ts)
         // Scale the original remaining maneuver durations so subsequent fixes
         // consume the updated estimate instead of restoring the original ETA.
         m_trafficTimeScale = qreal(baseline) / m_trafficOriginRawSeconds;
+        const QJsonValue delay = routes.at(0).toObject().value(QStringLiteral("summary")).toObject()
+                .value(QStringLiteral("trafficDelayInSeconds"));
+        if (delay.isDouble() && delay.toInt(-1) >= 0)
+            m_currentTrafficDelay = delay.toInt();
         updateDerivedProperties();
         if (routes.size() < 2) return;
         const QVariantList alternatives = ItineraryParser::parseTomtom(QJsonObject{

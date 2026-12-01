@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.1
-Release:    16
+Release:    16a
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -86,6 +86,9 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.1-16a
+- Restore Fira Sans specifically for navigation guidance and road signs.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.1-16
 - Use Sailfish system typography and native interface icons where available.
 - Preserve specialist navigation glyphs and remove the obsolete Driver logo.

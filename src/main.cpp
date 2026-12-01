@@ -67,7 +67,11 @@ int main(int argc, char *argv[])
             devLight = true;
     }
 
-    // Keep specialist navigation icons; use the Sailfish system font for text.
+    // Register Fira Sans for navigation signage only; never set it globally.
+    QFontDatabase::addApplicationFont(SailfishApp::pathTo(QStringLiteral("assets/fonts/FiraSans-Regular.ttf")).toLocalFile());
+    QFontDatabase::addApplicationFont(SailfishApp::pathTo(QStringLiteral("assets/fonts/FiraSans-Medium.ttf")).toLocalFile());
+    QFontDatabase::addApplicationFont(SailfishApp::pathTo(QStringLiteral("assets/fonts/FiraSans-SemiBold.ttf")).toLocalFile());
+    // Keep specialist navigation icons; use the Sailfish system font for other text.
     QFontDatabase::addApplicationFont(SailfishApp::pathTo(QStringLiteral("assets/fonts/MaterialIconsRound-Regular.otf")).toLocalFile());
 
     QQuickView *view = SailfishApp::createView();

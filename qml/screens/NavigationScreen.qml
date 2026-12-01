@@ -347,6 +347,7 @@ Item {
                     visible: turnIcon.numberedFallback
                 }
                 MText {
+                    font.family: M.navigationFontFamily
                     anchors.centerIn: parent
                     visible: (turnIcon.schematic || turnIcon.numberedFallback) && (turnIcon.guidance.roundaboutExit || 0) > 0
                     font.pixelSize: parent.width * (turnIcon.numberedFallback ? 0.32 : 0.22)
@@ -355,6 +356,7 @@ Item {
                 }
             }
             MText {
+                font.family: M.navigationFontFamily
                 id: turnDistance
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -377,6 +379,7 @@ Item {
                 anchors.topMargin: 0
                 spacing: 1
                 MText {
+                    font.family: M.navigationFontFamily
                     visible: (root.driving || root.motorway) && (root.roadSign.ref !== "" || root.roadSign.exitNo !== "")
                              || (Navigator.junctionGuidance.roundaboutExit || 0) > 0
                     width: parent.width
@@ -390,6 +393,7 @@ Item {
                           + root.roadSign.ref
                 }
                 MText {
+                    font.family: M.navigationFontFamily
                     width: parent.width
                     font.pixelSize: root.driving ? root.drivingText : root.cardSide * 0.085
                     font.weight: root.driving ? M.weightSemiBold : M.weightRegular
@@ -414,6 +418,7 @@ Item {
             anchors.margins: root.cardSide * 0.08
             spacing: 0
             MText {
+                font.family: M.navigationFontFamily
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: !root.driving
                 font.pixelSize: root.cardSide * 0.08
@@ -448,11 +453,13 @@ Item {
                 width: parent.width - 120 * M.dp
                 spacing: 2 * M.dp
                 MText {
+                    font.family: M.navigationFontFamily
                     variant: "title"
                     color: "#ffffff"
                     text: qsTr("→ %1").arg(Navigator.headsign)
                 }
                 MText {
+                    font.family: M.navigationFontFamily
                     variant: "caption"
                     color: Qt.rgba(1, 1, 1, 0.9)
                     text: (Navigator.platform ? qsTr("Platform %1 · ").arg(Navigator.platform) : "")
@@ -461,6 +468,7 @@ Item {
                 }
             }
             MText {
+                font.family: M.navigationFontFamily
                 anchors.verticalCenter: parent.verticalCenter
                 variant: "title"
                 color: "#ffffff"
@@ -473,7 +481,7 @@ Item {
             visible: Navigator.mode === "transit" && Navigator.missedConnection
             anchors.centerIn: parent
             spacing: M.spacingS
-            MText { anchors.horizontalCenter: parent.horizontalCenter; variant: "subtitle"; color: "#ffffff"; text: qsTr("Missed %1?").arg(Navigator.lineName) }
+            MText { font.family: M.navigationFontFamily; anchors.horizontalCenter: parent.horizontalCenter; variant: "subtitle"; color: "#ffffff"; text: qsTr("Missed %1?").arg(Navigator.lineName) }
             TextButton {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Find next connection")
@@ -502,6 +510,7 @@ Item {
                 width: parent.width - 60 * M.dp
                 spacing: 2 * M.dp
                 MText {
+                    font.family: M.navigationFontFamily
                     variant: "title"
                     color: "#ffffff"
                     text: Navigator.transitPhase === "alight"
@@ -510,6 +519,7 @@ Item {
                                                              : qsTr("%1 stops to %2").arg(Navigator.stopsRemaining).arg(Navigator.alightStopName))
                 }
                 MText {
+                    font.family: M.navigationFontFamily
                     variant: "caption"
                     visible: Navigator.transitPhase === "ride" && Navigator.nextStopName.length > 0
                     color: Qt.rgba(1, 1, 1, 0.9)
@@ -522,8 +532,9 @@ Item {
             visible: Navigator.state === "waitingForGps"
             anchors.centerIn: parent
             spacing: M.spacingXs
-            MText { anchors.horizontalCenter: parent.horizontalCenter; variant: "subtitle"; color: "#ffffff"; text: qsTr("Waiting for GPS…") }
+            MText { font.family: M.navigationFontFamily; anchors.horizontalCenter: parent.horizontalCenter; variant: "subtitle"; color: "#ffffff"; text: qsTr("Waiting for GPS…") }
             MText {
+                font.family: M.navigationFontFamily
                 anchors.horizontalCenter: parent.horizontalCenter
                 variant: "caption"
                 color: Qt.rgba(1, 1, 1, 0.85)
@@ -538,20 +549,20 @@ Item {
             visible: root.onFootOrWheels && Navigator.state === "guiding" && Navigator.rerouting
             anchors.centerIn: parent
             spacing: M.spacingXs
-            MText { anchors.horizontalCenter: parent.horizontalCenter; variant: "subtitle"; color: "#ffffff"; text: qsTr("Recalculating…") }
+            MText { font.family: M.navigationFontFamily; anchors.horizontalCenter: parent.horizontalCenter; variant: "subtitle"; color: "#ffffff"; text: qsTr("Recalculating…") }
         }
 
         Column {
             visible: root.onFootOrWheels && Navigator.state === "guiding" && Navigator.offRoute && !Navigator.rerouting
             anchors.centerIn: parent
-            MText { variant: "subtitle"; color: "#ffffff"; text: qsTr("Off route — checking…") }
+            MText { font.family: M.navigationFontFamily; variant: "subtitle"; color: "#ffffff"; text: qsTr("Off route — checking…") }
         }
 
         Column {
             visible: Navigator.state === "error"
             anchors.centerIn: parent
             spacing: M.spacingXs
-            MText { anchors.horizontalCenter: parent.horizontalCenter; variant: "subtitle"; color: "#ffffff"; text: qsTr("Couldn't start navigation") }
+            MText { font.family: M.navigationFontFamily; anchors.horizontalCenter: parent.horizontalCenter; variant: "subtitle"; color: "#ffffff"; text: qsTr("Couldn't start navigation") }
         }
     }
 
@@ -647,6 +658,7 @@ Item {
                 }
             }
             MText {
+                font.family: M.navigationFontFamily
                 id: nextDelay
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
@@ -733,12 +745,14 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2 * M.dp
             MText {
+                font.family: M.navigationFontFamily
                 width: parent.width
                 elide: Text.ElideRight
                 variant: "subtitle"
                 text: root.stopCandidate ? (root.stopCandidate.title || "") : ""
             }
             MText {
+                font.family: M.navigationFontFamily
                 width: parent.width
                 elide: Text.ElideRight
                 variant: "caption"
@@ -802,6 +816,7 @@ Item {
                         Repeater {
                             model: laneCell.arrows
                             delegate: MText {
+                                font.family: M.navigationFontFamily
                                 text: root.laneArrow(modelData)
                                 font.pixelSize: Math.min(root.drivingText * 1.4, laneCell.width / Math.max(1, laneCell.arrows.length) * 0.85)
                                 font.bold: modelData === laneCell.followedDirection
@@ -827,6 +842,7 @@ Item {
                 width: parent.width
                 spacing: M.spacingS
                 MText {
+                    font.family: M.navigationFontFamily
                     width: (parent.width - parent.spacing) * 0.55
                     font.pixelSize: root.drivingText
                     font.bold: true
@@ -834,6 +850,7 @@ Item {
                     text: Fmt.duration(Navigator.remainingSeconds)
                 }
                 MText {
+                    font.family: M.navigationFontFamily
                     width: (parent.width - parent.spacing) * 0.45
                     font.pixelSize: root.drivingText
                     font.bold: true
@@ -842,6 +859,7 @@ Item {
                 }
             }
             MText {
+                font.family: M.navigationFontFamily
                 width: parent.width
                 font.pixelSize: root.drivingText
                 font.bold: true
@@ -855,6 +873,7 @@ Item {
                     width: Math.max(64 * M.dp, root.drivingText / 0.30)
                 }
                 MText {
+                    font.family: M.navigationFontFamily
                     id: speedValue
                     anchors.verticalCenter: parent.verticalCenter
                     font.pixelSize: root.drivingText
@@ -874,6 +893,7 @@ Item {
                 }
             }
             MText {
+                font.family: M.navigationFontFamily
                 visible: Navigator.currentTrafficDelay > 0
                 width: parent.width
                 font.pixelSize: root.drivingText
@@ -895,6 +915,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2 * M.dp
                 MText {
+                    font.family: M.navigationFontFamily
                     variant: "title"
                     // remainingDistance isn't tracked across transit legs (only
                     // remainingSeconds, from each leg's own scheduled times is);
@@ -904,6 +925,7 @@ Item {
                           : Fmt.duration(Navigator.remainingSeconds) + "  ·  " + Fmt.distance(Navigator.remainingDistance, AppSettings.units)
                 }
                 MText {
+                    font.family: M.navigationFontFamily
                     variant: "caption"
                     color: M.inkMuted
                     text: (Navigator.mode === "transit" ? qsTr("Leg %1 of %2 · ").arg(Navigator.legIndex + 1).arg(Navigator.legCount) : "")

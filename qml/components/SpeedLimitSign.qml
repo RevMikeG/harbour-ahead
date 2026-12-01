@@ -23,6 +23,7 @@ Item {
         anchors.centerIn: parent
         text: root.shown
         color: RoadAlerts.overspeed ? "#ffffff" : "#111111"
+        font.family: M.navigationFontFamily
         font.bold: true
         font.pixelSize: root.width * (root.shown >= 100 ? 0.3 : 0.4)
     }

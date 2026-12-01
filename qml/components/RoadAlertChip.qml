@@ -63,6 +63,7 @@ Card {
                 anchors.centerIn: parent
                 text: root.limit
                 color: "#111111"
+                font.family: M.navigationFontFamily
                 font.bold: true
                 font.pixelSize: parent.width * 0.38
             }
@@ -71,10 +72,10 @@ Card {
         Column {
             visible: !root.compact
             anchors.verticalCenter: parent.verticalCenter
-            MText { variant: "subtitle"; text: root.label }
-            MText { variant: "caption"; color: M.inkMuted; text: Fmt.distance(root.distance, AppSettings.units) }
+            MText { font.family: M.navigationFontFamily; variant: "subtitle"; text: root.label }
+            MText { font.family: M.navigationFontFamily; variant: "caption"; color: M.inkMuted; text: Fmt.distance(root.distance, AppSettings.units) }
         }
-        MText {
+        MText { font.family: M.navigationFontFamily;
             visible: root.compact
             anchors.verticalCenter: parent.verticalCenter
             variant: "subtitle"

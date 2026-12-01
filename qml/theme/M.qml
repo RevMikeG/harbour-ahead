@@ -64,6 +64,7 @@ QtObject {
 
     // --- Type ------------------------------------------------------
     readonly property string fontFamily: Theme.fontFamily
+    readonly property string navigationFontFamily: "Fira Sans"
     readonly property real sizeTitle: Theme.fontSizeLarge
     readonly property real sizeSubtitle: Theme.fontSizeMedium
     readonly property real sizeBody: Theme.fontSizeSmall

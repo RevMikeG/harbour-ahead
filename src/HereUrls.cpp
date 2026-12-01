@@ -97,7 +97,7 @@ QUrl HereUrls::route(const QString &key, const QString &mode, LatLng from, LatLn
     q.addQueryItem(QStringLiteral("destination"), coord(to));
     const bool car = mode == QLatin1String("car");
     q.addQueryItem(QStringLiteral("return"), QStringLiteral("polyline,summary,actions,instructions,travelSummary")
-                   + (car ? QStringLiteral(",turnByTurnActions") : QString())
+                   + (car ? QStringLiteral(",turnByTurnActions,routeHandle") : QString())
                    + (car && withTolls ? QStringLiteral(",tolls") : QString()));
     if (alternatives > 0)
         q.addQueryItem(QStringLiteral("alternatives"), QString::number(alternatives));

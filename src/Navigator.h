@@ -233,6 +233,8 @@ private:
     void maybeReroute(double lat, double lng, double headingDeg, qint64 tsMs, bool manual = false);
     void applyRerouteResult(bool ok, const QVariantList &items);
     void maybeCheckTraffic(qint64 ts);
+    void checkHereTraffic(qint64 ts);
+    bool refreshJourneyTraffic(const QVariantMap &reference);
     void invalidateTraffic();
     bool trafficOfferValid(qint64 ts) const;
     static bool worthwhileTrafficSaving(int baseline, int alternative);

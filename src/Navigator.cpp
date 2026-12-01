@@ -794,15 +794,17 @@ void Navigator::maybeCheckTraffic(qint64 ts)
 {
     if (!m_settings || !m_client || m_client->fixtureMode() || m_simClockOn
             || m_settings->trafficReroute() == QLatin1String("off")
-            || m_mode != QLatin1String("car") || routingProvider() != QLatin1String("TomTom")
-            || m_settings->tomtomApiKey().isEmpty() || m_state != QLatin1String("guiding"))
+            || m_mode != QLatin1String("car") || m_state != QLatin1String("guiding"))
         return;
+    const bool tomtom = routingProvider() == QLatin1String("TomTom");
+    if (tomtom ? m_settings->tomtomApiKey().isEmpty() : !m_settings->hasHereKey()) return;
     if (m_lastTrafficCheck < 0) { m_lastTrafficCheck = ts; return; }
     if (ts - m_lastTrafficCheck < 300000 || m_trafficPending || m_fasterSaving
             || !m_snapped || m_offRoute || m_rerouting || m_remainingSeconds < 180
             || m_lastAccuracy < 0 || m_lastAccuracy > 20 || m_distanceToManeuver < 150)
         return;
     if (m_lastMatchPoint < 0 || m_lastMatchPoint + 1 >= m_coords.size()) return;
+    if (!tomtom) { checkHereTraffic(ts); return; }
     // Reconstruct the untravelled geometry, beginning at the snapped fix.
     QJsonArray points;
     auto append = [&points](double lat, double lng) {
@@ -850,29 +852,7 @@ void Navigator::maybeCheckTraffic(qint64 ts)
         const QVariantList reference = ItineraryParser::parseTomtom(QJsonObject{
                 {QStringLiteral("routes"), QJsonArray{routes.at(0)}}});
         if (!reference.isEmpty()) {
-            const QVariantMap ref = reference.first().toMap();
-            const QVariantList coords = ref.value(QStringLiteral("coordinates")).toList();
-            QVector<qreal> distances;
-            qreal total = 0;
-            for (int i = 0; i < coords.size(); ++i) {
-                if (i > 0) total += coords[i-1].value<QGeoCoordinate>().distanceTo(coords[i].value<QGeoCoordinate>());
-                distances.append(total);
-            }
-            const qreal remaining = m_totalLength - m_trafficOriginProgress;
-            if (total > 0 && remaining > 0 && qAbs(total - remaining) <= qMax(qreal(200), remaining * 0.05)) {
-                QVariantList refreshed;
-                for (const QVariant &v : ref.value(QStringLiteral("traffic")).toList()) {
-                    const QVariantMap t = v.toMap();
-                    const int start = t.value(QStringLiteral("start"), -1).toInt();
-                    const int end = t.value(QStringLiteral("end"), -1).toInt();
-                    if (start < 0 || end <= start || end >= distances.size()) continue;
-                    refreshed.append(QVariantMap{
-                        {QStringLiteral("from"), m_trafficOriginProgress + remaining * distances[start] / total},
-                        {QStringLiteral("to"), m_trafficOriginProgress + remaining * distances[end] / total},
-                        {QStringLiteral("level"), t.value(QStringLiteral("level"))}});
-                }
-                m_journeyTraffic = refreshed;
-            }
+            refreshJourneyTraffic(reference.first().toMap());
         }
         updateDerivedProperties();
         if (routes.size() < 2) return;
@@ -886,6 +866,108 @@ void Navigator::maybeCheckTraffic(qint64 ts)
         m_fasterSaving = baseline - duration;
         emit fasterRouteChanged();
         if (m_settings->trafficReroute() == QLatin1String("auto")) acceptFasterRoute();
+    });
+}
+
+bool Navigator::refreshJourneyTraffic(const QVariantMap &ref)
+{
+    const QVariantList coords = ref.value(QStringLiteral("coordinates")).toList();
+    QVector<qreal> distances;
+    qreal total = 0;
+    for (int i = 0; i < coords.size(); ++i) {
+        if (i > 0) total += coords[i-1].value<QGeoCoordinate>().distanceTo(coords[i].value<QGeoCoordinate>());
+        distances.append(total);
+    }
+    const qreal remaining = m_totalLength - m_trafficOriginProgress;
+    if (total <= 0 || remaining <= 0 || qAbs(total - remaining) > qMax(qreal(200), remaining * 0.05))
+        return false;
+    QVariantList refreshed;
+    for (const QVariant &v : ref.value(QStringLiteral("traffic")).toList()) {
+        const QVariantMap t = v.toMap();
+        const int start = t.value(QStringLiteral("start"), -1).toInt();
+        const int end = t.value(QStringLiteral("end"), -1).toInt();
+        if (start < 0 || end <= start || end >= distances.size()) continue;
+        refreshed.append(QVariantMap{
+            {QStringLiteral("from"), m_trafficOriginProgress + remaining * distances[start] / total},
+            {QStringLiteral("to"), m_trafficOriginProgress + remaining * distances[end] / total},
+            {QStringLiteral("level"), t.value(QStringLiteral("level"))}});
+    }
+    m_journeyTraffic = refreshed;
+    return true;
+}
+
+void Navigator::checkHereTraffic(qint64 ts)
+{
+    // Refresh the actual route by handle; never use a newly calculated route
+    // as the baseline. An expired/missing handle leaves existing guidance alone.
+    m_lastTrafficCheck = ts;
+    const QString handle = m_itinerary.value(QStringLiteral("routeHandle")).toString();
+    if (handle.isEmpty()) return;
+    m_trafficOriginTime = ts;
+    m_trafficOriginProgress = m_traveled;
+    m_trafficOriginRawSeconds = m_rawRemainingSeconds;
+    m_trafficPending = true;
+    const int gen = ++m_trafficGeneration;
+    const HereUrls::LatLng from{m_snappedLat, m_snappedLng};
+    const HereUrls::LatLng to{m_coords.last().first, m_coords.last().second};
+    QVector<HereUrls::LatLng> vias;
+    for (const QVariantMap &stop : m_stops) {
+        vias.append({stop.value(QStringLiteral("navLat"), stop.value(QStringLiteral("lat"))).toDouble(),
+                     stop.value(QStringLiteral("navLng"), stop.value(QStringLiteral("lng"))).toDouble()});
+    }
+    const int course = m_lastHeading >= 0 ? int(m_lastHeading) % 360 : -1;
+    const QUrl alternativeUrl = HereUrls::route(m_settings->hereApiKey(), QStringLiteral("car"),
+            from, to, m_settings->lang(), m_settings->units(), 0, course, vias,
+            QString(), !m_avoidSegments.isEmpty());
+    QUrl refreshUrl = alternativeUrl;
+    refreshUrl.setPath(QStringLiteral("/v8/routes/") + handle);
+    QUrlQuery query(refreshUrl);
+    query.removeAllQueryItems(QStringLiteral("destination"));
+    query.removeAllQueryItems(QStringLiteral("via"));
+    query.removeAllQueryItems(QStringLiteral("origin"));
+    query.addQueryItem(QStringLiteral("origin"), QString::number(from.lat, 'f', 6) + QLatin1Char(',')
+                       + QString::number(from.lon, 'f', 6) + QStringLiteral(";radius=20"));
+    refreshUrl.setQuery(query);
+    m_client->get(refreshUrl, QStringLiteral("traffic_here_reference"),
+        [this, gen, alternativeUrl](bool ok, const QJsonObject &json, const QString &) {
+        if (gen != m_trafficGeneration) return;
+        if (!ok || !trafficOfferValid(now())) { m_trafficPending = false; return; }
+        const QVariantList refs = ItineraryParser::parseRoutes(json, QStringLiteral("car"));
+        if (refs.isEmpty()) { m_trafficPending = false; return; }
+        const QVariantMap ref = refs.first().toMap();
+        const int baseline = ref.value(QStringLiteral("duration")).toInt();
+        if (baseline <= 0 || m_trafficOriginRawSeconds <= 0 || !refreshJourneyTraffic(ref)) {
+            m_trafficPending = false;
+            return;
+        }
+        m_trafficTimeScale = qreal(baseline) / m_trafficOriginRawSeconds;
+        m_currentTrafficDelay = qMax(0, ref.value(QStringLiteral("trafficDelay")).toInt());
+        const QString newHandle = ref.value(QStringLiteral("routeHandle")).toString();
+        if (!newHandle.isEmpty()) m_itinerary[QStringLiteral("routeHandle")] = newHandle;
+        updateDerivedProperties();
+        auto compare = [this, gen, baseline](bool success, const QJsonObject &response, const QString &) {
+            if (gen != m_trafficGeneration) return;
+            m_trafficPending = false;
+            if (!success || !trafficOfferValid(now())) return;
+            const QVariantList routes = ItineraryParser::parseRoutes(response, QStringLiteral("car"));
+            if (routes.isEmpty()) return;
+            QVariantMap alternative = routes.first().toMap();
+            if (alternative.value(QStringLiteral("coordinates")).toList().size() < 2 ||
+                alternative.value(QStringLiteral("actions")).toList().size() < 2) return;
+            const int duration = alternative.value(QStringLiteral("duration")).toInt();
+            if (!worthwhileTrafficSaving(baseline, duration)) return;
+            alternative[QStringLiteral("variant")] = m_variant;
+            alternative[QStringLiteral("avoidSegments")] = m_avoidSegments;
+            m_fasterRoute = alternative;
+            m_fasterSaving = baseline - duration;
+            emit fasterRouteChanged();
+            if (m_settings->trafficReroute() == QLatin1String("auto")) acceptFasterRoute();
+        };
+        if (!m_avoidSegments.isEmpty())
+            m_client->post(alternativeUrl, HereUrls::avoidSegmentsBody(m_avoidSegments),
+                           QStringLiteral("traffic_here_alternative"), compare);
+        else
+            m_client->get(alternativeUrl, QStringLiteral("traffic_here_alternative"), compare);
     });
 }
 

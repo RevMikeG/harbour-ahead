@@ -684,6 +684,7 @@ QVariantList ItineraryParser::parseRoutes(const QJsonObject &root, const QString
         it[QStringLiteral("mode")] = mode;
         it[QStringLiteral("duration")] = duration;
         it[QStringLiteral("baseDuration")] = base;
+        it[QStringLiteral("routeHandle")] = rv.toObject().value(QStringLiteral("routeHandle")).toString();
         it[QStringLiteral("trafficDelay")] = mode == QLatin1String("car") ? qMax(0, duration - base) : 0;
         it[QStringLiteral("length")] = length;
         it[QStringLiteral("departureTime")] = dep;

@@ -545,11 +545,14 @@ Item {
     NavSystem {
         active: mapView.freeDriving
         managesDisplay: true
-        screenOn: Qt.application.state === Qt.ApplicationActive && (mapView.freeDriving
-                  || (root.navItem !== null && (Navigator.state === "arrived"
-                      || ((Navigator.state === "guiding" || Navigator.state === "waitingForGps"
-                           || Navigator.state === "rerouting")
-                          && (Navigator.mode !== "transit" || Navigator.transitPhase !== "ride")))))
+        // Hold the display for the entire foreground road-navigation session,
+        // independently of transient GPS and routing states.
+        screenOn: Qt.application.state === Qt.ApplicationActive
+                  && (mapView.freeDriving
+                      || (root.navItem !== null
+                          && (Navigator.mode !== "transit"
+                              || Navigator.transitPhase !== "ride"
+                              || Navigator.state === "arrived")))
     }
 
     RoadAlertChip {

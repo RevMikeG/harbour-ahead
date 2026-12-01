@@ -1,7 +1,7 @@
 Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
-Version:    0.9.2
+Version:    0.9.3
 Release:    1
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
@@ -36,7 +36,7 @@ BuildRequires:  desktop-file-utils
 
 %description
 Ahead provides navigation and multimodal trip planning for Sailfish OS.
-Version 0.9.2 is the first public beta milestone.
+Version 0.9.3 is a beta maintenance update.
 It is a fork of Driver.
 
 %package fixtures
@@ -109,6 +109,10 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.3-1
+- Keep display blanking inhibited for the foreground navigation session, including transient routing states.
+- Apply the native display prevention request explicitly.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.2-1
 - First public beta milestone for ARM64.
 - Retain native Sailfish typography, offline speech, saved destinations, GPS recovery and private mapping engine.

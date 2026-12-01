@@ -22,7 +22,13 @@ Item {
     KeepAlive { enabled: active }
 
     property bool managesDisplay: false
-    Binding { target: DisplayBlanking; property: "preventBlanking"; value: screenOn; when: managesDisplay }
+    function updateDisplayRequest() {
+        if (managesDisplay)
+            DisplayBlanking.setPreventBlanking(screenOn)
+    }
+    onScreenOnChanged: updateDisplayRequest()
+    onManagesDisplayChanged: updateDisplayRequest()
+    Component.onCompleted: updateDisplayRequest()
 
     Notification {
         id: notification
@@ -31,5 +37,5 @@ Item {
         urgency: Notification.Critical
     }
 
-    Component.onDestruction: if (managesDisplay) DisplayBlanking.preventBlanking = false
+    Component.onDestruction: if (managesDisplay) DisplayBlanking.setPreventBlanking(false)
 }

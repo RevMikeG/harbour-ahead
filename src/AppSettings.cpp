@@ -255,6 +255,15 @@ void AppSettings::setSpeedCameras(bool on)
     emit speedCamerasChanged();
 }
 
+bool AppSettings::journeyBar() const { return m_s.value(QStringLiteral("nav/journeyBar"), true).toBool(); }
+void AppSettings::setJourneyBar(bool on)
+{
+    if (on == journeyBar()) return;
+    m_s.setValue(QStringLiteral("nav/journeyBar"), on);
+    m_s.sync();
+    emit journeyBarChanged();
+}
+
 bool AppSettings::view3d() const { return m_s.value(QStringLiteral("map/view3d"), true).toBool(); }
 void AppSettings::setView3d(bool on)
 {

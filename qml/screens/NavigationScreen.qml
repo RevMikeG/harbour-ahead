@@ -564,6 +564,91 @@ Item {
         visible: Navigator.mode === "car" && Navigator.state !== "arrived" && RoadAlerts.kind !== ""
     }
 
+    // Distance-based route overview. The bottom bar remains the authoritative
+    // ETA/duration/distance display; this narrow card adds traffic context.
+    Card {
+        id: journeyBar
+        z: 6
+        anchors.right: parent.right
+        anchors.rightMargin: M.spacingS
+        y: Math.max(banner.y + banner.height + M.spacingS, 64 * M.dp)
+        width: 76 * M.dp
+        height: Math.max(0, bottomBar.y - y - M.spacingS)
+        visible: AppSettings.journeyBar && root.driving && root.following && !povSlider.visible
+                 && Navigator.state === "guiding" && !Navigator.offRoute && !Navigator.rerouting
+                 && height >= 160 * M.dp && root.width >= 280 * M.dp
+        Column {
+            anchors.fill: parent
+            anchors.margins: M.spacingS
+            spacing: M.spacingXs
+            MText {
+                id: journeyEta
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                variant: "subtitle"
+                font.bold: true
+                text: Navigator.arrivalText
+            }
+            Item {
+                id: track
+                width: parent.width
+                height: Math.max(0, parent.height - journeyEta.height - journeyDistance.height - nextDelay.height - 3 * parent.spacing)
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 14 * M.dp
+                    height: parent.height
+                    radius: width / 2
+                    color: M.surfaceVariant
+                    clip: true
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: parent.height * Navigator.traveledFraction
+                        color: M.outline
+                    }
+                    Repeater {
+                        model: journeyBar.visible ? Navigator.journeyTraffic : []
+                        delegate: Rectangle {
+                            width: parent.width
+                            y: parent.height * (1 - modelData.end)
+                            height: parent.height * (modelData.end - modelData.start)
+                            color: modelData.level >= 2 ? "#e5251b" : "#ff9500"
+                        }
+                    }
+                }
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Math.max(0, Math.min(parent.height - height, parent.height * (1 - Navigator.traveledFraction) - height / 2))
+                    width: 22 * M.dp
+                    height: width
+                    radius: width / 2
+                    color: "#3578d3"
+                    border.color: "#ffffff"
+                    border.width: 2 * M.dp
+                }
+            }
+            MText {
+                id: journeyDistance
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                variant: "caption"
+                text: Fmt.distance(Navigator.remainingDistance, AppSettings.units)
+            }
+            MText {
+                id: nextDelay
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                variant: "caption"
+                color: Navigator.nextCongestionDistance >= 0 ? M.traffic : M.inkMuted
+                text: Navigator.nextCongestionDistance < 0 ? ""
+                      : Navigator.nextCongestionDistance === 0 ? qsTr("Traffic now")
+                      : qsTr("Traffic in %1").arg(Fmt.distance(Navigator.nextCongestionDistance, AppSettings.units))
+            }
+        }
+    }
+
     // Closer/further slider for the 3D driving view (top = closer).
     Rectangle {
         id: povSlider

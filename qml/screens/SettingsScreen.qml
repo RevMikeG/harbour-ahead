@@ -235,6 +235,13 @@ Item {
             }
             Silica.TextSwitch {
                 width: parent.width
+                text: qsTr("Journey bar")
+                description: qsTr("Show route progress and upcoming congestion on the right of the map.")
+                checked: AppSettings.journeyBar
+                onClicked: AppSettings.journeyBar = checked
+            }
+            Silica.TextSwitch {
+                width: parent.width
                 text: qsTr("Vibrate on navigation prompts")
                 checked: AppSettings.vibration
                 onClicked: AppSettings.vibration = checked

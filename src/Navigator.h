@@ -54,6 +54,8 @@ class Navigator : public QObject
     // this only to approximate which prefix of `coordinates` to grey out,
     // not for anything timing- or distance-critical.
     Q_PROPERTY(qreal traveledFraction READ traveledFraction NOTIFY maneuverChanged)
+    Q_PROPERTY(QVariantList journeyTraffic READ journeyTraffic NOTIFY maneuverChanged)
+    Q_PROPERTY(qreal nextCongestionDistance READ nextCongestionDistance NOTIFY maneuverChanged)
     // The last fix moved onto the route, while it is close enough to count as
     // being on it; `snapped` is false when off route (or in transit).
     Q_PROPERTY(bool snapped READ snapped NOTIFY snappedChanged)
@@ -136,6 +138,8 @@ public:
     double snappedHeading() const { return m_snappedHeading; }
     qreal traveledFraction() const { return m_totalLength > 0 ? qBound(qreal(0), m_traveled / m_totalLength, qreal(1)) : 0.0; }
 
+    QVariantList journeyTraffic() const;
+    qreal nextCongestionDistance() const;
     bool offRoute() const { return m_offRoute; }
     bool rerouting() const { return m_rerouting; }
     int rerouteCount() const { return m_rerouteCount; }
@@ -330,6 +334,7 @@ private:
     int m_remainingSeconds = 0;
     qreal m_rawRemainingSeconds = 0;
     int m_currentTrafficDelay = 0;
+    QVariantList m_journeyTraffic;
     qreal m_trafficTimeScale = 1;
     qreal m_trafficOriginRawSeconds = 0;
 

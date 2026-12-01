@@ -240,6 +240,16 @@ void Navigator::rebuildFromItinerary(const QVariantMap &itinerary)
     }
 
     resetProgressState();
+    m_journeyTraffic.clear();
+    for (const QVariant &v : itinerary.value(QStringLiteral("traffic")).toList()) {
+        const QVariantMap t = v.toMap();
+        const int start = t.value(QStringLiteral("start")).toInt(-1);
+        const int end = t.value(QStringLiteral("end")).toInt(-1);
+        if (start < 0 || end <= start || end >= m_cumDist.size()) continue;
+        m_journeyTraffic.append(QVariantMap{{QStringLiteral("from"), m_cumDist[start]},
+                                          {QStringLiteral("to"), m_cumDist[end]},
+                                          {QStringLiteral("level"), t.value(QStringLiteral("level"))}});
+    }
 }
 
 void Navigator::resetProgressState()
@@ -391,6 +401,34 @@ void Navigator::addStop(const QVariantMap &place)
     m_addingStop = true;
     emit stopsChanged();
     maybeReroute(m_lastLat, m_lastLng, m_lastHeading, now(), /*manual=*/true);
+}
+
+QVariantList Navigator::journeyTraffic() const
+{
+    QVariantList out;
+    if (m_totalLength <= 0) return out;
+    for (const QVariant &v : m_journeyTraffic) {
+        const QVariantMap t = v.toMap();
+        const qreal from = t.value(QStringLiteral("from")).toDouble();
+        const qreal to = t.value(QStringLiteral("to")).toDouble();
+        if (to <= m_traveled || to <= from) continue;
+        out.append(QVariantMap{{QStringLiteral("start"), qBound(qreal(0), qMax(from, m_traveled) / m_totalLength, qreal(1))},
+                               {QStringLiteral("end"), qBound(qreal(0), to / m_totalLength, qreal(1))},
+                               {QStringLiteral("level"), t.value(QStringLiteral("level"))}});
+    }
+    return out;
+}
+
+qreal Navigator::nextCongestionDistance() const
+{
+    qreal best = -1;
+    for (const QVariant &v : m_journeyTraffic) {
+        const QVariantMap t = v.toMap();
+        if (t.value(QStringLiteral("to")).toDouble() <= m_traveled) continue;
+        const qreal distance = qMax(qreal(0), t.value(QStringLiteral("from")).toDouble() - m_traveled);
+        if (best < 0 || distance < best) best = distance;
+    }
+    return best;
 }
 
 void Navigator::updateDerivedProperties()
@@ -807,6 +845,35 @@ void Navigator::maybeCheckTraffic(qint64 ts)
                 .value(QStringLiteral("trafficDelayInSeconds"));
         if (delay.isDouble() && delay.toInt(-1) >= 0)
             m_currentTrafficDelay = delay.toInt();
+        // The reference is reconstructed from the untravelled route. Map
+        // its congestion ranges onto the original remaining route by distance.
+        const QVariantList reference = ItineraryParser::parseTomtom(QJsonObject{
+                {QStringLiteral("routes"), QJsonArray{routes.at(0)}}});
+        if (!reference.isEmpty()) {
+            const QVariantMap ref = reference.first().toMap();
+            const QVariantList coords = ref.value(QStringLiteral("coordinates")).toList();
+            QVector<qreal> distances;
+            qreal total = 0;
+            for (int i = 0; i < coords.size(); ++i) {
+                if (i > 0) total += coords[i-1].value<QGeoCoordinate>().distanceTo(coords[i].value<QGeoCoordinate>());
+                distances.append(total);
+            }
+            const qreal remaining = m_totalLength - m_trafficOriginProgress;
+            if (total > 0 && remaining > 0 && qAbs(total - remaining) <= qMax(qreal(200), remaining * 0.05)) {
+                QVariantList refreshed;
+                for (const QVariant &v : ref.value(QStringLiteral("traffic")).toList()) {
+                    const QVariantMap t = v.toMap();
+                    const int start = t.value(QStringLiteral("start")).toInt(-1);
+                    const int end = t.value(QStringLiteral("end")).toInt(-1);
+                    if (start < 0 || end <= start || end >= distances.size()) continue;
+                    refreshed.append(QVariantMap{
+                        {QStringLiteral("from"), m_trafficOriginProgress + remaining * distances[start] / total},
+                        {QStringLiteral("to"), m_trafficOriginProgress + remaining * distances[end] / total},
+                        {QStringLiteral("level"), t.value(QStringLiteral("level"))}});
+                }
+                m_journeyTraffic = refreshed;
+            }
+        }
         updateDerivedProperties();
         if (routes.size() < 2) return;
         const QVariantList alternatives = ItineraryParser::parseTomtom(QJsonObject{

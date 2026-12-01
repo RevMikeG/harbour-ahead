@@ -26,6 +26,7 @@ class AppSettings : public QObject
     Q_PROPERTY(bool speedCameras READ speedCameras WRITE setSpeedCameras NOTIFY speedCamerasChanged)
     Q_PROPERTY(bool daylight READ daylight NOTIFY daylightChanged)
     Q_PROPERTY(bool view3d READ view3d WRITE setView3d NOTIFY view3dChanged)
+    Q_PROPERTY(bool journeyBar READ journeyBar WRITE setJourneyBar NOTIFY journeyBarChanged)
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
     Q_PROPERTY(QString units READ units WRITE setUnits NOTIFY unitsChanged)
     Q_PROPERTY(QVariantMap home READ home WRITE setHome NOTIFY homeChanged)
@@ -68,6 +69,8 @@ public:
     bool speedCameras() const;
     void setSpeedCameras(bool on);
     bool daylight() const { return m_daylight; }
+    bool journeyBar() const;
+    void setJourneyBar(bool on);
     bool view3d() const;
     void setView3d(bool on);
     QString theme() const;
@@ -105,6 +108,7 @@ signals:
     void mapLabelsChanged();
     void mapStyleChanged();
     void trafficChanged();
+    void journeyBarChanged();
     void view3dChanged();
     void daylightChanged();
     void trafficRerouteChanged();

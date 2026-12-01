@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.1
-Release:    14
+Release:    15
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -86,6 +86,9 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.1-15
+- Fit location card Home, Work and Save actions within the card width.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.1-14
 - Integrate optional bundled PicoTTS source and voices for local testing.
 - Synthesize on a single worker thread and play through Qt Multimedia without external processes.

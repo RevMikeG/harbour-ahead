@@ -428,7 +428,7 @@ qreal Navigator::nextCongestionDistance() const
     for (const QVariant &v : m_journeyTraffic) {
         const QVariantMap t = v.toMap();
         if (t.value(QStringLiteral("to")).toDouble() <= m_traveled) continue;
-        const qreal distance = qMax(qreal(0), t.value(QStringLiteral("from")).toDouble() - m_traveled);
+        const qreal distance = qMax(qreal(0), qreal(t.value(QStringLiteral("from")).toDouble() - m_traveled));
         if (best < 0 || distance < best) best = distance;
     }
     return best;
@@ -914,7 +914,7 @@ bool Navigator::refreshJourneyTraffic(const QVariantMap &ref)
         distances.append(total);
     }
     const qreal remaining = m_totalLength - m_trafficOriginProgress;
-    if (total <= 0 || remaining <= 0 || qAbs(total - remaining) > qMax(qreal(200), remaining * 0.05))
+    if (total <= 0 || remaining <= 0 || qAbs(total - remaining) > qMax(qreal(200), remaining * qreal(0.05)))
         return false;
     QVariantList refreshed;
     for (const QVariant &v : ref.value(QStringLiteral("traffic")).toList()) {

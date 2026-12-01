@@ -213,7 +213,8 @@ Fixture mode is intended for UI and regression testing, not for real journeys.
 - **0.9.2:** first public beta milestone for ARM64; ongoing road testing, bug reports and completion of binary redistribution documentation.
 - **Future enhancement:** independent speed-limit and camera datasets.
 - **1.0.0:** first stable public release, subject to wider road testing, service and licence review, store submission and architecture compatibility testing.
-- **1.1 target:** downloadable regional OpenStreetMap-based maps for offline viewing, with local storage management, updates and an offline-map indicator. Download infrastructure and tile licensing must be suitable for bulk/offline use; the public OpenFreeMap endpoint must not be assumed to support bulk downloads.
+- **1.1 target:** live public transport information, including real-time departures, arrivals and delays where supported by available data feeds.
+- **1.2 target:** downloadable regional OpenStreetMap-based maps for offline viewing, with local storage management, updates and an offline-map indicator. Download infrastructure and tile licensing must be suitable for bulk/offline use; the public OpenFreeMap endpoint must not be assumed to support bulk downloads.
 - **2.0 target:** full offline driving routing and off-route recalculation using downloadable regional data and an on-device routing engine. Retain HERE and TomTom as optional online providers for live traffic and connected navigation. Offline destination search is also a goal, subject to storage and engine feasibility.
 
 Versions and scope may change as development progresses.

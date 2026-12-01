@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.1
-Release:    10
+Release:    11
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -79,6 +79,10 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.1-11
+- Halve journey bar width and remove redundant arrival time and remaining distance.
+- Show only distance to upcoming congestion in miles or kilometres.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.1-10
 - Refresh HERE routes using route handles and compare faster routes on the existing five-minute schedule.
 - Update ETA, current delay and journey bar from the actual route before offering alternatives.

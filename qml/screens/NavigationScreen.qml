@@ -572,30 +572,22 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: M.spacingS
         y: Math.max(banner.y + banner.height + M.spacingS, 64 * M.dp)
-        width: 76 * M.dp
+        width: 38 * M.dp
         height: Math.max(0, bottomBar.y - y - M.spacingS)
         visible: AppSettings.journeyBar && root.driving && root.following && !povSlider.visible
                  && Navigator.state === "guiding" && !Navigator.offRoute && !Navigator.rerouting
                  && height >= 160 * M.dp && root.width >= 280 * M.dp
         Column {
             anchors.fill: parent
-            anchors.margins: M.spacingS
-            spacing: M.spacingXs
-            MText {
-                id: journeyEta
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                variant: "subtitle"
-                font.bold: true
-                text: Navigator.arrivalText
-            }
+            anchors.margins: 3 * M.dp
+            spacing: 3 * M.dp
             Item {
                 id: track
                 width: parent.width
-                height: Math.max(0, parent.height - journeyEta.height - journeyDistance.height - nextDelay.height - 3 * parent.spacing)
+                height: Math.max(0, parent.height - (nextDelay.visible ? nextDelay.height + parent.spacing : 0))
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: 14 * M.dp
+                    width: 10 * M.dp
                     height: parent.height
                     radius: width / 2
                     color: M.surfaceVariant
@@ -619,7 +611,7 @@ Item {
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Math.max(0, Math.min(parent.height - height, parent.height * (1 - Navigator.traveledFraction) - height / 2))
-                    width: 22 * M.dp
+                    width: 16 * M.dp
                     height: width
                     radius: width / 2
                     color: "#3578d3"
@@ -628,23 +620,18 @@ Item {
                 }
             }
             MText {
-                id: journeyDistance
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
-                variant: "caption"
-                text: Fmt.distance(Navigator.remainingDistance, AppSettings.units)
-            }
-            MText {
                 id: nextDelay
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.WordWrap
+                visible: Navigator.nextCongestionDistance >= 0
+                wrapMode: Text.Wrap
                 variant: "caption"
-                color: Navigator.nextCongestionDistance >= 0 ? M.traffic : M.inkMuted
-                text: Navigator.nextCongestionDistance < 0 ? ""
-                      : Navigator.nextCongestionDistance === 0 ? qsTr("Traffic now")
-                      : qsTr("Traffic in %1").arg(Fmt.distance(Navigator.nextCongestionDistance, AppSettings.units))
+                font.pixelSize: 10 * M.dp
+                color: M.traffic
+                readonly property bool imperial: AppSettings.units === "imperial"
+                readonly property real distanceInUnits: Math.max(0, Navigator.nextCongestionDistance) / (imperial ? 1609.344 : 1000)
+                readonly property string distanceText: (distanceInUnits < 10 ? distanceInUnits.toFixed(1) : Math.round(distanceInUnits).toString())
+                text: qsTr("Traffic in %1 %2").arg(distanceText).arg(imperial ? qsTr("mi") : qsTr("km"))
             }
         }
     }

@@ -13,7 +13,9 @@ Requires:   qt5-qtgraphicaleffects
 Requires:   qt5-qtmultimedia
 Requires:   qt5-qtmultimedia-plugin-audio-pulseaudio
 Requires:   qt5-qtdeclarative-import-multimedia
+%ifnarch aarch64
 Requires:   mapboxgl-qml
+%endif
 BuildRequires:  pkgconfig(sailfishapp) >= 1.0.2
 BuildRequires:  pkgconfig(Qt5Multimedia)
 BuildRequires:  pkgconfig(Qt5Concurrent)
@@ -26,7 +28,11 @@ BuildRequires:  pkgconfig(Qt5Test)
 BuildRequires:  desktop-file-utils
 
 # Internal QML modules are not public RPM capabilities.
-%global __provides_exclude_from ^%{_datadir}/%{name}/qml/.*$
+%global __provides_exclude_from ^%{_datadir}/%{name}/(qml|lib)/.*$
+# The aarch64 RPM contains its own QMapLibre and MapboxMap module.
+%ifarch aarch64
+%global __requires_exclude ^(libQMapLibre\\.so\\.3.*|qml\\(MapboxMap\\).*)$
+%endif
 
 %description
 Ahead provides navigation and multimodal trip planning for Sailfish OS.
@@ -52,6 +58,14 @@ via the --fixtures command-line flag. Not needed for normal use.
 
 %install
 %qmake5_install
+
+%ifarch aarch64
+# Fail rather than produce an RPM missing its private map renderer.
+install -Dm 0644 private-map/lib/libQMapLibre.so.3 %{buildroot}%{_datadir}/%{name}/lib/libQMapLibre.so.3
+for file in qmldir MapboxMapGestureArea.qml libqmlmapboxglplugin.so; do
+    install -Dm 0644 "private-map/qml/MapboxMap/$file" "%{buildroot}%{_datadir}/%{name}/qml/MapboxMap/$file"
+done
+%endif
 
 # Strip only the packaged executable; retain the local build for debugging.
 %{__strip} --strip-unneeded %{buildroot}%{_bindir}/%{name}
@@ -87,6 +101,9 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.1-19.2
+- Package a private aarch64 mapping engine for local Harbour testing.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.1-19.2
 - Use a numeric RPM release suffix for Harbour validation.
 

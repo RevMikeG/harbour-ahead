@@ -36,3 +36,6 @@ tests/tst_driver
 # Python build caches
 __pycache__/
 *.py[cod]
+
+# Local mapping engine staging; do not publish binaries before licence review.
+/private-map/

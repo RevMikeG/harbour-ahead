@@ -11,7 +11,7 @@ NavigationSpeech::NavigationSpeech(QObject *parent) : QObject(parent)
     m_engine = QStandardPaths::findExecutable(QStringLiteral("pico2wave"));
     m_pico = !m_engine.isEmpty() && m_temp.isValid();
     if (!m_pico) m_engine = QStandardPaths::findExecutable(QStringLiteral("espeak-ng"));
-    m_wave = m_temp.filePath(QStringLiteral("navigation.wav"));
+    m_wave = m_temp.path() + QStringLiteral("/navigation.wav");
     if (m_engine.isEmpty()) m_engine = QStandardPaths::findExecutable(QStringLiteral("espeak"));
     connect(&m_process, static_cast<void(QProcess::*)(int, QProcess::ExitStatus)>(&QProcess::finished),
             this, [this](int code, QProcess::ExitStatus status) {

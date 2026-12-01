@@ -66,6 +66,11 @@ install -Dm 0644 private-map/lib/libQMapLibre.so.3 %{buildroot}%{_datadir}/%{nam
 for file in qmldir MapboxMapGestureArea.qml libqmlmapboxglplugin.so; do
     install -Dm 0644 "private-map/qml/MapboxMap/$file" "%{buildroot}%{_datadir}/%{name}/qml/MapboxMap/$file"
 done
+if [ -d private-map/licenses ]; then
+    mkdir -p %{buildroot}%{_datadir}/%{name}/licenses/map-renderer
+    cp -a private-map/licenses/. %{buildroot}%{_datadir}/%{name}/licenses/map-renderer/
+fi
+install -Dm 0644 docs/MAPPING-LICENSES.md %{buildroot}%{_datadir}/%{name}/licenses/MAPPING-LICENSES.md
 %endif
 
 # Strip only the packaged executable; retain the local build for debugging.

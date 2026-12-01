@@ -69,6 +69,8 @@ done
 if [ -d private-map/licenses ]; then
     mkdir -p %{buildroot}%{_datadir}/%{name}/licenses/map-renderer
     cp -a private-map/licenses/. %{buildroot}%{_datadir}/%{name}/licenses/map-renderer/
+    find %{buildroot}%{_datadir}/%{name}/licenses/map-renderer -type d -exec chmod 0755 {} +
+    find %{buildroot}%{_datadir}/%{name}/licenses/map-renderer -type f -exec chmod 0644 {} +
 fi
 install -Dm 0644 docs/MAPPING-LICENSES.md %{buildroot}%{_datadir}/%{name}/licenses/MAPPING-LICENSES.md
 %endif

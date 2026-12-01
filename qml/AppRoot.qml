@@ -580,7 +580,7 @@ Item {
         onNoDataChanged: {
             if (RoadAlerts.noData && !root._noDataShown) {
                 root._noDataShown = true
-                snackbar.show(qsTr("No sign data for this area. Download a country in Settings."), "", 6000)
+                snackbar.show(qsTr("No speed limit or camera pack for this area. Download a country in Settings."), "", 6000)
             }
         }
     }

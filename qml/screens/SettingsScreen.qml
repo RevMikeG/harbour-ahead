@@ -269,7 +269,7 @@ Item {
             }
             Silica.Button {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("Sign data by country")
+                text: qsTr("Speed limits & camera data")
                 onClicked: root.signDataRequested()
             }
             Silica.Label {
@@ -281,7 +281,7 @@ Item {
                 font.pixelSize: Silica.Theme.fontSizeExtraSmall
                 text: SignPacks.installedCount > 0
                     ? qsTr("%n country downloaded", "", SignPacks.installedCount)
-                    : qsTr("Download the countries you drive in")
+                    : qsTr("Download the countries you drive in for offline speed limits and speed camera alerts.")
             }
             Column {
                 width: parent.width

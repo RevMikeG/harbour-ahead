@@ -407,7 +407,7 @@ Item {
     }
 
     // Five fixed bands, with 3 mph hysteresis on either side of each
-    // boundary and ten seconds of sustained speed before changing bands.
+    // boundary. Require ten seconds for acceleration and two for deceleration.
     property int zoomBand: -1
     property int _candidateBand: -1
     property double _candidateSince: 0
@@ -450,7 +450,7 @@ Item {
                 // A five-second gap must not continually restart settling.
                 _candidateBand = candidate
                 _candidateSince = nowMs
-            } else if (nowMs - _candidateSince >= 10000) {
+            } else if (nowMs - _candidateSince >= (candidate < zoomBand ? 2000 : 10000)) {
                 zoomBand = candidate
                 _candidateBand = -1
                 applyDrivingZoom()

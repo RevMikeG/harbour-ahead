@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.1
-Release:    7
+Release:    8
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -79,6 +79,10 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.1-8
+- Reduce automatic zoom settling when slowing down to two seconds, retaining ten seconds when speeding up.
+- Rename country downloads to Speed limits & camera data and update help text.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.1-7
 - Add configurable overspeed warning with hysteresis and single offline ding.
 

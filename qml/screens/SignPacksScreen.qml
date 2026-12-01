@@ -2,8 +2,8 @@ import QtQuick 2.6
 import "../theme"
 import "../components"
 
-// Choose which countries' stop sign, give-way sign and speed camera data is
-// downloaded to the device (see src/SignPacks.h).
+// Choose countries for offline speed limit and speed camera data
+// (see src/SignPacks.h).
 Item {
     id: root
     signal closed()
@@ -86,9 +86,14 @@ Item {
                 }
             }
             MText {
-                anchors.centerIn: parent
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: 64 * M.dp
+                anchors.rightMargin: M.spacingS
+                elide: Text.ElideRight
                 variant: "subtitle"
-                text: root.continent.length > 0 ? root.continent : qsTr("Sign data by country")
+                text: root.continent.length > 0 ? root.continent : qsTr("Speed limits & camera data")
             }
         }
         Divider { width: parent.width }
@@ -221,7 +226,7 @@ Item {
                 wrapMode: Text.WordWrap
                 variant: "caption"
                 color: M.inkMuted
-                text: qsTr("Stop sign, give-way sign and speed camera data (c) OpenStreetMap contributors, ODbL. Downloaded packs work offline.")
+                text: qsTr("Speed limit and speed camera data (c) OpenStreetMap contributors, ODbL. Downloaded packs work offline.")
             }
         }
     }

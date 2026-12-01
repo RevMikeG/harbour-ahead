@@ -109,6 +109,7 @@ private slots:
     void speedlimit_storeEncodeLoadLookup();
     void speedlimit_storeCrossesTileBorders();
     void roadalerts_speedLimitFromRouteThenRoadData();
+    void roadalerts_overspeedThresholds();
 };
 
 // Encoded with a from-scratch encoder that mirrors FlexiblePolyline::decode()
@@ -1886,6 +1887,18 @@ void TstDriver::speedlimit_storeCrossesTileBorders()
     store.load(dir.path());
     QCOMPARE(store.lookup(52.5000, 13.3995, 90), 70);   // in the first tile
     QCOMPARE(store.lookup(52.5000, 13.4005, 90), 70);   // just past the border
+}
+
+void TstDriver::roadalerts_overspeedThresholds()
+{
+    auto mph = [](double speed) { return speed * 1.609344 / 3.6; };
+    QVERIFY(!RoadAlerts::overspeedState(false, 48, mph(32.9), true));
+    QVERIFY(RoadAlerts::overspeedState(false, 48, mph(33.1), true));
+    QVERIFY(RoadAlerts::overspeedState(true, 48, mph(32), true));
+    QVERIFY(!RoadAlerts::overspeedState(true, 48, mph(30.9), true));
+    QVERIFY(!RoadAlerts::overspeedState(true, 0, mph(60), true));
+    QVERIFY(!RoadAlerts::overspeedState(false, 50, 54.9 / 3.6, false));
+    QVERIFY(RoadAlerts::overspeedState(false, 50, 55.1 / 3.6, false));
 }
 
 void TstDriver::roadalerts_speedLimitFromRouteThenRoadData()

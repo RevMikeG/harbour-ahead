@@ -248,6 +248,20 @@ Item {
             }
             Silica.TextSwitch {
                 width: parent.width
+                text: qsTr("Overspeed warning")
+                description: qsTr("Turns the speed limit sign red at 3 mph or 5 km/h above the limit.")
+                checked: AppSettings.overspeedWarning
+                onClicked: AppSettings.overspeedWarning = checked
+            }
+            Silica.TextSwitch {
+                width: parent.width
+                text: qsTr("Overspeed warning sound")
+                enabled: AppSettings.overspeedWarning
+                checked: AppSettings.overspeedSound
+                onClicked: AppSettings.overspeedSound = checked
+            }
+            Silica.TextSwitch {
+                width: parent.width
                 text: qsTr("Speed camera alerts")
                 description: qsTr("Warning about speed cameras while driving is banned in some countries, for example Germany and Switzerland. You are responsible for using this lawfully. Warnings come from OpenStreetMap data and can be incomplete.")
                 checked: AppSettings.speedCameras

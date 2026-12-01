@@ -31,6 +31,9 @@ RoadAlerts::RoadAlerts(AppSettings *settings, SignPacks *packs, QObject *parent)
 {
     if (m_settings) {
         connect(m_settings, &AppSettings::speedCamerasChanged, this, &RoadAlerts::readSettings);
+        connect(m_settings, &AppSettings::overspeedWarningChanged, this, [this]() {
+            if (!m_settings->overspeedWarning()) setOverspeed(false);
+        });
         readSettings();
     }
 }
@@ -132,8 +135,27 @@ void RoadAlerts::clearAlert()
     emit alertChanged();
 }
 
+bool RoadAlerts::overspeedState(bool previous, int limitKmh, double speedMps, bool imperial)
+{
+    if (limitKmh <= 0 || speedMps < 0 || !std::isfinite(speedMps)) return false;
+    const double factor = imperial ? 1.609344 : 1.0;
+    const double limit = std::round(limitKmh / factor);
+    const double speed = speedMps * 3.6 / factor;
+    return previous ? speed > limit + (imperial ? 1.0 : 1.609344)
+                    : speed >= limit + (imperial ? 3.0 : 5.0);
+}
+
+void RoadAlerts::setOverspeed(bool on)
+{
+    if (on == m_overspeed) return;
+    m_overspeed = on;
+    emit overspeedChanged();
+    if (on) emit overspeedStarted();
+}
+
 void RoadAlerts::setLimit(int kmh)
 {
+    if (kmh <= 0) setOverspeed(false);
     if (kmh == m_limit)
         return;
     m_limit = kmh;
@@ -268,6 +290,9 @@ void RoadAlerts::updatePosition(double lat, double lng, double speedMps, double 
     const double routePerp = matchRoute(lat, lng);
     const bool onRoute = routePerp <= kOffRouteMeters;
     updateLimit(lat, lng, onRoute, ts);
+    setOverspeed(m_settings && m_settings->overspeedWarning()
+                 && overspeedState(m_overspeed, m_limit, speedMps,
+                                   m_settings->units() == QLatin1String("imperial")));
     if (!m_camerasOn || !m_packs) {
         clearAlert();
         return;

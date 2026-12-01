@@ -15,14 +15,14 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: width / 2
-        color: "#ffffff"
+        color: RoadAlerts.overspeed ? "#d32f2f" : "#ffffff"
         border.width: width * 0.12
         border.color: "#d32f2f"
     }
     Text {
         anchors.centerIn: parent
         text: root.shown
-        color: "#111111"
+        color: RoadAlerts.overspeed ? "#ffffff" : "#111111"
         font.bold: true
         font.pixelSize: root.width * (root.shown >= 100 ? 0.3 : 0.4)
     }

@@ -21,6 +21,8 @@ class AppSettings : public QObject
     Q_PROPERTY(bool traffic READ traffic WRITE setTraffic NOTIFY trafficChanged)
     Q_PROPERTY(bool vibration READ vibration WRITE setVibration NOTIFY vibrationChanged)
     Q_PROPERTY(bool speedLimitSign READ speedLimitSign WRITE setSpeedLimitSign NOTIFY speedLimitSignChanged)
+    Q_PROPERTY(bool overspeedWarning READ overspeedWarning WRITE setOverspeedWarning NOTIFY overspeedWarningChanged)
+    Q_PROPERTY(bool overspeedSound READ overspeedSound WRITE setOverspeedSound NOTIFY overspeedSoundChanged)
     Q_PROPERTY(bool speedCameras READ speedCameras WRITE setSpeedCameras NOTIFY speedCamerasChanged)
     Q_PROPERTY(bool daylight READ daylight NOTIFY daylightChanged)
     Q_PROPERTY(bool view3d READ view3d WRITE setView3d NOTIFY view3dChanged)
@@ -57,6 +59,10 @@ public:
     void setTraffic(bool on);
     bool vibration() const;
     void setVibration(bool on);
+    bool overspeedWarning() const;
+    void setOverspeedWarning(bool on);
+    bool overspeedSound() const;
+    void setOverspeedSound(bool on);
     bool speedLimitSign() const;
     void setSpeedLimitSign(bool on);
     bool speedCameras() const;
@@ -105,6 +111,8 @@ signals:
     void apiUsageChanged();
     void vibrationChanged();
     void speedCamerasChanged();
+    void overspeedWarningChanged();
+    void overspeedSoundChanged();
     void speedLimitSignChanged();
     void themeChanged();
     void unitsChanged();

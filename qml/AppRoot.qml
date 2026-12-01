@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import QtMultimedia 5.6
 import QtPositioning 5.3
 import "theme"
 import "components"
@@ -526,6 +527,18 @@ Item {
     }
 
     Haptics { id: alertHaptics }
+    SoundEffect {
+        id: overspeedDing
+        source: Qt.resolvedUrl("../assets/overspeed.wav")
+        volume: 0.45
+    }
+    Connections {
+        target: RoadAlerts
+        onOverspeedStarted: {
+            if (AppSettings.overspeedSound && (!root.navItem || !root.navItem.muted))
+                overspeedDing.play()
+        }
+    }
 
     NavSystem {
         active: mapView.freeDriving

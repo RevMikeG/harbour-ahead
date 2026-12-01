@@ -27,6 +27,7 @@ class RoadAlerts : public QObject
     // Posted limit (km/h) of the road being driven, 0 = unknown. From the HERE
     // route while navigating, else from the downloaded OpenStreetMap limits.
     Q_PROPERTY(int speedLimit READ speedLimit NOTIFY speedLimitChanged)
+    Q_PROPERTY(bool overspeed READ overspeed NOTIFY overspeedChanged)
 
 public:
     RoadAlerts(AppSettings *settings, SignPacks *packs, QObject *parent = nullptr);
@@ -38,6 +39,8 @@ public:
     int maxspeed() const { return m_maxspeed; }
     bool noData() const { return m_noData; }
     int speedLimit() const { return m_limit; }
+    bool overspeed() const { return m_overspeed; }
+    static bool overspeedState(bool previous, int limitKmh, double speedMps, bool imperial);
 
     Q_INVOKABLE void setRoute(const QVariantList &coordinates);
     // [{start, end, kmh}] point ranges of the route just set (HERE speed limits).
@@ -59,6 +62,8 @@ signals:
     void alertChanged();
     void noDataChanged();
     void speedLimitChanged();
+    void overspeedChanged();
+    void overspeedStarted();
     // Fired once per sign, when it first becomes the current alert.
     void alertStarted(const QString &kind);
 
@@ -67,6 +72,7 @@ private:
     void clearAlert();
     void setNoData(bool v);
     void setLimit(int kmh);
+    void setOverspeed(bool on);
     void updateLimit(double lat, double lng, bool onRoute, qint64 ts);
     double matchRoute(double lat, double lng);
     bool alongRoute(double lat, double lng, double tolerance, double maxAhead, double signBearing,
@@ -83,6 +89,7 @@ private:
     struct LimitSpan { double from, to; int kmh; };
     QVector<LimitSpan> m_limitSpans;
     int m_limit = 0;
+    bool m_overspeed = false;
     qint64 m_limitTs = 0;
     double m_traveled = 0;
 

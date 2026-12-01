@@ -220,6 +220,23 @@ void AppSettings::setVibration(bool on)
 
 // Speed camera alerts are off by default.
 
+bool AppSettings::overspeedWarning() const { return m_s.value(QStringLiteral("nav/overspeedWarning"), true).toBool(); }
+void AppSettings::setOverspeedWarning(bool on)
+{
+    if (on == overspeedWarning()) return;
+    m_s.setValue(QStringLiteral("nav/overspeedWarning"), on);
+    m_s.sync();
+    emit overspeedWarningChanged();
+}
+bool AppSettings::overspeedSound() const { return m_s.value(QStringLiteral("nav/overspeedSound"), true).toBool(); }
+void AppSettings::setOverspeedSound(bool on)
+{
+    if (on == overspeedSound()) return;
+    m_s.setValue(QStringLiteral("nav/overspeedSound"), on);
+    m_s.sync();
+    emit overspeedSoundChanged();
+}
+
 bool AppSettings::speedLimitSign() const { return m_s.value(QStringLiteral("nav/speedLimitSign"), true).toBool(); }
 void AppSettings::setSpeedLimitSign(bool on)
 {

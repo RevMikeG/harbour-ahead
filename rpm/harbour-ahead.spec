@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.1
-Release:    12
+Release:    13
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -14,6 +14,7 @@ Requires:   qt5-qtmultimedia-plugin-mediaservice-gstmediaplayer
 Requires:   qml(QtMultimedia)
 Requires:   mapboxgl-qml
 BuildRequires:  pkgconfig(sailfishapp) >= 1.0.2
+BuildRequires:  pkgconfig(Qt5Multimedia)
 BuildRequires:  pkgconfig(Qt5Core)
 BuildRequires:  pkgconfig(Qt5Qml)
 BuildRequires:  pkgconfig(Qt5Quick)
@@ -79,6 +80,10 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.1-13
+- Detect PicoTTS and play its generated WAV files through Qt Multimedia.
+- Retain eSpeak fallback and stop stale speech on mute or new instructions.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.1-12
 - Add optional offline eSpeak voice guidance, repeat instruction and voice test.
 - Prefer the most urgent maneuver announcement when several thresholds are crossed together.

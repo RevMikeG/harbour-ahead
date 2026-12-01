@@ -3,7 +3,7 @@
 TARGET = harbour-ahead
 
 CONFIG += sailfishapp c++14
-QT += network positioning
+QT += network positioning multimedia
 
 VERSION = 0.9.1
 DEFINES += APP_VERSION=\\\"$${VERSION}\\\"

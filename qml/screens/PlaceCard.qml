@@ -63,18 +63,42 @@ Item {
             }
 
             Row {
-                spacing: M.spacingM
-                TextButton {
-                    text: qsTr("Set as Home")
-                    onClicked: AppSettings.home = root.place
-                }
-                TextButton {
-                    text: qsTr("Set as Work")
-                    onClicked: AppSettings.work = root.place
-                }
-                TextButton {
-                    text: qsTr("Save place")
-                    onClicked: AppSettings.addSavedPlace(root.place)
+                id: actions
+                width: parent.width
+                spacing: M.spacingXs
+
+                Repeater {
+                    model: [qsTr("Set as Home"), qsTr("Set as Work"), qsTr("Save place")]
+                    delegate: Item {
+                        width: (actions.width - 2 * actions.spacing) / 3
+                        height: 48 * M.dp
+
+                        MText {
+                            anchors.fill: parent
+                            anchors.margins: M.spacingXs
+                            text: modelData
+                            variant: "button"
+                            color: M.primary
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            wrapMode: Text.WordWrap
+                            elide: Text.ElideNone
+                            fontSizeMode: Text.Fit
+                            minimumPixelSize: M.sizeCaption
+                        }
+
+                        Ripple {
+                            rippleColor: Qt.rgba(0, 0, 0, 0.1)
+                            onClicked: {
+                                if (index === 0)
+                                    AppSettings.home = root.place
+                                else if (index === 1)
+                                    AppSettings.work = root.place
+                                else
+                                    AppSettings.addSavedPlace(root.place)
+                            }
+                        }
+                    }
                 }
             }
         }

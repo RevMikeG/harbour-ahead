@@ -20,7 +20,6 @@ class AppSettings : public QObject
     Q_PROPERTY(QString mapStyle READ mapStyle WRITE setMapStyle NOTIFY mapStyleChanged)
     Q_PROPERTY(bool traffic READ traffic WRITE setTraffic NOTIFY trafficChanged)
     Q_PROPERTY(bool vibration READ vibration WRITE setVibration NOTIFY vibrationChanged)
-    Q_PROPERTY(bool warnSigns READ warnSigns WRITE setWarnSigns NOTIFY warnSignsChanged)
     Q_PROPERTY(bool speedLimitSign READ speedLimitSign WRITE setSpeedLimitSign NOTIFY speedLimitSignChanged)
     Q_PROPERTY(bool speedCameras READ speedCameras WRITE setSpeedCameras NOTIFY speedCamerasChanged)
     Q_PROPERTY(bool daylight READ daylight NOTIFY daylightChanged)
@@ -58,8 +57,6 @@ public:
     void setTraffic(bool on);
     bool vibration() const;
     void setVibration(bool on);
-    bool warnSigns() const;
-    void setWarnSigns(bool on);
     bool speedLimitSign() const;
     void setSpeedLimitSign(bool on);
     bool speedCameras() const;
@@ -107,7 +104,6 @@ signals:
     void trafficRerouteChanged();
     void apiUsageChanged();
     void vibrationChanged();
-    void warnSignsChanged();
     void speedCamerasChanged();
     void speedLimitSignChanged();
     void themeChanged();

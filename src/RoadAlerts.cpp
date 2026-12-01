@@ -12,7 +12,6 @@
 namespace {
 // Signs must lie this close to the route/heading line. Cameras sit further
 // from the centre line (gantries, poles at the roadside).
-const double kSignTolerance = 12.0;
 const double kCameraTolerance = 25.0;
 // Route and sign direction may differ by this much (HERE and OSM geometry
 // disagree by a few degrees, and curves bend the road under the sign).
@@ -31,7 +30,6 @@ RoadAlerts::RoadAlerts(AppSettings *settings, SignPacks *packs, QObject *parent)
     : QObject(parent), m_settings(settings), m_packs(packs)
 {
     if (m_settings) {
-        connect(m_settings, &AppSettings::warnSignsChanged, this, &RoadAlerts::readSettings);
         connect(m_settings, &AppSettings::speedCamerasChanged, this, &RoadAlerts::readSettings);
         readSettings();
     }
@@ -41,19 +39,16 @@ void RoadAlerts::readSettings()
 {
     if (!m_settings)
         return;
-    setKinds(m_settings->warnSigns(), m_settings->speedCameras());
+    setKinds(false, m_settings->speedCameras());
 }
 
-void RoadAlerts::setKinds(bool signs, bool cameras)
+void RoadAlerts::setKinds(bool /*signs*/, bool cameras)
 {
-    m_signsOn = signs;
     m_camerasOn = cameras;
-    if (!m_signsOn && !m_camerasOn)
+    if (!m_camerasOn) {
         setNoData(false);
-    // Drop an alert for a kind that was just switched off.
-    if ((m_kind == QLatin1String("camera") && !m_camerasOn)
-        || ((m_kind == QLatin1String("stop") || m_kind == QLatin1String("giveWay")) && !m_signsOn))
         clearAlert();
+    }
 }
 
 void RoadAlerts::setActive(bool on)
@@ -273,15 +268,14 @@ void RoadAlerts::updatePosition(double lat, double lng, double speedMps, double 
     const double routePerp = matchRoute(lat, lng);
     const bool onRoute = routePerp <= kOffRouteMeters;
     updateLimit(lat, lng, onRoute, ts);
-    if ((!m_signsOn && !m_camerasOn) || !m_packs) {
+    if (!m_camerasOn || !m_packs) {
         clearAlert();
         return;
     }
     setNoData(!m_packs->covers(lat, lng));
 
-    const double signsAhead = lookahead(false, speedMps);
     const double camsAhead = lookahead(true, speedMps);
-    const QVector<Sign> candidates = m_packs->near(lat, lng, (m_camerasOn ? camsAhead : signsAhead) + 60.0);
+    const QVector<Sign> candidates = m_packs->near(lat, lng, camsAhead + 60.0);
 
     const bool cone = !onRoute && m_heading >= 0 && speedMps >= kConeMinSpeed;
 
@@ -289,13 +283,12 @@ void RoadAlerts::updatePosition(double lat, double lng, double speedMps, double 
     double bestDist = 1e9;
     Sign best;
     for (const Sign &s : candidates) {
-        const bool camera = s.kind == Sign::Camera;
-        if (camera ? !m_camerasOn : !m_signsOn)
+        if (s.kind != Sign::Camera)
             continue;
-        const double maxAhead = camera ? camsAhead : signsAhead;
+        const double maxAhead = camsAhead;
         double dist = 0;
         if (onRoute) {
-            if (!alongRoute(s.lat(), s.lng(), camera ? kCameraTolerance : kSignTolerance, maxAhead,
+            if (!alongRoute(s.lat(), s.lng(), kCameraTolerance, maxAhead,
                             s.bearing, &dist))
                 continue;
         } else if (cone) {
@@ -308,7 +301,7 @@ void RoadAlerts::updatePosition(double lat, double lng, double speedMps, double 
             const double lateral = d * std::sin(delta);
             if (fwd <= 0 || fwd > maxAhead)
                 continue;
-            if (lateral > qMin(30.0, (camera ? 15.0 : 10.0) + 0.08 * fwd))
+            if (lateral > qMin(30.0, 15.0 + 0.08 * fwd))
                 continue;
             if (s.bearing >= 0 && NavGeo::angleDiff(m_heading, s.bearing) > kConeBearingTolerance)
                 continue;
@@ -333,9 +326,7 @@ void RoadAlerts::updatePosition(double lat, double lng, double speedMps, double 
     }
 
     m_misses = 0;
-    const QString kind = best.kind == Sign::Stop ? QStringLiteral("stop")
-                       : best.kind == Sign::GiveWay ? QStringLiteral("giveWay")
-                       : QStringLiteral("camera");
+    const QString kind = QStringLiteral("camera");
     const qint64 key = best.id() * 4 + best.kind;
     const bool isNew = key != m_curKey;
     const int dist = int(std::lround(qMax(0.0, bestDist)));

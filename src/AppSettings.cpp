@@ -218,16 +218,7 @@ void AppSettings::setVibration(bool on)
     emit vibrationChanged();
 }
 
-// Stop and give-way sign warnings (on by default) and speed camera alerts
-// (off by default: using them while driving is banned in some countries).
-bool AppSettings::warnSigns() const { return m_s.value(QStringLiteral("nav/warnSigns"), true).toBool(); }
-void AppSettings::setWarnSigns(bool on)
-{
-    if (on == warnSigns()) return;
-    m_s.setValue(QStringLiteral("nav/warnSigns"), on);
-    m_s.sync();
-    emit warnSignsChanged();
-}
+// Speed camera alerts are off by default.
 
 bool AppSettings::speedLimitSign() const { return m_s.value(QStringLiteral("nav/speedLimitSign"), true).toBool(); }
 void AppSettings::setSpeedLimitSign(bool on)

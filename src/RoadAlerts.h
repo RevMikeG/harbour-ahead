@@ -10,7 +10,7 @@
 class AppSettings;
 class SignPacks;
 
-// Warns about stop signs, give-way signs and (optionally) speed cameras ahead,
+// Warns about speed cameras ahead, when enabled,
 // using the offline sign data in SignPacks. Works along the navigation route
 // when there is one, and otherwise (free drive) along the direction the car is
 // heading. QML feeds it every usable GPS fix and shows `kind`/`distance`.
@@ -18,7 +18,7 @@ class RoadAlerts : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
-    // "" | "stop" | "giveWay" | "camera"
+    // "" | "camera"
     Q_PROPERTY(QString kind READ kind NOTIFY alertChanged)
     Q_PROPERTY(int distance READ distance NOTIFY alertChanged)   // metres to the sign
     Q_PROPERTY(int maxspeed READ maxspeed NOTIFY alertChanged)   // km/h, cameras, 0 = unknown
@@ -75,7 +75,6 @@ private:
     AppSettings *m_settings;
     SignPacks *m_packs;
     bool m_active = false;
-    bool m_signsOn = true;
     bool m_camerasOn = false;
     bool m_noData = false;
 

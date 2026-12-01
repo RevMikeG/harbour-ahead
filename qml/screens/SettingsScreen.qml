@@ -248,12 +248,6 @@ Item {
             }
             Silica.TextSwitch {
                 width: parent.width
-                text: qsTr("Warn about stop and give-way signs ahead")
-                checked: AppSettings.warnSigns
-                onClicked: AppSettings.warnSigns = checked
-            }
-            Silica.TextSwitch {
-                width: parent.width
                 text: qsTr("Speed camera alerts")
                 description: qsTr("Warning about speed cameras while driving is banned in some countries, for example Germany and Switzerland. You are responsible for using this lawfully. Warnings come from OpenStreetMap data and can be incomplete.")
                 checked: AppSettings.speedCameras
@@ -290,8 +284,6 @@ Item {
                 }
                 Repeater {
                     model: [
-                        {"kind": "stop", "label": qsTr("Stop sign")},
-                        {"kind": "giveWay", "label": qsTr("Give way")},
                         {"kind": "camera", "label": qsTr("Speed camera")}
                     ]
                     delegate: Column {

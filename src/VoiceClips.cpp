@@ -48,7 +48,7 @@ bool VoiceClips::available() const
 
 bool VoiceClips::validKind(const QString &kind)
 {
-    return kind == QLatin1String("stop") || kind == QLatin1String("giveWay") || kind == QLatin1String("camera");
+    return kind == QLatin1String("camera");
 }
 
 QString VoiceClips::pathFor(const QString &kind) const

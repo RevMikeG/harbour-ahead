@@ -1612,10 +1612,10 @@ void TstDriver::signpacks_nearAndCovers()
 void TstDriver::roadalerts_routeAlertFiresOnceAndClearsAfterPassing()
 {
     QVector<Sign> in;
-    in << mkSign(onTestRoute(1000), Sign::Stop, 90);
+    in << mkSign(onTestRoute(1000), Sign::Camera, 90);
     QScopedPointer<SignPacks> packs(packsWith(in));
     RoadAlerts ra(nullptr, packs.data());
-    ra.setKinds(true, false);
+    ra.setKinds(false, true);
     ra.setActive(true);
     ra.setRoute(eastRoute(2000));
 
@@ -1631,7 +1631,7 @@ void TstDriver::roadalerts_routeAlertFiresOnceAndClearsAfterPassing()
             QVERIFY2(ra.kind().isEmpty(), "must stay silent outside the lookahead");
         if (!ra.kind().isEmpty()) {
             sawAlert = true;
-            QCOMPARE(ra.kind(), QStringLiteral("stop"));
+            QCOMPARE(ra.kind(), QStringLiteral("camera"));
             QVERIFY(lastDistance < 0 || ra.distance() <= lastDistance);   // counts down
             lastDistance = ra.distance();
         }
@@ -1639,7 +1639,7 @@ void TstDriver::roadalerts_routeAlertFiresOnceAndClearsAfterPassing()
             QVERIFY2(ra.kind().isEmpty(), "must clear once the sign is passed");
     }
     QVERIFY(sawAlert);
-    QCOMPARE(started, QStringList() << QStringLiteral("stop"));   // once, not per fix
+    QCOMPARE(started, QStringList() << QStringLiteral("camera"));   // once, not per fix
 }
 
 void TstDriver::roadalerts_routeIgnoresOppositeDirectionAndSideStreets()
@@ -1649,14 +1649,14 @@ void TstDriver::roadalerts_routeIgnoresOppositeDirectionAndSideStreets()
     in << mkSign(onTestRoute(500), Sign::Stop, 270)                                  // other direction of travel
        << mkSign(QGeoCoordinate(25 * kDegPerM, onTestRoute(900).longitude()), Sign::Stop, 90)   // 25 m off the route
        << mkSign(onTestRoute(1300), Sign::GiveWay, 0)                                // cross street
-       << mkSign(onTestRoute(1700), Sign::GiveWay, 90);                              // the real one
+       << mkSign(onTestRoute(1700), Sign::Camera, 90);                              // the real one
     QScopedPointer<SignPacks> packs(packsWith(in));
     RoadAlerts ra(nullptr, packs.data());
     ra.setKinds(true, true);
     ra.setActive(true);
     ra.setRoute(eastRoute(2000));
     const QStringList kinds = driveEast(ra, 0, 1900, 90);
-    QCOMPARE(kinds, QStringList() << QStringLiteral("giveWay"));
+    QCOMPARE(kinds, QStringList() << QStringLiteral("camera"));
 }
 
 void TstDriver::roadalerts_camerasOnlyWhenEnabled()
@@ -1701,7 +1701,7 @@ void TstDriver::roadalerts_freeDriveUsesHeadingCone()
     ra.setActive(true);   // no route set: heading cone
     // Heading unknown (-1): derived from the movement itself.
     const QStringList kinds = driveEast(ra, -250, 1400, -1);
-    QCOMPARE(kinds, QStringList() << QStringLiteral("stop"));
+    QVERIFY(kinds.isEmpty());
 }
 
 void TstDriver::roadalerts_lookaheadGrowsWithSpeed()
@@ -1721,7 +1721,7 @@ void TstDriver::roadalerts_inactiveStaysSilentAndNoDataIsReported()
     in << mkSign(onTestRoute(500), Sign::Stop, 90);
     QScopedPointer<SignPacks> packs(packsWith(in));
     RoadAlerts ra(nullptr, packs.data());
-    ra.setKinds(true, false);
+    ra.setKinds(false, true);
     ra.setRoute(eastRoute(2000));
     QVERIFY(driveEast(ra, 0, 800, 90).isEmpty());   // not active
 
@@ -1773,7 +1773,6 @@ void TstDriver::roadalerts_fixtureAlongRouteCar()
                 t += 714;
             }
             QStringList expected;
-            expected << QStringLiteral("stop") << QStringLiteral("giveWay");
             if (cameras)
                 expected << QStringLiteral("camera");
             QVERIFY2(kinds == expected, qPrintable(QStringLiteral("route=%1 cameras=%2 got %3")

@@ -74,7 +74,8 @@ Item {
     }
 
     function openSearch(planDirectly) {
-        var item = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), {})
+        if (planDirectly === true) SearchController.query = ""
+        var item = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), {"showSavedPlaces": planDirectly === true})
         if (item) {
             item.placeChosen.connect(function(place) {
                 stack.pop()

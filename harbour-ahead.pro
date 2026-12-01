@@ -52,12 +52,12 @@ DISTFILES += \
 
 # PicoTTS is imported from the pinned upstream revision separately for local
 # development. A checkout without the import remains buildable, without speech.
-PICO_DIR = $PWD/third_party/picotts/lib
-exists($PICO_DIR/picoapi.h) {
+PICO_DIR = $$PWD/third_party/picotts/lib
+exists($$PICO_DIR/picoapi.h) {
     DEFINES += AHEAD_BUNDLED_PICO
-    INCLUDEPATH += $PICO_DIR
-    SOURCES += $files($PICO_DIR/*.c)
-    HEADERS += $files($PICO_DIR/*.h)
+    INCLUDEPATH += $$PICO_DIR
+    SOURCES += $$files($$PICO_DIR/*.c)
+    HEADERS += $$files($$PICO_DIR/*.h)
     LIBS += -lm
 }
 

@@ -5,14 +5,16 @@ Ahead 0.9.3 is a maintenance update to the first public beta for Sailfish OS ARM
 - Fixed the native display-blanking request during foreground navigation, including planned driving routes. The display prevention request is retained through GPS loss and rerouting, and normal timeout behaviour is intended to resume when navigation stops or Ahead is minimised.
 - The journey bar now shows green for sections with no reported congestion, orange for moderate congestion and red for heavy congestion. Completed sections remain grey. The main map route remains magenta.
 
+- Updated About Ahead with version, component credits, source and support links.
+
 ## Installation
 
-Download `harbour-ahead-0.9.3-3.aarch64.rpm` from Assets below. Enable installation of untrusted software in Sailfish OS Settings, then open the RPM and install it. Existing Ahead users can install the update over their current version.
+Download `harbour-ahead-0.9.3-4.aarch64.rpm` from Assets below. Enable installation of untrusted software in Sailfish OS Settings, then open the RPM and install it. Existing Ahead users can install the update over their current version.
 
 Alternatively, with Developer Mode enabled:
 
 ```sh
-devel-su rpm -Uvh ~/Downloads/harbour-ahead-0.9.3-3.aarch64.rpm
+devel-su rpm -Uvh ~/Downloads/harbour-ahead-0.9.3-4.aarch64.rpm
 ```
 
 Built for the Sailfish OS 5.1.0.11 ARM64 SDK target. The mapping engine is included; no separate Chum installation is required. A HERE API key is required for HERE services; a TomTom key is optional. See the [README](https://github.com/RevMikeG/harbour-ahead) for details.

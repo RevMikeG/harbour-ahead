@@ -36,7 +36,7 @@ Item {
             width: parent.width
             height: parent.height - 56 * M.dp - M.topInset
             clip: true
-            contentHeight: body.height
+            contentHeight: body.y + body.height + M.spacingM
 
             Column {
                 id: body
@@ -48,7 +48,20 @@ Item {
                 MText {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: qsTr("Ahead is an independent navigation and trip planner for Sailfish OS. Version %1 (public beta). Based on Driver by defecador.").arg(AppTools.appVersion)
+                    variant: "subtitle"
+                    text: qsTr("Ahead %1 — Public Beta").arg(AppTools.appVersion)
+                }
+
+                MText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Open mapping. Flexible routing. Clear guidance.")
+                }
+
+                MText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Ahead is an independent, native navigation and multimodal journey planner for Sailfish OS, developed by RevMikeG and based on Driver by defecador. This beta may contain bugs. Always follow road signs and traffic regulations.")
                 }
 
                 MText { variant: "subtitle"; text: qsTr("Data & maps") }
@@ -85,10 +98,10 @@ Item {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     color: M.inkMuted
-                    text: qsTr("Offline voice guidance uses PicoTTS (Apache License 2.0). Map rendering uses Mapbox GL QML and QMapLibre / MapLibre GL Native.")
+                    text: qsTr("Offline voice guidance uses PicoTTS (Apache License 2.0). Map rendering uses Mapbox GL QML 3.2.1 (LGPLv3) and QMapLibre 3.0.0+git2 (BSD-2-Clause), with additional third-party licences. The ARM64 package includes the mapping engine and its licence notices. Corresponding mapping source is available with the GitHub release.")
                 }
 
-                MText { variant: "subtitle"; text: qsTr("License") }
+                MText { variant: "subtitle"; text: qsTr("Licence") }
                 MText {
                     width: parent.width
                     wrapMode: Text.WordWrap
@@ -105,6 +118,30 @@ Item {
                     MouseArea {
                         anchors.fill: parent
                         onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/harbour-ahead")
+                    }
+                }
+
+                MText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: M.primary
+                    font.underline: true
+                    text: qsTr("Downloads, release notes and corresponding source")
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/harbour-ahead/releases")
+                    }
+                }
+
+                MText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: M.primary
+                    font.underline: true
+                    text: qsTr("Report a bug or suggest an improvement")
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/harbour-ahead/issues")
                     }
                 }
 

@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.3
-Release:    3
+Release:    4
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -109,6 +109,9 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.3-4
+- Refresh About Ahead beta version display, component credits and release/support links.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.3-3
 - Show uncongested remaining journey bar in green; retain orange/red congestion and completed-route shading.
 

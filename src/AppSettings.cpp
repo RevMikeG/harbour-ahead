@@ -255,6 +255,15 @@ void AppSettings::setSpeedCameras(bool on)
     emit speedCamerasChanged();
 }
 
+bool AppSettings::voiceGuidance() const { return m_s.value(QStringLiteral("nav/voiceGuidance"), true).toBool(); }
+void AppSettings::setVoiceGuidance(bool on)
+{
+    if (on == voiceGuidance()) return;
+    m_s.setValue(QStringLiteral("nav/voiceGuidance"), on);
+    m_s.sync();
+    emit voiceGuidanceChanged();
+}
+
 bool AppSettings::journeyBar() const { return m_s.value(QStringLiteral("nav/journeyBar"), true).toBool(); }
 void AppSettings::setJourneyBar(bool on)
 {

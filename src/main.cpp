@@ -34,6 +34,7 @@
 #include "SignPacks.h"
 #include "TripPlanner.h"
 #include "VoiceClips.h"
+#include "NavigationSpeech.h"
 
 
 int main(int argc, char *argv[])
@@ -97,7 +98,9 @@ int main(int argc, char *argv[])
     const qreal dp = shortSide / 360.0;
     AppTools tools(&settings, fixtures, devScreen, devDark, devLight, dp);
 
+    NavigationSpeech speech;
     QQmlContext *ctx = view->rootContext();
+    ctx->setContextProperty(QStringLiteral("NavigationSpeech"), &speech);
     ctx->setContextProperty(QStringLiteral("AppSettings"), &settings);
     ctx->setContextProperty(QStringLiteral("TripPlanner"), &planner);
     ctx->setContextProperty(QStringLiteral("SearchController"), &search);

@@ -32,6 +32,26 @@ Item {
     readonly property real povZoomMin: 16.8
     readonly property real povZoomMax: 21.0
     property bool muted: false
+    onMutedChanged: if (muted) NavigationSpeech.stop()
+    Component.onDestruction: NavigationSpeech.stop()
+    function speakInstruction(text, kind) {
+        if (root.muted || !AppSettings.voiceGuidance || !text) return
+        var message = text
+        if (kind === "far" || kind === "near" || kind === "repeat") {
+            if (!/^(in |after |continue for )/i.test(message) && AppSettings.lang.indexOf("en") === 0) {
+                var d = Navigator.distanceToManeuver
+                var distance = AppSettings.units === "imperial"
+                    ? (d >= 402.336 ? (d / 1609.344).toFixed(1) + " miles" : Math.max(10, Math.round(d / 0.9144 / 10) * 10) + " yards")
+                    : (d >= 1000 ? (d / 1000).toFixed(1) + " kilometres" : Math.max(10, Math.round(d / 10) * 10) + " metres")
+                if (d > 25) message = "In " + distance + ", " + message
+            }
+        }
+        NavigationSpeech.say(message, AppSettings.lang)
+    }
+    Connections {
+        target: AppSettings
+        onVoiceGuidanceChanged: if (!AppSettings.voiceGuidance) NavigationSpeech.stop()
+    }
     // Accuracy (m) of the latest GPS fix, -1 before any; AppRoot keeps it up to date.
     property real gpsAccuracy: -1
 
@@ -80,6 +100,7 @@ Item {
     Connections {
         target: Navigator
         onAnnounce: {
+            root.speakInstruction(text, kind)
             if (!root.muted && AppSettings.vibration) haptics.vibrate()
             if (kind === "alight" || kind === "alightNow" || kind === "missed")
                 navSystem.notify(text)
@@ -193,6 +214,12 @@ Item {
 
     Rectangle {
         id: banner
+        MouseArea {
+            anchors.fill: parent
+            enabled: root.turnCard
+            z: 20
+            onClicked: root.speakInstruction(Navigator.instruction, "repeat")
+        }
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.margins: M.spacingS

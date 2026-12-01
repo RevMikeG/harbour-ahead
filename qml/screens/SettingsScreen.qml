@@ -246,6 +246,19 @@ Item {
                 checked: AppSettings.vibration
                 onClicked: AppSettings.vibration = checked
             }
+            Silica.TextSwitch {
+                width: parent.width
+                text: qsTr("Spoken navigation")
+                description: NavigationSpeech.available ? qsTr("Offline voice guidance") : qsTr("Install a native eSpeak NG or eSpeak speech engine to enable audio.")
+                checked: AppSettings.voiceGuidance
+                onClicked: AppSettings.voiceGuidance = checked
+            }
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Test navigation voice")
+                enabled: NavigationSpeech.available && AppSettings.voiceGuidance
+                onClicked: NavigationSpeech.say(qsTr("Turn left in two hundred metres."), AppSettings.lang)
+            }
             Silica.SectionHeader { text: qsTr("Warnings while driving") }
             Silica.TextSwitch {
                 width: parent.width

@@ -24,7 +24,8 @@ SOURCES += \
     src/RoadAlerts.cpp \
     src/SignPacks.cpp \
     src/SpeedLimitStore.cpp \
-    src/VoiceClips.cpp
+    src/VoiceClips.cpp \
+    src/NavigationSpeech.cpp
 
 HEADERS += \
     src/AppTools.h \
@@ -40,7 +41,8 @@ HEADERS += \
     src/RoadAlerts.h \
     src/SignPacks.h \
     src/SpeedLimitStore.h \
-    src/VoiceClips.h
+    src/VoiceClips.h \
+    src/NavigationSpeech.h
 
 DISTFILES += \
     qml/harbour-ahead.qml \

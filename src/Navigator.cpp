@@ -474,17 +474,15 @@ void Navigator::checkAnnouncements(qint64 /*tsMs*/)
     }
 
     const QString text = m_maneuvers[m_stepIndex].instruction;
-    if (!m_announcedFar[m_stepIndex] && m_distanceToManeuver <= farM) {
+    if (!m_announcedNow[m_stepIndex] && m_distanceToManeuver <= nowM) {
+        m_announcedFar[m_stepIndex] = m_announcedNear[m_stepIndex] = m_announcedNow[m_stepIndex] = true;
+        emit announce(text, QStringLiteral("now"));
+    } else if (!m_announcedNear[m_stepIndex] && m_distanceToManeuver <= nearM) {
+        m_announcedFar[m_stepIndex] = m_announcedNear[m_stepIndex] = true;
+        emit announce(text, QStringLiteral("near"));
+    } else if (!m_announcedFar[m_stepIndex] && m_distanceToManeuver <= farM) {
         m_announcedFar[m_stepIndex] = true;
         emit announce(text, QStringLiteral("far"));
-    }
-    if (!m_announcedNear[m_stepIndex] && m_distanceToManeuver <= nearM) {
-        m_announcedNear[m_stepIndex] = true;
-        emit announce(text, QStringLiteral("near"));
-    }
-    if (!m_announcedNow[m_stepIndex] && m_distanceToManeuver <= nowM) {
-        m_announcedNow[m_stepIndex] = true;
-        emit announce(text, QStringLiteral("now"));
     }
 }
 

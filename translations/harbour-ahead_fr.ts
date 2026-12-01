@@ -1,0 +1,1137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="fr" sourcelanguage="en_GB">
+<context>
+    <name>SettingsScreen</name>
+    <message>
+        <source>Language</source>
+        <translation>Langue</translation>
+    </message>
+    <message>
+        <source>Interface and voice language</source>
+        <translation>Langue de l’interface et de la voix</translation>
+    </message>
+    <message>
+        <source>System language</source>
+        <translation>Langue du système</translation>
+    </message>
+    <message>
+        <source>Close and reopen Ahead to apply the selected language. This also changes the navigation voice and routing language.</source>
+        <translation>Fermez et rouvrez Ahead pour appliquer la langue choisie. La voix et la langue des itinéraires changent également.</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Paramètres</translation>
+    </message>
+    <message>
+        <source>Routing and API keys</source>
+        <translation>Itinéraires et clés API</translation>
+    </message>
+    <message>
+        <source>HERE API key</source>
+        <translation>Clé API HERE</translation>
+    </message>
+    <message>
+        <source>Paste your key</source>
+        <translation>Collez votre clé</translation>
+    </message>
+    <message>
+        <source>Save key</source>
+        <translation>Enregistrer la clé</translation>
+    </message>
+    <message>
+        <source>Test key</source>
+        <translation>Tester la clé</translation>
+    </message>
+    <message>
+        <source>Driving route provider</source>
+        <translation>Fournisseur d’itinéraires routiers</translation>
+    </message>
+    <message>
+        <source>HERE</source>
+        <translation>HERE</translation>
+    </message>
+    <message>
+        <source>TomTom</source>
+        <translation>TomTom</translation>
+    </message>
+    <message>
+        <source>TomTom API key</source>
+        <translation>Clé API TomTom</translation>
+    </message>
+    <message>
+        <source>Save TomTom key</source>
+        <translation>Enregistrer la clé TomTom</translation>
+    </message>
+    <message>
+        <source>Entered: %1 characters. Saved: %2 characters.</source>
+        <translation>Saisie : %1 caractères. Enregistrée : %2 caractères.</translation>
+    </message>
+    <message>
+        <source>TomTom is experimental: driving routes only. HERE remains in use for search and public transport. Country-specific toll avoidance is not available with TomTom.</source>
+        <translation>TomTom est expérimental : itinéraires routiers uniquement. HERE reste utilisé pour la recherche et les transports publics. L’évitement des péages par pays n’est pas disponible avec TomTom.</translation>
+    </message>
+    <message>
+        <source>API usage</source>
+        <translation>Utilisation des API</translation>
+    </message>
+    <message>
+        <source>Month: %1 (UTC)</source>
+        <translation>Mois : %1 (UTC)</translation>
+    </message>
+    <message>
+        <source>HERE search</source>
+        <translation>Recherche HERE</translation>
+    </message>
+    <message>
+        <source>HERE road routing</source>
+        <translation>Itinéraires routiers HERE</translation>
+    </message>
+    <message>
+        <source>HERE public transport</source>
+        <translation>Transports publics HERE</translation>
+    </message>
+    <message>
+        <source>HERE other</source>
+        <translation>Autres requêtes HERE</translation>
+    </message>
+    <message>
+        <source>TomTom routing</source>
+        <translation>Itinéraires TomTom</translation>
+    </message>
+    <message>
+        <source>TomTom other</source>
+        <translation>Autres requêtes TomTom</translation>
+    </message>
+    <message>
+        <source>Valhalla routing</source>
+        <translation>Itinéraires Valhalla</translation>
+    </message>
+    <message>
+        <source>Counts requests attempted by Ahead on this device, including failures and retries. Map and traffic tiles are not counted. Provider billing totals and quotas may differ; check your provider dashboard.</source>
+        <translation>Compte les requêtes tentées sur cet appareil, y compris les échecs et les nouvelles tentatives. Les tuiles de carte et de trafic sont exclues. Les quotas et la facturation peuvent différer ; consultez le tableau de bord du fournisseur.</translation>
+    </message>
+    <message>
+        <source>Maps and appearance</source>
+        <translation>Cartes et apparence</translation>
+    </message>
+    <message>
+        <source>Map provider</source>
+        <translation>Fournisseur de cartes</translation>
+    </message>
+    <message>
+        <source>OpenFreeMap</source>
+        <translation>OpenFreeMap</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automatique</translation>
+    </message>
+    <message>
+        <source>Vector map label density</source>
+        <translation>Densité des libellés de la carte vectorielle</translation>
+    </message>
+    <message>
+        <source>Minimal</source>
+        <translation>Minimale</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normale</translation>
+    </message>
+    <message>
+        <source>Detailed</source>
+        <translation>Détaillée</translation>
+    </message>
+    <message>
+        <source>OpenFreeMap uses free vector tiles. Minimal reduces repeated road labels and hides points of interest. Traffic uses the selected driving provider and its API key. Automatic uses HERE in flat view and OpenFreeMap in 3D.</source>
+        <translation>OpenFreeMap utilise des tuiles vectorielles libres. Le mode minimal réduit les noms de rues répétés et masque les points d’intérêt. Le trafic utilise le fournisseur routier choisi et sa clé API. Le mode automatique utilise HERE en 2D et OpenFreeMap en 3D.</translation>
+    </message>
+    <message>
+        <source>Traffic (TomTom)</source>
+        <translation>Trafic (TomTom)</translation>
+    </message>
+    <message>
+        <source>Traffic (HERE)</source>
+        <translation>Trafic (HERE)</translation>
+    </message>
+    <message>
+        <source>Show live traffic on the map using the selected driving provider.</source>
+        <translation>Afficher le trafic en direct du fournisseur routier choisi.</translation>
+    </message>
+    <message>
+        <source>Map theme (day or night)</source>
+        <translation>Thème de carte (jour ou nuit)</translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation>Auto</translation>
+    </message>
+    <message>
+        <source>Day</source>
+        <translation>Jour</translation>
+    </message>
+    <message>
+        <source>Night</source>
+        <translation>Nuit</translation>
+    </message>
+    <message>
+        <source>Units</source>
+        <translation>Unités</translation>
+    </message>
+    <message>
+        <source>Metric</source>
+        <translation>Métriques</translation>
+    </message>
+    <message>
+        <source>Imperial</source>
+        <translation>Impériales</translation>
+    </message>
+    <message>
+        <source>Navigation</source>
+        <translation>Navigation</translation>
+    </message>
+    <message>
+        <source>Faster routes (HERE &amp; TomTom)</source>
+        <translation>Itinéraires plus rapides (HERE et TomTom)</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Désactivé</translation>
+    </message>
+    <message>
+        <source>Offer faster route</source>
+        <translation>Proposer un itinéraire plus rapide</translation>
+    </message>
+    <message>
+        <source>3D view while driving</source>
+        <translation>Vue 3D en conduite</translation>
+    </message>
+    <message>
+        <source>Tilted map with 3D buildings</source>
+        <translation>Carte inclinée avec bâtiments 3D</translation>
+    </message>
+    <message>
+        <source>Journey bar</source>
+        <translation>Barre de trajet</translation>
+    </message>
+    <message>
+        <source>Show route progress and upcoming congestion on the right of the map.</source>
+        <translation>Afficher la progression et les embouteillages à venir à droite de la carte.</translation>
+    </message>
+    <message>
+        <source>Vibrate on navigation prompts</source>
+        <translation>Vibrer lors des instructions</translation>
+    </message>
+    <message>
+        <source>Spoken navigation</source>
+        <translation>Guidage vocal</translation>
+    </message>
+    <message>
+        <source>Built-in offline PicoTTS voice guidance</source>
+        <translation>Guidage vocal PicoTTS hors ligne intégré</translation>
+    </message>
+    <message>
+        <source>Bundled PicoTTS voice resources are unavailable in this build.</source>
+        <translation>Les voix PicoTTS ne sont pas disponibles dans cette version.</translation>
+    </message>
+    <message>
+        <source>Test navigation voice</source>
+        <translation>Tester la voix de navigation</translation>
+    </message>
+    <message>
+        <source>Turn left in two hundred metres.</source>
+        <translation>Tournez à gauche dans deux cents mètres.</translation>
+    </message>
+    <message>
+        <source>Warnings while driving</source>
+        <translation>Alertes en conduite</translation>
+    </message>
+    <message>
+        <source>Show the speed limit of the road</source>
+        <translation>Afficher la limitation de vitesse</translation>
+    </message>
+    <message>
+        <source>Overspeed warning</source>
+        <translation>Alerte de survitesse</translation>
+    </message>
+    <message>
+        <source>Turns the speed limit sign red at 3 mph or 5 km/h above the limit.</source>
+        <translation>Le panneau devient rouge à 3 mph ou 5 km/h au-dessus de la limite.</translation>
+    </message>
+    <message>
+        <source>Overspeed warning sound</source>
+        <translation>Son d’alerte de survitesse</translation>
+    </message>
+    <message>
+        <source>Speed camera alerts</source>
+        <translation>Alertes radars</translation>
+    </message>
+    <message>
+        <source>Warning about speed cameras while driving is banned in some countries, for example Germany and Switzerland. You are responsible for using this lawfully. Warnings come from OpenStreetMap data and can be incomplete.</source>
+        <translation>Les alertes radars en conduite sont interdites dans certains pays, notamment en Allemagne et en Suisse. Vous êtes responsable de leur utilisation légale. Les données OpenStreetMap peuvent être incomplètes.</translation>
+    </message>
+    <message>
+        <source>Speed limits &amp; camera data</source>
+        <translation>Limitations et données radars</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n country downloaded</source>
+        <translation><numerusform>%n pays téléchargé</numerusform><numerusform>%n pays téléchargés</numerusform></translation>
+    </message>
+    <message>
+        <source>Download the countries you drive in for offline speed limits and speed camera alerts.</source>
+        <translation>Téléchargez les pays parcourus pour les limitations et alertes radars hors ligne.</translation>
+    </message>
+    <message>
+        <source>Voice warnings</source>
+        <translation>Alertes vocales</translation>
+    </message>
+    <message>
+        <source>Your voice: record a short phrase for each warning. It plays when the sign is ahead, and music is turned down meanwhile.</source>
+        <translation>Votre voix : enregistrez une courte phrase pour chaque alerte. Elle est diffusée à l’approche du panneau, avec réduction du volume de la musique.</translation>
+    </message>
+    <message>
+        <source>Speed camera</source>
+        <translation>Radar</translation>
+    </message>
+    <message>
+        <source>Recording... tap to stop</source>
+        <translation>Enregistrement… toucher pour arrêter</translation>
+    </message>
+    <message>
+        <source>Recorded</source>
+        <translation>Enregistré</translation>
+    </message>
+    <message>
+        <source>Not recorded</source>
+        <translation>Non enregistré</translation>
+    </message>
+</context>
+<context>
+    <name>AppRoot</name>
+    <message>
+        <source>Your location</source>
+        <translation>Votre position</translation>
+    </message>
+    <message>
+        <source>Last known location</source>
+        <translation>Dernière position connue</translation>
+    </message>
+    <message>
+        <source>Waiting for GPS</source>
+        <translation>En attente du GPS</translation>
+    </message>
+    <message>
+        <source>Waiting for GPS before starting navigation.</source>
+        <translation>En attente du GPS avant le guidage.</translation>
+    </message>
+    <message>
+        <source>Waiting for a reliable GPS fix.</source>
+        <translation>En attente d’une position GPS fiable.</translation>
+    </message>
+    <message>
+        <source>Wait for route calculation to finish.</source>
+        <translation>Attendez la fin du calcul de l’itinéraire.</translation>
+    </message>
+    <message>
+        <source>Dropped pin</source>
+        <translation>Repère placé</translation>
+    </message>
+    <message>
+        <source>No speed limit or camera pack for this area. Download a country in Settings.</source>
+        <translation>Aucun pack de limitations ou de radars pour cette zone. Téléchargez un pays dans les paramètres.</translation>
+    </message>
+</context>
+<context>
+    <name>NavigationScreen</name>
+    <message>
+        <source>Faster route available — save %1</source>
+        <translation>Itinéraire plus rapide — gain de %1</translation>
+    </message>
+    <message>
+        <source>Use route</source>
+        <translation>Utiliser l’itinéraire</translation>
+    </message>
+    <message>
+        <source>Keep route</source>
+        <translation>Garder l’itinéraire</translation>
+    </message>
+    <message>
+        <source>Exit %1</source>
+        <translation>Sortie %1</translation>
+    </message>
+    <message>
+        <source>Hurry — %1 departs in %2</source>
+        <translation>Dépêchez-vous — %1 part dans %2</translation>
+    </message>
+    <message>
+        <source>Then</source>
+        <translation>Puis</translation>
+    </message>
+    <message>
+        <source>→ %1</source>
+        <translation>→ %1</translation>
+    </message>
+    <message>
+        <source>Platform %1 · </source>
+        <translation>Quai %1 · </translation>
+    </message>
+    <message>
+        <source>departs %1</source>
+        <translation>départ %1</translation>
+    </message>
+    <message>
+        <source>Missed %1?</source>
+        <translation>%1 manqué ?</translation>
+    </message>
+    <message>
+        <source>Find next connection</source>
+        <translation>Trouver la prochaine correspondance</translation>
+    </message>
+    <message>
+        <source>Get off at the next stop</source>
+        <translation>Descendez au prochain arrêt</translation>
+    </message>
+    <message>
+        <source>1 stop to %1</source>
+        <translation>1 arrêt jusqu’à %1</translation>
+    </message>
+    <message>
+        <source>%1 stops to %2</source>
+        <translation>%1 arrêts jusqu’à %2</translation>
+    </message>
+    <message>
+        <source>Next: %1</source>
+        <translation>Prochain arrêt : %1</translation>
+    </message>
+    <message>
+        <source>Waiting for GPS…</source>
+        <translation>En attente du GPS…</translation>
+    </message>
+    <message>
+        <source>GPS signal lost — waiting for a fix</source>
+        <translation>Signal GPS perdu — attente d’une position</translation>
+    </message>
+    <message>
+        <source>No location yet</source>
+        <translation>Pas encore de position</translation>
+    </message>
+    <message>
+        <source>Accuracy %1 m, too rough</source>
+        <translation>Précision de %1 m, insuffisante</translation>
+    </message>
+    <message>
+        <source>Recalculating…</source>
+        <translation>Recalcul…</translation>
+    </message>
+    <message>
+        <source>Route unavailable — retrying…</source>
+        <translation>Itinéraire indisponible — nouvelle tentative…</translation>
+    </message>
+    <message>
+        <source>Off route — checking…</source>
+        <translation>Hors itinéraire — vérification…</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t start navigation</source>
+        <translation>Impossible de démarrer le guidage</translation>
+    </message>
+    <message>
+        <source>Traffic in %1 %2</source>
+        <translation>Trafic dans %1 %2</translation>
+    </message>
+    <message>
+        <source>mi</source>
+        <translation>mi</translation>
+    </message>
+    <message>
+        <source>km</source>
+        <translation>km</translation>
+    </message>
+    <message>
+        <source>Add this place as a stop?</source>
+        <translation>Ajouter ce lieu comme étape ?</translation>
+    </message>
+    <message>
+        <source>Arrive %1</source>
+        <translation>Arrivée %1</translation>
+    </message>
+    <message>
+        <source>Current delay +%1</source>
+        <translation>Retard actuel +%1</translation>
+    </message>
+    <message>
+        <source>Leg %1 of %2 · </source>
+        <translation>Étape %1 sur %2 · </translation>
+    </message>
+    <message>
+        <source>Via %1 · </source>
+        <translation>Via %1 · </translation>
+    </message>
+    <message>
+        <source>stop</source>
+        <translation>étape</translation>
+    </message>
+    <message>
+        <source>Arrive </source>
+        <translation>Arrivée </translation>
+    </message>
+    <message>
+        <source>You have arrived</source>
+        <translation>Vous êtes arrivé à destination</translation>
+    </message>
+    <message>
+        <source>OK (%1)</source>
+        <translation>OK (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>PlannerScreen</name>
+    <message>
+        <source>Your location</source>
+        <translation>Votre position</translation>
+    </message>
+    <message>
+        <source>Choose destination</source>
+        <translation>Choisir une destination</translation>
+    </message>
+    <message>
+        <source>Provisional route from saved location. Updating when GPS is ready.</source>
+        <translation>Itinéraire provisoire depuis la position enregistrée. Actualisation dès que le GPS est prêt.</translation>
+    </message>
+    <message>
+        <source>Planning…</source>
+        <translation>Calcul…</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t plan this route.</source>
+        <translation>Impossible de calculer cet itinéraire.</translation>
+    </message>
+    <message>
+        <source>No routes found.</source>
+        <translation>Aucun itinéraire trouvé.</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Réessayer</translation>
+    </message>
+    <message>
+        <source>Toll roads on this route</source>
+        <translation>Routes à péage sur cet itinéraire</translation>
+    </message>
+    <message>
+        <source>Avoid tolls in %1</source>
+        <translation>Éviter les péages en %1</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t avoid all tolls in %1.</source>
+        <translation>Impossible d’éviter tous les péages en %1.</translation>
+    </message>
+</context>
+<context>
+    <name>HomeSheet</name>
+    <message>
+        <source>Ahead</source>
+        <translation>Ahead</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Domicile</translation>
+    </message>
+    <message>
+        <source>Work</source>
+        <translation>Travail</translation>
+    </message>
+    <message>
+        <source>Add place</source>
+        <translation>Ajouter un lieu</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Paramètres</translation>
+    </message>
+    <message>
+        <source>About Ahead</source>
+        <translation>À propos d’Ahead</translation>
+    </message>
+    <message>
+        <source>Saved places</source>
+        <translation>Lieux enregistrés</translation>
+    </message>
+    <message>
+        <source>Recent destinations</source>
+        <translation>Destinations récentes</translation>
+    </message>
+</context>
+<context>
+    <name>AboutScreen</name>
+    <message>
+        <source>About Ahead</source>
+        <translation>À propos d’Ahead</translation>
+    </message>
+    <message>
+        <source>Ahead %1 — Public Beta</source>
+        <translation>Ahead %1 — Bêta publique</translation>
+    </message>
+    <message>
+        <source>Open mapping. Flexible routing. Clear guidance.</source>
+        <translation>Cartes ouvertes. Itinéraires flexibles. Guidage clair.</translation>
+    </message>
+    <message>
+        <source>Ahead is an independent, native navigation and multimodal journey planner for Sailfish OS, developed by RevMikeG and based on Driver by defecador. This beta may contain bugs. Always follow road signs and traffic regulations.</source>
+        <translation>Ahead est une application native indépendante de navigation et de planification multimodale pour Sailfish OS, développée par RevMikeG à partir de Driver de defecador. Cette bêta peut contenir des erreurs. Respectez toujours les panneaux et le code de la route.</translation>
+    </message>
+    <message>
+        <source>Data &amp; maps</source>
+        <translation>Données et cartes</translation>
+    </message>
+    <message>
+        <source>HERE routing, transit, search and optional map and traffic tiles © HERE, subject to HERE&apos;s terms and privacy policy. Optional TomTom driving routing and lane guidance © TomTom, subject to TomTom&apos;s terms.</source>
+        <translation>Itinéraires, transports, recherche et tuiles optionnelles © HERE, selon ses conditions et sa politique de confidentialité. Itinéraires routiers et guidage de voie optionnels © TomTom, selon ses conditions.</translation>
+    </message>
+    <message>
+        <source>OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors. The greenest cycling route is calculated by Valhalla (FOSSGIS) from OpenStreetMap data.</source>
+        <translation>Les cartes vectorielles OpenFreeMap utilisent OpenMapTiles et © les contributeurs OpenStreetMap. L’itinéraire cyclable le plus écologique est calculé par Valhalla (FOSSGIS) à partir de données OpenStreetMap.</translation>
+    </message>
+    <message>
+        <source>Downloaded speed-limit and speed camera data use OpenStreetMap data © OpenStreetMap contributors, available under the Open Database License (ODbL).</source>
+        <translation>Les limitations et radars téléchargés utilisent les données © contributeurs OpenStreetMap, sous licence Open Database License (ODbL).</translation>
+    </message>
+    <message>
+        <source>Fonts &amp; icons</source>
+        <translation>Polices et icônes</translation>
+    </message>
+    <message>
+        <source>Navigation signage uses Fira Sans (SIL Open Font License 1.1) by Mozilla / Telefonica. Other text uses Sailfish system typography. Specialist icons use Material Icons (Apache License 2.0) by Google.</source>
+        <translation>La signalisation utilise Fira Sans (SIL Open Font License 1.1) de Mozilla / Telefonica. Les autres textes utilisent la police système Sailfish. Les icônes spécialisées utilisent Material Icons (Apache License 2.0) de Google.</translation>
+    </message>
+    <message>
+        <source>Offline speech &amp; rendering</source>
+        <translation>Voix hors ligne et rendu</translation>
+    </message>
+    <message>
+        <source>Offline voice guidance uses PicoTTS (Apache License 2.0). Map rendering uses Mapbox GL QML 3.2.1 (LGPLv3) and QMapLibre 3.0.0+git2 (BSD-2-Clause), with additional third-party licences. The ARM64 package includes the mapping engine and its licence notices. Corresponding mapping source is available with the GitHub release.</source>
+        <translation>Le guidage vocal hors ligne utilise PicoTTS (Apache License 2.0). Le rendu utilise Mapbox GL QML 3.2.1 (LGPLv3) et QMapLibre 3.0.0+git2 (BSD-2-Clause), avec d’autres licences tierces. Le paquet ARM64 contient le moteur et ses notices. Le code source correspondant est disponible avec la version GitHub.</translation>
+    </message>
+    <message>
+        <source>Licence</source>
+        <translation>Licence</translation>
+    </message>
+    <message>
+        <source>Original Driver: defecador and contributors. Ahead modifications: RevMikeG and contributors. Licensed under GNU GPL v3.0 or later, without warranty.</source>
+        <translation>Driver original : defecador et contributeurs. Modifications Ahead : RevMikeG et contributeurs. Sous GNU GPL v3.0 ou ultérieure, sans garantie.</translation>
+    </message>
+    <message>
+        <source>Downloads, release notes and corresponding source</source>
+        <translation>Téléchargements, notes de version et code source correspondant</translation>
+    </message>
+    <message>
+        <source>Report a bug or suggest an improvement</source>
+        <translation>Signaler un bug ou proposer une amélioration</translation>
+    </message>
+</context>
+<context>
+    <name>FirstRunTerms</name>
+    <message>
+        <source>Welcome to Ahead</source>
+        <translation>Bienvenue dans Ahead</translation>
+    </message>
+    <message>
+        <source>Ahead uses OpenFreeMap and optional HERE and TomTom services. HERE&apos;s terms and privacy policy apply when using your HERE key; TomTom&apos;s terms apply when using your TomTom key.</source>
+        <translation>Ahead utilise OpenFreeMap et, en option, HERE et TomTom. Les conditions et la politique de confidentialité de HERE s’appliquent à sa clé ; les conditions de TomTom s’appliquent à sa clé.</translation>
+    </message>
+    <message>
+        <source>HERE Terms</source>
+        <translation>Conditions HERE</translation>
+    </message>
+    <message>
+        <source>Privacy Policy</source>
+        <translation>Politique de confidentialité</translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation>Continuer</translation>
+    </message>
+</context>
+<context>
+    <name>PlaceCard</name>
+    <message>
+        <source>Directions</source>
+        <translation>Itinéraire</translation>
+    </message>
+    <message>
+        <source>Set as Home</source>
+        <translation>Définir comme domicile</translation>
+    </message>
+    <message>
+        <source>Set as Work</source>
+        <translation>Définir comme travail</translation>
+    </message>
+    <message>
+        <source>Save place</source>
+        <translation>Enregistrer le lieu</translation>
+    </message>
+</context>
+<context>
+    <name>RouteCard</name>
+    <message>
+        <source>Greenest</source>
+        <translation>La plus écologique</translation>
+    </message>
+    <message>
+        <source>Shortest</source>
+        <translation>La plus courte</translation>
+    </message>
+    <message>
+        <source>Fastest</source>
+        <translation>La plus rapide</translation>
+    </message>
+    <message>
+        <source>+%1 min traffic</source>
+        <translation>+%1 min de trafic</translation>
+    </message>
+    <message>
+        <source>arrive </source>
+        <translation>arrivée </translation>
+    </message>
+</context>
+<context>
+    <name>SearchScreen</name>
+    <message>
+        <source>Saved places</source>
+        <translation>Lieux enregistrés</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Domicile</translation>
+    </message>
+    <message>
+        <source>Work</source>
+        <translation>Travail</translation>
+    </message>
+    <message>
+        <source>Recent</source>
+        <translation>Récents</translation>
+    </message>
+</context>
+<context>
+    <name>RouteDetailsScreen</name>
+    <message>
+        <source>arrive </source>
+        <translation>arrivée </translation>
+    </message>
+    <message>
+        <source>Waiting for GPS</source>
+        <translation>En attente du GPS</translation>
+    </message>
+    <message>
+        <source>Start navigation</source>
+        <translation>Démarrer le guidage</translation>
+    </message>
+</context>
+<context>
+    <name>TransitDetailsScreen</name>
+    <message>
+        <source>1 transfer</source>
+        <translation>1 correspondance</translation>
+    </message>
+    <message>
+        <source>%1 transfers</source>
+        <translation>%1 correspondances</translation>
+    </message>
+    <message>
+        <source>→ %1</source>
+        <translation>→ %1</translation>
+    </message>
+    <message>
+        <source>Walk %1</source>
+        <translation>Marcher %1</translation>
+    </message>
+    <message>
+        <source>Hide stops</source>
+        <translation>Masquer les arrêts</translation>
+    </message>
+    <message>
+        <source>%1 stops</source>
+        <translation>%1 arrêts</translation>
+    </message>
+    <message>
+        <source>Waiting for GPS</source>
+        <translation>En attente du GPS</translation>
+    </message>
+    <message>
+        <source>Start navigation</source>
+        <translation>Démarrer le guidage</translation>
+    </message>
+</context>
+<context>
+    <name>TransitRouteCard</name>
+    <message>
+        <source>1 transfer</source>
+        <translation>1 correspondance</translation>
+    </message>
+    <message>
+        <source>%1 transfers</source>
+        <translation>%1 correspondances</translation>
+    </message>
+    <message>
+        <source>walk</source>
+        <translation>à pied</translation>
+    </message>
+</context>
+<context>
+    <name>SignPacksScreen</name>
+    <message>
+        <source>Other</source>
+        <translation>Autres</translation>
+    </message>
+    <message>
+        <source>Speed limits &amp; camera data</source>
+        <translation>Limitations et données radars</translation>
+    </message>
+    <message>
+        <source>Country</source>
+        <translation>Pays</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Rechercher</translation>
+    </message>
+    <message>
+        <source>1 country</source>
+        <translation>1 pays</translation>
+    </message>
+    <message>
+        <source>%1 countries</source>
+        <translation>%1 pays</translation>
+    </message>
+    <message>
+        <source>%1 downloaded</source>
+        <translation>%1 téléchargés</translation>
+    </message>
+    <message>
+        <source>Downloading... %1%</source>
+        <translation>Téléchargement… %1 %</translation>
+    </message>
+    <message>
+        <source>Downloaded - update available</source>
+        <translation>Téléchargé – mise à jour disponible</translation>
+    </message>
+    <message>
+        <source>Downloaded</source>
+        <translation>Téléchargé</translation>
+    </message>
+    <message>
+        <source>Speed limit and speed camera data (c) OpenStreetMap contributors, ODbL. Downloaded packs work offline.</source>
+        <translation>Données de limitations et radars © contributeurs OpenStreetMap, ODbL. Les packs téléchargés fonctionnent hors ligne.</translation>
+    </message>
+</context>
+<context>
+    <name>LayersSheet</name>
+    <message>
+        <source>Map appearance</source>
+        <translation>Apparence de la carte</translation>
+    </message>
+    <message>
+        <source>Traffic (TomTom)</source>
+        <translation>Trafic (TomTom)</translation>
+    </message>
+    <message>
+        <source>Traffic (HERE)</source>
+        <translation>Trafic (HERE)</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Thème</translation>
+    </message>
+    <message>
+        <source>Auto</source>
+        <translation>Auto</translation>
+    </message>
+    <message>
+        <source>Day</source>
+        <translation>Jour</translation>
+    </message>
+    <message>
+        <source>Night</source>
+        <translation>Nuit</translation>
+    </message>
+</context>
+<context>
+    <name>MapView</name>
+    <message>
+        <source>Map unavailable — check your connection or reinstall Ahead</source>
+        <translation>Carte indisponible — vérifiez la connexion ou réinstallez Ahead</translation>
+    </message>
+</context>
+<context>
+    <name>ModeTabs</name>
+    <message>
+        <source>Drive</source>
+        <translation>Voiture</translation>
+    </message>
+    <message>
+        <source>Transit</source>
+        <translation>Transports</translation>
+    </message>
+    <message>
+        <source>Walk</source>
+        <translation>À pied</translation>
+    </message>
+    <message>
+        <source>Cycle</source>
+        <translation>Vélo</translation>
+    </message>
+    <message>
+        <source>…</source>
+        <translation>…</translation>
+    </message>
+    <message>
+        <source>!</source>
+        <translation>!</translation>
+    </message>
+</context>
+<context>
+    <name>SearchPill</name>
+    <message>
+        <source>Where to?</source>
+        <translation>Où aller ?</translation>
+    </message>
+</context>
+<context>
+    <name>RoadAlertChip</name>
+    <message>
+        <source>Speed camera</source>
+        <translation>Radar</translation>
+    </message>
+</context>
+<context>
+    <name>CoverPage</name>
+    <message>
+        <source>Arrive </source>
+        <translation>Arrivée </translation>
+    </message>
+    <message>
+        <source>Waiting for GPS…</source>
+        <translation>En attente du GPS…</translation>
+    </message>
+    <message>
+        <source>Get off next</source>
+        <translation>Descendre au prochain arrêt</translation>
+    </message>
+    <message>
+        <source>%1 stops</source>
+        <translation>%1 arrêts</translation>
+    </message>
+</context>
+<context>
+    <name>Fmt</name>
+    <message>
+        <source>on time</source>
+        <translation>à l’heure</translation>
+    </message>
+    <message>
+        <source>Drive</source>
+        <translation>Voiture</translation>
+    </message>
+    <message>
+        <source>Transit</source>
+        <translation>Transports</translation>
+    </message>
+    <message>
+        <source>Walk</source>
+        <translation>À pied</translation>
+    </message>
+    <message>
+        <source>Bike</source>
+        <translation>Vélo</translation>
+    </message>
+    <message>
+        <source>Train</source>
+        <translation>Train</translation>
+    </message>
+    <message>
+        <source>Tram</source>
+        <translation>Tramway</translation>
+    </message>
+    <message>
+        <source>Subway</source>
+        <translation>Métro</translation>
+    </message>
+    <message>
+        <source>Bus</source>
+        <translation>Bus</translation>
+    </message>
+    <message>
+        <source>Ferry</source>
+        <translation>Ferry</translation>
+    </message>
+</context>
+<context>
+    <name>HereClient</name>
+    <message>
+        <source>Request timed out</source>
+        <translation>Délai de requête dépassé</translation>
+    </message>
+    <message>
+        <source>No connection</source>
+        <translation>Pas de connexion</translation>
+    </message>
+    <message>
+        <source>HERE rejected the API key. Check it in Settings and that it has access to this service.</source>
+        <translation>HERE a refusé la clé API. Vérifiez-la dans les paramètres et vérifiez son accès au service.</translation>
+    </message>
+    <message>
+        <source>HERE rate limit reached. Try again shortly.</source>
+        <translation>Limite HERE atteinte. Réessayez dans un instant.</translation>
+    </message>
+    <message>
+        <source>TomTom request failed (HTTP %1). Check your key and service access.</source>
+        <translation>Échec de la requête TomTom (HTTP %1). Vérifiez la clé et l’accès au service.</translation>
+    </message>
+</context>
+<context>
+    <name>Navigator</name>
+    <message>
+        <source>Stop: %1</source>
+        <translation>Étape : %1</translation>
+    </message>
+    <message>
+        <source>Stop reached</source>
+        <translation>Étape atteinte</translation>
+    </message>
+    <message>
+        <source>Stop reached: %1</source>
+        <translation>Étape atteinte : %1</translation>
+    </message>
+    <message>
+        <source>You have arrived</source>
+        <translation>Vous êtes arrivé à destination</translation>
+    </message>
+    <message>
+        <source>Recalculating route…</source>
+        <translation>Recalcul de l’itinéraire…</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t add the stop</source>
+        <translation>Impossible d’ajouter l’étape</translation>
+    </message>
+    <message>
+        <source>Stop added</source>
+        <translation>Étape ajoutée</translation>
+    </message>
+    <message>
+        <source>Route updated</source>
+        <translation>Itinéraire actualisé</translation>
+    </message>
+    <message>
+        <source>Arrive</source>
+        <translation>Arriver</translation>
+    </message>
+    <message>
+        <source>Arrive at %1</source>
+        <translation>Arrivée à %1</translation>
+    </message>
+    <message>
+        <source>Boarded %1</source>
+        <translation>À bord de %1</translation>
+    </message>
+    <message>
+        <source>Get off at the next stop</source>
+        <translation>Descendez au prochain arrêt</translation>
+    </message>
+    <message>
+        <source>Get off now</source>
+        <translation>Descendez maintenant</translation>
+    </message>
+    <message>
+        <source>Missed %1? Find the next connection.</source>
+        <translation>%1 manqué ? Trouvez la prochaine correspondance.</translation>
+    </message>
+</context>
+<context>
+    <name>TripPlanner</name>
+    <message>
+        <source>Waiting for GPS. You can also choose a starting point manually.</source>
+        <translation>En attente du GPS. Vous pouvez aussi choisir un point de départ manuellement.</translation>
+    </message>
+    <message>
+        <source>Add your TomTom API key in Settings to plan driving routes.</source>
+        <translation>Ajoutez votre clé API TomTom dans les paramètres pour calculer des itinéraires routiers.</translation>
+    </message>
+    <message>
+        <source>Add your HERE API key in Settings to plan routes.</source>
+        <translation>Ajoutez votre clé API HERE dans les paramètres pour calculer des itinéraires.</translation>
+    </message>
+    <message>
+        <source>TomTom returned no usable driving route.</source>
+        <translation>TomTom n’a fourni aucun itinéraire routier utilisable.</translation>
+    </message>
+</context>
+<context>
+    <name>SearchController</name>
+    <message>
+        <source>Add your HERE API key in Settings to search.</source>
+        <translation>Ajoutez votre clé API HERE dans les paramètres pour effectuer une recherche.</translation>
+    </message>
+    <message>
+        <source>Add your HERE API key in Settings to look up places.</source>
+        <translation>Ajoutez votre clé API HERE dans les paramètres pour rechercher des lieux.</translation>
+    </message>
+    <message>
+        <source>Dropped pin</source>
+        <translation>Repère placé</translation>
+    </message>
+    <message>
+        <source>Enter a key first.</source>
+        <translation>Saisissez d’abord une clé.</translation>
+    </message>
+    <message>
+        <source>Key works.</source>
+        <translation>La clé fonctionne.</translation>
+    </message>
+</context>
+<context>
+    <name>SignPacks</name>
+    <message>
+        <source>No sign data has been published yet</source>
+        <translation>Aucune donnée de signalisation publiée</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t load the country list. Check your connection.</source>
+        <translation>Impossible de charger la liste des pays. Vérifiez la connexion.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t save the file.</source>
+        <translation>Impossible d’enregistrer le fichier.</translation>
+    </message>
+    <message>
+        <source>Download failed. Check your connection.</source>
+        <translation>Échec du téléchargement. Vérifiez la connexion.</translation>
+    </message>
+    <message>
+        <source>The downloaded file was damaged. Try again.</source>
+        <translation>Le fichier téléchargé est endommagé. Réessayez.</translation>
+    </message>
+</context>
+<context>
+    <name>VoiceClips</name>
+    <message>
+        <source>Microphone access was denied.</source>
+        <translation>Accès au microphone refusé.</translation>
+    </message>
+    <message>
+        <source>Microphone access is off. Turn it on for Ahead in the system settings.</source>
+        <translation>Le microphone est désactivé. Autorisez-le pour Ahead dans les paramètres système.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t start recording.</source>
+        <translation>Impossible de démarrer l’enregistrement.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Rien n’a été enregistré.</translation>
+    </message>
+</context>
+</TS>

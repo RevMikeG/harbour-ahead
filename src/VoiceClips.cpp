@@ -101,7 +101,7 @@ void VoiceClips::startRecording(const QString &kind)
         });
         break;
     default:
-        emit error(tr("Microphone access is off. Turn it on for Driver in the system settings."));
+        emit error(tr("Microphone access is off. Turn it on for Ahead in the system settings."));
         break;
     }
 }

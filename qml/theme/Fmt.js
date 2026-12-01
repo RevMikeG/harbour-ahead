@@ -37,7 +37,7 @@ function distance(meters, units) {
 function delayText(delaySeconds) {
     if (delaySeconds === undefined || delaySeconds === null || delaySeconds < 0)
         return "";
-    if (delaySeconds < 60) return "on time";
+    if (delaySeconds < 60) return qsTranslate("Fmt", "on time");
     return "+" + Math.round(delaySeconds / 60) + " min";
 }
 
@@ -47,10 +47,10 @@ function isLate(delaySeconds) {
 
 function modeLabel(mode) {
     switch (mode) {
-    case "car": return "Drive";
-    case "transit": return "Transit";
-    case "pedestrian": return "Walk";
-    case "bicycle": return "Bike";
+    case "car": return qsTranslate("Fmt", "Drive");
+    case "transit": return qsTranslate("Fmt", "Transit");
+    case "pedestrian": return qsTranslate("Fmt", "Walk");
+    case "bicycle": return qsTranslate("Fmt", "Bike");
     default: return mode || "";
     }
 }
@@ -71,13 +71,13 @@ function transitLabel(transportMode) {
     case "intercityTrain":
     case "regionalTrain":
     case "cityTrain":
-    case "railShuttle": return "Train";
-    case "lightRail": return "Tram";
-    case "subway": return "Subway";
+    case "railShuttle": return qsTranslate("Fmt", "Train");
+    case "lightRail": return qsTranslate("Fmt", "Tram");
+    case "subway": return qsTranslate("Fmt", "Subway");
     case "bus":
-    case "busRapid": return "Bus";
-    case "ferry": return "Ferry";
-    default: return "Transit";
+    case "busRapid": return qsTranslate("Fmt", "Bus");
+    case "ferry": return qsTranslate("Fmt", "Ferry");
+    default: return qsTranslate("Fmt", "Transit");
     }
 }
 

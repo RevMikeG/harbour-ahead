@@ -5,11 +5,7 @@
 #include <QGeoCoordinate>
 #include <QStandardPaths>
 
-#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
-static const Qt::SplitBehaviorFlags SkipEmpty = Qt::SkipEmptyParts;
-#else
-static const QString::SplitBehavior SkipEmpty = QString::SkipEmptyParts;
-#endif
+#include <QStringList>
 
 // Stored under ~/.config/io.github.RevMikeG/Ahead/ which the Sailjail sandbox allows.
 AppSettings::AppSettings(QObject *parent)
@@ -17,6 +13,7 @@ AppSettings::AppSettings(QObject *parent)
     , m_s(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + QStringLiteral("/settings.conf"),
           QSettings::IniFormat)
 {
+    m_language = resolveLanguage(languagePreference(), QLocale::system().name());
     const QVariantMap saved = lastLocation();
     if (!saved.isEmpty())
         m_daylightLocation = QGeoCoordinate(saved.value(QStringLiteral("lat")).toDouble(),
@@ -368,19 +365,33 @@ void AppSettings::setTermsAccepted(bool a)
     emit termsAcceptedChanged();
 }
 
-QString AppSettings::lang() const
+QString AppSettings::resolveLanguage(const QString &preference, const QString &systemLocale)
 {
-    // HERE's tile API requires lang to match ^[a-z]{2}(-[A-Za-z]{1,4})?$ exactly.
-    // QLocale::system().name() can return locales with a script subtag
-    // (e.g. "zh_Hans_CN"), which has too many parts to match that pattern,
-    // so only the language and the first following subtag are kept.
-    QString l = QLocale::system().name();
-    l.replace(QLatin1Char('_'), QLatin1Char('-'));
-    const QStringList parts = l.split(QLatin1Char('-'), SkipEmpty);
-    const QString language = parts.value(0).toLower();
-    if (language.length() != 2)
-        return QStringLiteral("en-GB");
-    if (parts.size() > 1 && parts.at(1).length() >= 1 && parts.at(1).length() <= 4)
-        return language + QLatin1Char('-') + parts.at(1);
-    return language;
+    const QString raw = preference == QStringLiteral("system") ? systemLocale : preference;
+    const QString locale = QString(raw).replace(QLatin1Char('_'), QLatin1Char('-')).toLower();
+    const QString base = locale.section(QLatin1Char('-'), 0, 0);
+    if (locale == QStringLiteral("en-us")) return QStringLiteral("en-US");
+    if (base == QStringLiteral("de")) return QStringLiteral("de-DE");
+    if (base == QStringLiteral("fr")) return QStringLiteral("fr-FR");
+    if (base == QStringLiteral("es")) return QStringLiteral("es-ES");
+    if (base == QStringLiteral("it")) return QStringLiteral("it-IT");
+    return QStringLiteral("en-GB");
+}
+
+QString AppSettings::languagePreference() const
+{
+    const QString value = m_s.value(QStringLiteral("ui/language"), QStringLiteral("system")).toString();
+    const QStringList allowed = { QStringLiteral("system"), QStringLiteral("en-GB"), QStringLiteral("en-US"),
+        QStringLiteral("de-DE"), QStringLiteral("fr-FR"), QStringLiteral("es-ES"), QStringLiteral("it-IT") };
+    return allowed.contains(value) ? value : QStringLiteral("system");
+}
+
+void AppSettings::setLanguagePreference(const QString &value)
+{
+    const QStringList allowed = { QStringLiteral("system"), QStringLiteral("en-GB"), QStringLiteral("en-US"),
+        QStringLiteral("de-DE"), QStringLiteral("fr-FR"), QStringLiteral("es-ES"), QStringLiteral("it-IT") };
+    if (!allowed.contains(value) || value == languagePreference()) return;
+    m_s.setValue(QStringLiteral("ui/language"), value);
+    m_s.sync();
+    emit languagePreferenceChanged();
 }

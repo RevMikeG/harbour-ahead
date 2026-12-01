@@ -37,6 +37,7 @@ class AppSettings : public QObject
     Q_PROPERTY(QVariantList savedPlaces READ savedPlaces NOTIFY savedPlacesChanged)
     Q_PROPERTY(bool termsAccepted READ termsAccepted WRITE setTermsAccepted NOTIFY termsAcceptedChanged)
     Q_PROPERTY(QString lang READ lang CONSTANT)
+    Q_PROPERTY(QString languagePreference READ languagePreference WRITE setLanguagePreference NOTIFY languagePreferenceChanged)
     Q_PROPERTY(QString trafficReroute READ trafficReroute WRITE setTrafficReroute NOTIFY trafficRerouteChanged)
     Q_PROPERTY(QVariantMap apiUsage READ apiUsage NOTIFY apiUsageChanged)
     Q_PROPERTY(QString apiUsageMonth READ apiUsageMonth NOTIFY apiUsageChanged)
@@ -88,7 +89,10 @@ public:
     QVariantList savedPlaces() const;
     bool termsAccepted() const;
     void setTermsAccepted(bool a);
-    QString lang() const;
+    QString lang() const { return m_language; }
+    QString languagePreference() const;
+    void setLanguagePreference(const QString &value);
+    static QString resolveLanguage(const QString &preference, const QString &systemLocale);
     QString trafficReroute() const;
     void setTrafficReroute(const QString &value);
     QVariantMap apiUsage() const;
@@ -129,10 +133,12 @@ signals:
     void recentsChanged();
     void savedPlacesChanged();
     void termsAcceptedChanged();
+    void languagePreferenceChanged();
 
 private:
     void updateDaylight();
     QSettings m_s;
+    QString m_language;
     QTimer m_daylightTimer;
     QGeoCoordinate m_daylightLocation;
     bool m_daylight = true;

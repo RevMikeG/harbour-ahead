@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QColor>
 #include <QLocale>
+#include <QTranslator>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -74,9 +75,17 @@ int main(int argc, char *argv[])
     // Keep specialist navigation icons; use the Sailfish system font for other text.
     QFontDatabase::addApplicationFont(SailfishApp::pathTo(QStringLiteral("assets/fonts/MaterialIconsRound-Regular.otf")).toLocalFile());
 
-    QQuickView *view = SailfishApp::createView();
-
     AppSettings settings;
+    QTranslator translator;
+    const QString language = settings.lang().left(2);
+    const QString translationDir = SailfishApp::pathTo(QStringLiteral("translations")).toLocalFile();
+    if (language != QStringLiteral("en")) {
+        if (translator.load(QStringLiteral("harbour-ahead_") + language, translationDir))
+            app->installTranslator(&translator);
+        else
+            qWarning("Ahead: translation catalogue could not be loaded for %s", qPrintable(language));
+    }
+    QQuickView *view = SailfishApp::createView();
     HereClient client;
     client.setUsageSettings(&settings);
     if (fixtures)

@@ -51,6 +51,30 @@ Item {
                 }
             }
 
+            Silica.SectionHeader { text: qsTr("Language") }
+            Silica.ComboBox {
+                width: parent.width
+                label: qsTr("Interface and voice language")
+                currentIndex: ["system", "en-GB", "en-US", "de-DE", "fr-FR", "es-ES", "it-IT"].indexOf(AppSettings.languagePreference)
+                menu: Silica.ContextMenu {
+                    Silica.MenuItem { text: qsTr("System language"); onClicked: AppSettings.languagePreference = "system" }
+                    Silica.MenuItem { text: "English (UK)"; onClicked: AppSettings.languagePreference = "en-GB" }
+                    Silica.MenuItem { text: "English (US)"; onClicked: AppSettings.languagePreference = "en-US" }
+                    Silica.MenuItem { text: "Deutsch"; onClicked: AppSettings.languagePreference = "de-DE" }
+                    Silica.MenuItem { text: "Français"; onClicked: AppSettings.languagePreference = "fr-FR" }
+                    Silica.MenuItem { text: "Español"; onClicked: AppSettings.languagePreference = "es-ES" }
+                    Silica.MenuItem { text: "Italiano"; onClicked: AppSettings.languagePreference = "it-IT" }
+                }
+            }
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.WordWrap
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                color: Silica.Theme.secondaryColor
+                text: qsTr("Close and reopen Ahead to apply the selected language. This also changes the navigation voice and routing language.")
+            }
+
             Silica.SectionHeader { text: qsTr("Routing and API keys") }
 
             Silica.TextField {

@@ -722,7 +722,7 @@ Item {
                 wrapMode: Text.WordWrap
                 variant: "subtitle"
                 color: M.inkMuted
-                text: qsTr("Map unavailable — install mapboxgl-qml from Chum")
+                text: qsTr("Map unavailable — check your connection or reinstall Ahead")
             }
         }
     }

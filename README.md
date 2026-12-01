@@ -79,6 +79,10 @@ The ARM64 beta RPM is designed to include its own Mapbox GL QML and QMapLibre ma
 4. Select your map provider, label density, theme and units.
 5. Tap **Search** to browse a destination or **Plan Route** to go directly to route planning. Choose a route and start navigation.
 
+### Language
+
+In Settings, select System language, English (UK), English (US), Deutsch, Français, Español or Italiano. Close and reopen Ahead to apply the choice. The selected language also controls offline voice synthesis and routing requests. Unsupported system languages fall back to British English. Map labels and provider-supplied text depend on their data sources. Translations are under beta review.
+
 ### HERE API key
 
 Create an account at the [HERE developer portal](https://developer.here.com/) and obtain an API key with access to the services you intend to use. Enter it in Ahead's settings.
@@ -184,19 +188,19 @@ Before building ARM64, prepare the private mapping bundle using [`tools/prepare-
 ```bash
 bash tools/prepare-private-map.sh
 sfdk -c target=SailfishOS-5.1.0.11-aarch64 build
-sfdk check RPMS/harbour-ahead-0.9.4-1.aarch64.rpm
+sfdk check RPMS/harbour-ahead-0.9.4-2.aarch64.rpm
 ```
 
 The RPM spec runs the C++ test suite during packaging. Expected development RPM for version 0.9.4:
 
 ```text
-RPMS/harbour-ahead-0.9.4-1.aarch64.rpm
+RPMS/harbour-ahead-0.9.4-2.aarch64.rpm
 ```
 
 Copy the RPM to your Sailfish device and install as a developer:
 
 ```bash
-devel-su rpm -Uvh --replacepkgs ~/Downloads/harbour-ahead-0.9.4-1.aarch64.rpm
+devel-su rpm -Uvh --replacepkgs ~/Downloads/harbour-ahead-0.9.4-2.aarch64.rpm
 ```
 
 A separate fixtures RPM is generated for UI development and is not required for ordinary navigation. The preceding build passed Harbour validation, with deprecated OpenSSL 1.1 and private-library rpmlint warnings/errors treated as non-fatal by the SDK. The new beta RPM must be rebuilt and checked before publication. Store approval is not implied.
@@ -214,10 +218,10 @@ Fixture mode is intended for UI and regression testing, not for real journeys.
 
 - **0.9.2:** first public beta for ARM64.
 - **0.9.3:** display blanking fix and improved journey bar colours; continued road testing.
-- **0.9.4:** development in progress; correct application version reporting.
+- **0.9.4:** development in progress; correct application version reporting and multilingual interface/voice settings.
 - **Future enhancement:** independent speed-limit and camera datasets.
 - **1.0.0:** first stable public release, subject to wider road testing, service and licence review, store submission and architecture compatibility testing.
-- **1.1 target:** live public transport information, including real-time departures, arrivals and delays where supported by available data feeds.
+- **1.1 target:** live public transport information, including real-time departures, arrivals and delays where supported by available data feeds, and an adapted landscape navigation interface.
 - **1.2 target:** downloadable regional OpenStreetMap-based maps for offline viewing, with local storage management, updates and an offline-map indicator. Download infrastructure and tile licensing must be suitable for bulk/offline use; the public OpenFreeMap endpoint must not be assumed to support bulk downloads.
 - **2.0 target:** full offline driving routing and off-route recalculation using downloadable regional data and an on-device routing engine. Retain HERE and TomTom as optional online providers for live traffic and connected navigation. Offline destination search is also a goal, subject to storage and engine feasibility.
 

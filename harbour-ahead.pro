@@ -72,4 +72,8 @@ INSTALLS += fixtures
 SAILFISHAPP_ICONS = 86x86 108x108 128x128 172x172
 
 CONFIG += sailfishapp_i18n
-TRANSLATIONS += translations/harbour-ahead.ts
+TRANSLATIONS += translations/harbour-ahead.ts \
+    translations/harbour-ahead_de.ts \
+    translations/harbour-ahead_fr.ts \
+    translations/harbour-ahead_es.ts \
+    translations/harbour-ahead_it.ts

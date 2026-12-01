@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.4
-Release:    1
+Release:    2
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -63,6 +63,10 @@ grep -Fx 'VERSION = %{version}' harbour-ahead.pro
 %install
 %qmake5_install
 
+for lang in de fr es it; do
+    test -s "%{buildroot}%{_datadir}/%{name}/translations/harbour-ahead_$lang.qm" || exit 1
+done
+
 %ifarch aarch64
 # Fail rather than produce an RPM missing its private map renderer.
 install -Dm 0644 private-map/lib/libQMapLibre.so.3 %{buildroot}%{_datadir}/%{name}/lib/libQMapLibre.so.3
@@ -112,6 +116,10 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.4-2
+- Add persistent interface and navigation language preference, applied at restart.
+- Add German, French, Spanish and Italian translation catalogues.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.4-1
 - Start 0.9.4 development; remove stale compile-time version fallback.
 - Check runtime version metadata against RPM version during every build.

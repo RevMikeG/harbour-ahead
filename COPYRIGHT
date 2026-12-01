@@ -8,8 +8,8 @@ to the extent of their respective copyrightable contributions.
 https://github.com/RevMikeG/harbour-ahead
 
 Ahead is a modified fork of Driver. Modifications made in 2026 include
-routing, navigation guidance, map styling, application identity and
-Sailfish OS packaging. See the Git history for dates and individual
+routing, navigation guidance, map styling, application identity,
+offline speech integration and Sailfish OS packaging. See the Git history for dates and individual
 contributions. Original copyright and attribution notices are retained.
 
 The application is licensed under the GNU General Public License,
@@ -19,5 +19,7 @@ warranty, as described in that licence.
 
 Third-party fonts, icons, data, services and dependencies remain subject
 to their respective licences and terms. See README.md and the licence
-notices in assets/fonts/ for further information. This notice does not
+notices in assets/fonts/ and third_party/picotts/ for further information.
+The private mapping bundle has separate upstream licence obligations;
+see the README before distributing a bundled binary. This notice does not
 assert copyright over third-party materials or grant rights to their data.

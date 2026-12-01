@@ -48,7 +48,7 @@ Item {
                 MText {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: qsTr("Ahead is an independent navigation and trip planner for Sailfish OS. Version %1. Based on Driver by defecador.").arg(AppTools.appVersion)
+                    text: qsTr("Ahead is an independent navigation and trip planner for Sailfish OS. Version %1 (public beta). Based on Driver by defecador.").arg(AppTools.appVersion)
                 }
 
                 MText { variant: "subtitle"; text: qsTr("Data & maps") }
@@ -69,7 +69,7 @@ Item {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     color: M.inkMuted
-                    text: qsTr("Stop sign, give-way sign and speed camera warnings use OpenStreetMap data © OpenStreetMap contributors, available under the Open Database License (ODbL).")
+                    text: qsTr("Downloaded speed-limit and speed camera data use OpenStreetMap data © OpenStreetMap contributors, available under the Open Database License (ODbL).")
                 }
 
                 MText { variant: "subtitle"; text: qsTr("Fonts & icons") }
@@ -77,7 +77,15 @@ Item {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     color: M.inkMuted
-                    text: qsTr("Fira Sans (SIL Open Font License 1.1) by Mozilla / Telefonica. Material Symbols (Apache License 2.0) by Google.")
+                    text: qsTr("Navigation signage uses Fira Sans (SIL Open Font License 1.1) by Mozilla / Telefonica. Other text uses Sailfish system typography. Specialist icons use Material Icons (Apache License 2.0) by Google.")
+                }
+
+                MText { variant: "subtitle"; text: qsTr("Offline speech & rendering") }
+                MText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: M.inkMuted
+                    text: qsTr("Offline voice guidance uses PicoTTS (Apache License 2.0). Map rendering uses Mapbox GL QML and QMapLibre / MapLibre GL Native.")
                 }
 
                 MText { variant: "subtitle"; text: qsTr("License") }

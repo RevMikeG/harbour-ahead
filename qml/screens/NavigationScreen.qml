@@ -631,7 +631,7 @@ Item {
                     width: 10 * M.dp
                     height: parent.height
                     radius: width / 2
-                    color: M.surfaceVariant
+                    color: M.good // No reported congestion on the remaining journey
                     clip: true
                     Rectangle {
                         anchors.bottom: parent.bottom

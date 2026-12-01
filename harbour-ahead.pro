@@ -50,8 +50,8 @@ DISTFILES += \
     rpm/harbour-ahead.spec \
     harbour-ahead.desktop
 
-# PicoTTS is imported from the pinned upstream revision separately for local
-# development. A checkout without the import remains buildable, without speech.
+# PicoTTS is bundled from a pinned upstream revision and linked in-process.
+# A checkout without the import remains buildable, without speech.
 PICO_DIR = $$PWD/third_party/picotts/lib
 exists($$PICO_DIR/picoapi.h) {
     DEFINES += AHEAD_BUNDLED_PICO

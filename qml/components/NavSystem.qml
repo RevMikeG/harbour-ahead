@@ -1,5 +1,5 @@
 import QtQuick 2.6
-import Nemo.KeepAlive 1.1
+import Nemo.KeepAlive 1.2
 import Nemo.Notifications 1.0
 
 // Platform services for navigation on Sailfish OS. The Android build
@@ -26,8 +26,8 @@ Item {
 
     Notification {
         id: notification
-        appName: "Driver"
-        category: "x-driver.transit"
+        appName: "Ahead"
+        category: "x-ahead.transit"
         urgency: Notification.Critical
     }
 

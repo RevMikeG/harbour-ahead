@@ -1,6 +1,6 @@
 import QtQuick 2.6
 import QtMultimedia 5.6
-import QtPositioning 5.3
+import QtPositioning 5.4
 import "theme"
 import "components"
 import "map"

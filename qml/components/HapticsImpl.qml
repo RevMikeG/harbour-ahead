@@ -5,11 +5,10 @@ import QtFeedback 5.0
 // or wrong-versioned QtFeedback import only fails this Loader target rather
 // than the whole screen (same defensive pattern as MapView/MapboxMapImpl.qml).
 Item {
-    function vibrate() { effect.start() }
+    function vibrate() { if (effect.supported) effect.play() }
 
-    HapticsEffect {
+    ThemeEffect {
         id: effect
-        duration: 180
-        intensity: 0.8
+        effect: ThemeEffect.PressStrong
     }
 }

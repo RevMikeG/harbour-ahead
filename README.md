@@ -6,7 +6,9 @@ Ahead is an independent navigation and multimodal journey planner for Sailfish O
 
 Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver) by defecador. It is free and open-source software, licensed under GPL-3.0-or-later.
 
-> **0.9.2 — first public beta (ARM64).** The preceding 0.9.1-19.2 build passed all official Harbour validation categories and the developer’s device testing checklist. This is beta software, not a stable release or a confirmed Jolla Store listing. Road testing continues. Public binary distribution is pending completion of the bundled mapping engine’s corresponding-source and licence documentation. Ahead is not affiliated with HERE, TomTom or OpenFreeMap.
+> **0.9.3 — public beta update (ARM64).** This update fixes the display blanking request during foreground navigation and uses green for remaining journey sections without reported congestion. Ahead remains beta software, not a stable release or a confirmed Jolla Store listing. Road testing continues. Ahead is not affiliated with HERE, TomTom or OpenFreeMap.
+
+[Downloads and installation instructions](https://github.com/RevMikeG/harbour-ahead/releases)
 
 ## Features
 
@@ -182,19 +184,19 @@ Before building ARM64, prepare the private mapping bundle using [`tools/prepare-
 ```bash
 bash tools/prepare-private-map.sh
 sfdk -c target=SailfishOS-5.1.0.11-aarch64 build
-sfdk check RPMS/harbour-ahead-0.9.2-1.aarch64.rpm
+sfdk check RPMS/harbour-ahead-0.9.3-3.aarch64.rpm
 ```
 
-The RPM spec runs the C++ test suite during packaging. Expected application RPM for version 0.9.2:
+The RPM spec runs the C++ test suite during packaging. Expected application RPM for version 0.9.3:
 
 ```text
-RPMS/harbour-ahead-0.9.2-1.aarch64.rpm
+RPMS/harbour-ahead-0.9.3-3.aarch64.rpm
 ```
 
 Copy the RPM to your Sailfish device and install as a developer:
 
 ```bash
-devel-su rpm -Uvh --replacepkgs ~/Downloads/harbour-ahead-0.9.2-1.aarch64.rpm
+devel-su rpm -Uvh --replacepkgs ~/Downloads/harbour-ahead-0.9.3-3.aarch64.rpm
 ```
 
 A separate fixtures RPM is generated for UI development and is not required for ordinary navigation. The preceding build passed Harbour validation, with deprecated OpenSSL 1.1 and private-library rpmlint warnings/errors treated as non-fatal by the SDK. The new beta RPM must be rebuilt and checked before publication. Store approval is not implied.
@@ -210,7 +212,8 @@ Fixture mode is intended for UI and regression testing, not for real journeys.
 
 ## Roadmap
 
-- **0.9.2:** first public beta milestone for ARM64; ongoing road testing, bug reports and completion of binary redistribution documentation.
+- **0.9.2:** first public beta for ARM64.
+- **0.9.3:** display blanking fix and improved journey bar colours; continued road testing.
 - **Future enhancement:** independent speed-limit and camera datasets.
 - **1.0.0:** first stable public release, subject to wider road testing, service and licence review, store submission and architecture compatibility testing.
 - **1.1 target:** live public transport information, including real-time departures, arrivals and delays where supported by available data feeds.
@@ -234,7 +237,7 @@ Contributions should target the development branch and preserve the existing lic
 - HERE services: © HERE, subject to [terms](https://legal.here.com/en-gb/terms) and [privacy policy](https://legal.here.com/en-gb/privacy).
 - TomTom driving services: © TomTom, subject to applicable [developer terms](https://developer.tomtom.com/terms-and-conditions).
 - Green cycling: Valhalla via FOSSGIS, based on OpenStreetMap.
-- Map rendering: [Mapbox GL QML](https://github.com/rinigus/mapbox-gl-qml) 3.2.1 and QMapLibre 3.0.0+git2 (MapLibre GL Native), staged from Chum for local ARM64 builds. Corresponding source and redistribution notices must be established before publishing the bundled RPM.
+- Map rendering: [Mapbox GL QML](https://github.com/rinigus/mapbox-gl-qml) 3.2.1 and QMapLibre 3.0.0+git2 (MapLibre GL Native), staged from Chum for local ARM64 builds. The corresponding mapping source archive is provided alongside the RPM in the GitHub release assets; upstream licence notices are included in the packaged application.
 - Offline speech: PicoTTS, Apache 2.0; see `third_party/picotts/` for upstream notices and revision information.
 - Font and icon assets retain their own licences: see `assets/fonts/OFL.txt` and `assets/fonts/LICENSE-MaterialIcons.txt`.
 

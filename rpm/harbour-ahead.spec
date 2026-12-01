@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.4
-Release:    2
+Release:    3
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -116,6 +116,10 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.4-3
+- Adopt the Sailfish launcher icon template and update all icon sizes.
+- Fix ARMv7 qreal type mismatches in journey traffic calculations.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.4-2
 - Add persistent interface and navigation language preference, applied at restart.
 - Add German, French, Spanish and Italian translation catalogues.

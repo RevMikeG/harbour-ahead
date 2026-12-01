@@ -6,7 +6,7 @@ Ahead is an independent navigation and multimodal journey planner for Sailfish O
 
 Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver) by defecador. It is free and open-source software, licensed under GPL-3.0-or-later.
 
-> **0.9.3 — public beta update (ARM64).** This update fixes the display blanking request during foreground navigation and uses green for remaining journey sections without reported congestion. Ahead remains beta software, not a stable release or a confirmed Jolla Store listing. Road testing continues. Ahead is not affiliated with HERE, TomTom or OpenFreeMap.
+> **0.9.4 — under development (ARM64).** The current public beta is 0.9.3. Development builds are not public releases. Ahead is independent and is not affiliated with HERE, TomTom or OpenFreeMap.
 
 [Downloads and installation instructions](https://github.com/RevMikeG/harbour-ahead/releases)
 
@@ -184,19 +184,19 @@ Before building ARM64, prepare the private mapping bundle using [`tools/prepare-
 ```bash
 bash tools/prepare-private-map.sh
 sfdk -c target=SailfishOS-5.1.0.11-aarch64 build
-sfdk check RPMS/harbour-ahead-0.9.3-4.aarch64.rpm
+sfdk check RPMS/harbour-ahead-0.9.4-1.aarch64.rpm
 ```
 
-The RPM spec runs the C++ test suite during packaging. Expected application RPM for version 0.9.3:
+The RPM spec runs the C++ test suite during packaging. Expected development RPM for version 0.9.4:
 
 ```text
-RPMS/harbour-ahead-0.9.3-4.aarch64.rpm
+RPMS/harbour-ahead-0.9.4-1.aarch64.rpm
 ```
 
 Copy the RPM to your Sailfish device and install as a developer:
 
 ```bash
-devel-su rpm -Uvh --replacepkgs ~/Downloads/harbour-ahead-0.9.3-4.aarch64.rpm
+devel-su rpm -Uvh --replacepkgs ~/Downloads/harbour-ahead-0.9.4-1.aarch64.rpm
 ```
 
 A separate fixtures RPM is generated for UI development and is not required for ordinary navigation. The preceding build passed Harbour validation, with deprecated OpenSSL 1.1 and private-library rpmlint warnings/errors treated as non-fatal by the SDK. The new beta RPM must be rebuilt and checked before publication. Store approval is not implied.
@@ -214,6 +214,7 @@ Fixture mode is intended for UI and regression testing, not for real journeys.
 
 - **0.9.2:** first public beta for ARM64.
 - **0.9.3:** display blanking fix and improved journey bar colours; continued road testing.
+- **0.9.4:** development in progress; correct application version reporting.
 - **Future enhancement:** independent speed-limit and camera datasets.
 - **1.0.0:** first stable public release, subject to wider road testing, service and licence review, store submission and architecture compatibility testing.
 - **1.1 target:** live public transport information, including real-time departures, arrivals and delays where supported by available data feeds.

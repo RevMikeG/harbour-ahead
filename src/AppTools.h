@@ -24,9 +24,7 @@
 #include "AppSettings.h"
 #include "HereUrls.h"
 
-#ifndef APP_VERSION
-#define APP_VERSION "0.9.1"
-#endif
+#include "AppVersion.h"
 
 // ---- 3D (vector) driving style helpers -------------------------------
 // Flips the lightness of one CSS-style colour string (hsl/hsla/rgb/rgba/#hex)

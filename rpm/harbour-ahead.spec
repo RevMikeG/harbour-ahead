@@ -1,8 +1,8 @@
 Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
-Version:    0.9.3
-Release:    4
+Version:    0.9.4
+Release:    1
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -36,7 +36,7 @@ BuildRequires:  desktop-file-utils
 
 %description
 Ahead provides navigation and multimodal trip planning for Sailfish OS.
-Version 0.9.3 is a beta maintenance update.
+Version 0.9.4 is under beta development.
 It is a fork of Driver.
 
 %package fixtures
@@ -51,6 +51,9 @@ via the --fixtures command-line flag. Not needed for normal use.
 %setup -q -n %{name}-%{version}
 
 %build
+# Reject stale application version metadata before compiling.
+grep -Fx '#define APP_VERSION "%{version}"' src/AppVersion.h
+grep -Fx 'VERSION = %{version}' harbour-ahead.pro
 
 %qmake5
 
@@ -109,6 +112,10 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.4-1
+- Start 0.9.4 development; remove stale compile-time version fallback.
+- Check runtime version metadata against RPM version during every build.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.3-4
 - Refresh About Ahead beta version display, component credits and release/support links.
 

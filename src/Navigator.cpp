@@ -243,8 +243,8 @@ void Navigator::rebuildFromItinerary(const QVariantMap &itinerary)
     m_journeyTraffic.clear();
     for (const QVariant &v : itinerary.value(QStringLiteral("traffic")).toList()) {
         const QVariantMap t = v.toMap();
-        const int start = t.value(QStringLiteral("start")).toInt(-1);
-        const int end = t.value(QStringLiteral("end")).toInt(-1);
+        const int start = t.value(QStringLiteral("start"), -1).toInt();
+        const int end = t.value(QStringLiteral("end"), -1).toInt();
         if (start < 0 || end <= start || end >= m_cumDist.size()) continue;
         m_journeyTraffic.append(QVariantMap{{QStringLiteral("from"), m_cumDist[start]},
                                           {QStringLiteral("to"), m_cumDist[end]},
@@ -863,8 +863,8 @@ void Navigator::maybeCheckTraffic(qint64 ts)
                 QVariantList refreshed;
                 for (const QVariant &v : ref.value(QStringLiteral("traffic")).toList()) {
                     const QVariantMap t = v.toMap();
-                    const int start = t.value(QStringLiteral("start")).toInt(-1);
-                    const int end = t.value(QStringLiteral("end")).toInt(-1);
+                    const int start = t.value(QStringLiteral("start"), -1).toInt();
+                    const int end = t.value(QStringLiteral("end"), -1).toInt();
                     if (start < 0 || end <= start || end >= distances.size()) continue;
                     refreshed.append(QVariantMap{
                         {QStringLiteral("from"), m_trafficOriginProgress + remaining * distances[start] / total},

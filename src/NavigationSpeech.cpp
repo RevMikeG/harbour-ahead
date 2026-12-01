@@ -4,7 +4,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QDataStream>
-#include <QMediaContent>
 #include <QUrl>
 #include <QDebug>
 #include <QtConcurrent/QtConcurrentRun>
@@ -138,10 +137,11 @@ NavigationSpeech::NavigationSpeech(QObject *parent) : QObject(parent)
         QFileInfo(dir.filePath(QStringLiteral("en-GB_ta.bin"))).isReadable() &&
         QFileInfo(dir.filePath(QStringLiteral("en-GB_kh0_sg.bin"))).isReadable();
 #endif
-    m_player.setVolume(100);
+    m_player.setVolume(1.0);
     connect(&m_worker, &QFutureWatcher<QByteArray>::finished, this, &NavigationSpeech::completed);
-    connect(&m_player, static_cast<void(QMediaPlayer::*)(QMediaPlayer::Error)>(&QMediaPlayer::error),
-            this, [this](QMediaPlayer::Error) { qWarning() << "Ahead speech playback:" << m_player.errorString(); });
+    connect(&m_player, &QSoundEffect::statusChanged, this, [this]() {
+        if (m_player.status() == QSoundEffect::Error) qWarning("Ahead speech playback failed");
+    });
     if (!m_available) qWarning("Ahead speech: bundled voice resources unavailable");
 }
 
@@ -166,7 +166,8 @@ void NavigationSpeech::stop()
     ++m_generation;
     m_text.clear();
     m_player.stop();
-    m_player.setMedia(QMediaContent());
+    m_player.setSource(QUrl());
+    if (!m_wavePath.isEmpty()) { QFile::remove(m_wavePath); m_wavePath.clear(); }
 }
 
 void NavigationSpeech::startPending()
@@ -189,7 +190,8 @@ void NavigationSpeech::completed()
         const QString path = m_temp.path() + QStringLiteral("/navigation-") + QString::number(m_generation) + QStringLiteral(".wav");
         if (writeWave(path, pcm)) {
             // Unique filename prevents a previous media stream from reusing stale audio.
-            m_player.setMedia(QMediaContent(QUrl::fromLocalFile(path)));
+            m_wavePath = path;
+            m_player.setSource(QUrl::fromLocalFile(path));
             m_player.play();
         } else qWarning("Ahead speech: could not write generated audio");
     } else if (m_runningGeneration == m_generation) {

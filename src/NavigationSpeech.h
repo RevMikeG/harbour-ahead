@@ -5,7 +5,7 @@
 #include <QByteArray>
 #include <QFutureWatcher>
 #include <QTemporaryDir>
-#include <QMediaPlayer>
+#include <QSoundEffect>
 
 class NavigationSpeech : public QObject
 {
@@ -21,9 +21,9 @@ private:
     void startPending();
     void completed();
     QTemporaryDir m_temp;
-    QMediaPlayer m_player;
+    QSoundEffect m_player;
     QFutureWatcher<QByteArray> m_worker;
-    QString m_voices, m_text, m_language;
+    QString m_voices, m_text, m_language, m_wavePath;
     bool m_available = false;
     bool m_busy = false;
     quint64 m_generation = 0, m_runningGeneration = 0;

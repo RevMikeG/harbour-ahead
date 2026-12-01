@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.1
-Release:    19
+Release:    19a
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -10,8 +10,9 @@ Requires:   sailfishsilica-qt5 >= 0.10.9
 Requires:   qt5-qtpositioning
 Requires:   qml(QtPositioning)
 Requires:   qt5-qtgraphicaleffects
-Requires:   qt5-qtmultimedia-plugin-mediaservice-gstmediaplayer
-Requires:   qml(QtMultimedia)
+Requires:   qt5-qtmultimedia
+Requires:   qt5-qtmultimedia-plugin-audio-pulseaudio
+Requires:   qt5-qtdeclarative-import-multimedia
 Requires:   mapboxgl-qml
 BuildRequires:  pkgconfig(sailfishapp) >= 1.0.2
 BuildRequires:  pkgconfig(Qt5Multimedia)
@@ -86,6 +87,10 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.1-19a
+- Play synthesized PCM WAV speech with QSoundEffect and allowed audio packages.
+- Retain explicit map renderer dependency until private packaging is resolved.
+
 * Tue Dec 1 2026 RevMikeG - 0.9.1-19
 - Align positioning, keepalive and haptics imports with documented Harbour APIs.
 - Preserve existing permissions and map renderer pending RPM validation.

@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.1
-Release:    2
+Release:    3
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -77,6 +77,10 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 1 2026 RevMikeG - 0.9.1-3
+- Add ten-second arrival confirmation and immediate car free-drive transition.
+- Centralise foreground display blanking management across navigation and free drive.
+
 * Mon Nov 30 2026 RevMikeG - 0.9.1-2
 - Suppress general traffic tiles in pitched driving views; retain route congestion colouring and flat-map traffic.
 - Include arrival GPS and camera pause fix.

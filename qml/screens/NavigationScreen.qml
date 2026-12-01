@@ -74,7 +74,7 @@ Item {
         id: navSystem
         active: Navigator.state === "guiding" || Navigator.state === "waitingForGps"
                 || Navigator.state === "rerouting"
-        screenOn: active && (Navigator.mode !== "transit" || Navigator.transitPhase !== "ride")
+        screenOn: false // AppRoot owns display blanking across mode transitions.
     }
 
     Connections {
@@ -825,6 +825,26 @@ Item {
     }
 
     // --- Arrival ---------------------------------------------------
+    property int arrivalSeconds: 10
+    property bool arrivalConfirmed: false
+    function confirmArrival() {
+        if (arrivalConfirmed || Navigator.state !== "arrived") return
+        arrivalConfirmed = true
+        arrivalTimer.stop()
+        root.closed()
+    }
+
+    Timer {
+        id: arrivalTimer
+        interval: 1000
+        repeat: true
+        running: Navigator.state === "arrived" && !root.arrivalConfirmed
+        onTriggered: {
+            root.arrivalSeconds = Math.max(0, root.arrivalSeconds - 1)
+            if (root.arrivalSeconds === 0) root.confirmArrival()
+        }
+    }
+
     Card {
         anchors.centerIn: parent
         width: parent.width * 0.8
@@ -836,7 +856,7 @@ Item {
             spacing: M.spacingM
             Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "flag"; size: 36 * M.dp; color: M.good }
             MText { anchors.horizontalCenter: parent.horizontalCenter; variant: "subtitle"; text: qsTr("You have arrived") }
-            PrimaryButton { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Done"); onClicked: root.closed() }
+            PrimaryButton { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("OK (%1)").arg(root.arrivalSeconds); onClicked: root.confirmArrival() }
         }
     }
 }

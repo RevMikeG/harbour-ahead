@@ -21,7 +21,8 @@ Item {
 
     KeepAlive { enabled: active }
 
-    Binding { target: DisplayBlanking; property: "preventBlanking"; value: screenOn }
+    property bool managesDisplay: false
+    Binding { target: DisplayBlanking; property: "preventBlanking"; value: screenOn; when: managesDisplay }
 
     Notification {
         id: notification
@@ -30,5 +31,5 @@ Item {
         urgency: Notification.Critical
     }
 
-    Component.onDestruction: DisplayBlanking.preventBlanking = false
+    Component.onDestruction: if (managesDisplay) DisplayBlanking.preventBlanking = false
 }

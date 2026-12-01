@@ -165,6 +165,10 @@ Item {
         }
     }
 
+    function enterFreeDriveAfterArrival() {
+        root._enterFreeDrive()
+    }
+
     function _enterFreeDrive() {
         if (root.freeDriving || root.navigating) return
         root.freeDriving = true

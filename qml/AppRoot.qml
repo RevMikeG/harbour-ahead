@@ -311,6 +311,7 @@ Item {
     }
 
     function stopNavigation() {
+        var completedCar = Navigator.state === "arrived" && Navigator.mode === "car"
         root.clearStopCandidate()
         for (var i = 0; i < root.stopPinCount; i++)
             mapView.removePin("stop" + i)
@@ -324,8 +325,9 @@ Item {
         mapView.clearPins()
         stack.clear()
         root.navItem = null
-        // Still driving? Carry on with the free-drive view.
+        // A completed car journey enters free drive immediately.
         mapView.setFollowMe(true, false)
+        if (completedCar) mapView.enterFreeDriveAfterArrival()
     }
 
     Connections {
@@ -527,7 +529,12 @@ Item {
 
     NavSystem {
         active: mapView.freeDriving
-        screenOn: mapView.freeDriving
+        managesDisplay: true
+        screenOn: Qt.application.state === Qt.ApplicationActive && (mapView.freeDriving
+                  || (root.navItem !== null && (Navigator.state === "arrived"
+                      || ((Navigator.state === "guiding" || Navigator.state === "waitingForGps"
+                           || Navigator.state === "rerouting")
+                          && (Navigator.mode !== "transit" || Navigator.transitPhase !== "ride")))))
     }
 
     RoadAlertChip {

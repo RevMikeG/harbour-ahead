@@ -237,6 +237,7 @@ Item {
         root.navItem = item
         if (item) {
             item.gpsAccuracy = Qt.binding(function() { return mapView.fixAccuracy })
+            item.gpsStale = Qt.binding(function() { return mapView.gpsStale })
             item.closed.connect(function() { root.stopNavigation() })
             item.positionSimulated.connect(function(lat, lng, heading) {
                 mapView.setFollowTarget(lat, lng, heading, -1)
@@ -556,7 +557,7 @@ Item {
         // Clear of the sheet's side tab on wide screens.
         x: root.mapLeftInset + M.spacingM + (root.wide ? 36 * M.dp : 0)
         y: M.spacingM + AppTools.insetTop
-        visible: mapView.freeDriving && stack.depth === 0 && RoadAlerts.kind !== ""
+        visible: mapView.freeDriving && !mapView.gpsStale && stack.depth === 0 && RoadAlerts.kind !== ""
     }
 
     // Speed limit of the road, lower left (navigation shows its own).
@@ -564,7 +565,7 @@ Item {
         z: 25
         x: root.mapLeftInset + M.spacingM + (root.wide ? 36 * M.dp : 0)
         y: root.height - height - M.spacingM
-        visible: mapView.freeDriving && stack.depth === 0 && RoadAlerts.speedLimit > 0
+        visible: mapView.freeDriving && !mapView.gpsStale && stack.depth === 0 && RoadAlerts.speedLimit > 0
                  && AppSettings.speedLimitSign
     }
 

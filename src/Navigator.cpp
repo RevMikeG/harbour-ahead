@@ -290,6 +290,9 @@ void Navigator::start(const QVariantMap &itinerary, const QVariantMap &destinati
     ++m_rerouteGeneration;
     ++m_transitRefreshGeneration;
     m_rerouteCount = 0;
+    m_failedReroutes = 0;
+    m_retryAfterMs = -1;
+    m_routeRetryPending = false;
     m_lastRerouteMs = -1;
     m_mode = itinerary.value(QStringLiteral("mode")).toString();
 
@@ -562,6 +565,24 @@ qreal Navigator::matchPositionToRoute(double lat, double lng)
     return bestPerp;
 }
 
+void Navigator::positionLost()
+{
+    if (m_state != QLatin1String("guiding") || m_mode == QLatin1String("transit"))
+        return;
+    invalidateTraffic();
+    ++m_rerouteGeneration;
+    if (m_rerouting) dropFailedStop();
+    m_rerouting = false;
+    m_snapped = false;
+    m_offRoute = false;
+    m_offRouteSinceMs = -1;
+    m_lastSpeed = -1;
+    m_state = QStringLiteral("waitingForGps");
+    emit snappedChanged();
+    emit maneuverChanged();
+    emit stateChanged();
+}
+
 void Navigator::updatePosition(double lat, double lng, double accuracyM,
                                double speedMps, double headingDeg, qint64 timestampMs)
 {
@@ -617,6 +638,12 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
     }
     const bool wasOffRoute = m_offRoute;
     checkOffRoute(wrongCourse ? threshold + 1 : bestPerp, ts);
+    if (!m_offRoute && m_routeRetryPending) {
+        m_routeRetryPending = false;
+        m_failedReroutes = 0;
+        m_retryAfterMs = -1;
+        emit stateChanged();
+    }
     if (wasOffRoute != m_offRoute)
         qInfo("Navigation: off route %d, deviation %.1f m, accuracy %.1f m, course mismatch %d",
               int(m_offRoute), double(bestPerp), accuracyM, int(wrongCourse));
@@ -666,7 +693,9 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
 
 void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 tsMs, bool manual)
 {
+    if (m_rerouting || m_state != QLatin1String("guiding")) return;
     if (!manual) {
+        if (m_retryAfterMs >= 0 && tsMs < m_retryAfterMs) return;
         if (m_rerouteCount >= kRerouteMaxCount)
             return;
         if (m_lastRerouteMs >= 0 && tsMs - m_lastRerouteMs < kRerouteCooldownMs)
@@ -678,6 +707,7 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
     ++m_rerouteCount;
     qInfo("Navigation: requesting reroute, attempt %d", m_rerouteCount);
     m_rerouting = true;
+    m_routeRetryPending = false;
     emit stateChanged();
     emit announce(tr("Recalculating route…"), QStringLiteral("rerouting"));
 
@@ -736,6 +766,13 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
             first[QStringLiteral("variant")] = variant;
             first[QStringLiteral("avoidSegments")] = m_avoidSegments;
             items[0] = first;
+        }
+        if (!ok && !m_addingStop) {
+            // Failed network attempts must not exhaust the per-trip quota.
+            m_rerouteCount = qMax(0, m_rerouteCount - 1);
+            m_failedReroutes = qMin(5, m_failedReroutes + 1);
+            m_retryAfterMs = now() + qMin(120000, 5000 * (1 << m_failedReroutes));
+            m_routeRetryPending = true;
         }
         applyRerouteResult(ok && !items.isEmpty(), items);
     };
@@ -994,6 +1031,9 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
     if (!ok)
         dropFailedStop();
     if (ok) {
+        m_failedReroutes = 0;
+        m_retryAfterMs = -1;
+        m_routeRetryPending = false;
         const QVariantMap newItinerary = items.first().toMap();
         const bool addedStop = m_addingStop;
         m_addingStop = false;

@@ -47,7 +47,7 @@ QPointer<QNetworkReply> HereClient::send(const QUrl &url, const QByteArray &body
         qInfo("GET %s", qPrintable(url.host()));
     if (m_usageSettings) m_usageSettings->countApiRequest(url);
     QNetworkRequest req(url);
-    req.setRawHeader("User-Agent", QByteArray("harbour-driver/") + QCoreApplication::applicationVersion().toUtf8()
+    req.setRawHeader("User-Agent", QByteArray("harbour-ahead/") + QCoreApplication::applicationVersion().toUtf8()
                      + " (Sailfish OS)");
     if (post)
         req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
@@ -66,6 +66,10 @@ QPointer<QNetworkReply> HereClient::send(const QUrl &url, const QByteArray &body
             qInfo("TomTom response: HTTP %d, network error %d", status, int(reply->error()));
         if (reply->error() == QNetworkReply::OperationCanceledError) {
             cb(false, json, QCoreApplication::translate("HereClient", "Request timed out"));
+            return;
+        }
+        if (status == 0 && reply->error() != QNetworkReply::NoError) {
+            cb(false, json, QCoreApplication::translate("HereClient", "No connection"));
             return;
         }
         if (url.host() == QLatin1String("api.tomtom.com") && (reply->error() != QNetworkReply::NoError || status >= 400)) {

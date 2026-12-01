@@ -19,6 +19,22 @@ Item {
     property real fixAccuracy: -1
     property double lastUsableFixMs: 0
     signal usableFixReceived()
+    property bool gpsStale: false
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: !root.arrivalPaused && !root.simulating && (root.navigating || root.followMe)
+        onTriggered: {
+            if (root.lastUsableFixMs <= 0 || new Date().getTime() - root.lastUsableFixMs <= 10000 || root.gpsStale) return
+            root.gpsStale = true
+            root._haveTarget = false
+            root._lastFixMs = 0
+            root._haveHeadRef = false
+            root.mySpeed = -1
+            if (root.navigating) Navigator.positionLost()
+        }
+    }
 
     function hasFreshFix() {
         return hasFix && fixAccuracy >= 0 && fixAccuracy <= maxFixAccuracy
@@ -251,7 +267,7 @@ Item {
         id: renderTimer
         interval: 33
         repeat: true
-        running: !root.arrivalPaused && (root.navigating || root.followMe) && root._haveTarget
+        running: !root.arrivalPaused && (root.navigating || root.followMe) && root._haveTarget && !root.gpsStale
         onRunningChanged: if (running) root._lastTickMs = new Date().getTime()
         onTriggered: root._renderTick()
     }
@@ -260,6 +276,7 @@ Item {
     // receiver didn't report them.
     function _handleFix(lat, lng, accuracy, speed, heading, nowMs) {
         if (root.arrivalPaused) return
+        root.gpsStale = false
         var here = QtPositioning.coordinate(lat, lng)
         var navSpeed = speed >= 0 ? speed : 0
         var navHeading = heading
@@ -606,6 +623,7 @@ Item {
                 }
             }
             root.lastUsableFixMs = nowMs
+            root.gpsStale = false
             root._handleFix(root.myLat, root.myLng, accuracy,
                             position.speedValid ? position.speed : -1,
                             position.directionValid ? position.direction : -1,

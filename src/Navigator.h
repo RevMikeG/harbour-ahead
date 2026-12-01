@@ -65,6 +65,7 @@ class Navigator : public QObject
 
     Q_PROPERTY(int fasterRouteSaving READ fasterRouteSaving NOTIFY fasterRouteChanged)
     Q_PROPERTY(bool offRoute READ offRoute NOTIFY stateChanged)
+    Q_PROPERTY(bool routeRetryPending READ routeRetryPending NOTIFY stateChanged)
     Q_PROPERTY(bool rerouting READ rerouting NOTIFY stateChanged)
     Q_PROPERTY(int rerouteCount READ rerouteCount NOTIFY stateChanged)
 
@@ -141,6 +142,7 @@ public:
     QVariantList journeyTraffic() const;
     qreal nextCongestionDistance() const;
     bool offRoute() const { return m_offRoute; }
+    bool routeRetryPending() const { return m_routeRetryPending; }
     bool rerouting() const { return m_rerouting; }
     int rerouteCount() const { return m_rerouteCount; }
 
@@ -154,6 +156,7 @@ public:
 
     // Manual retry once the per-trip reroute limit is hit.
     Q_INVOKABLE void retryReroute();
+    Q_INVOKABLE void positionLost();
     Q_INVOKABLE void acceptFasterRoute();
     Q_INVOKABLE void dismissFasterRoute();
     int fasterRouteSaving() const { return m_fasterSaving; }
@@ -343,6 +346,9 @@ private:
     bool m_offRoute = false;
     qint64 m_offRouteSinceMs = -1;
     bool m_rerouting = false;
+    bool m_routeRetryPending = false;
+    int m_failedReroutes = 0;
+    qint64 m_retryAfterMs = -1;
     int m_rerouteCount = 0;
     qint64 m_lastRerouteMs = -1;
     int m_rerouteGeneration = 0;

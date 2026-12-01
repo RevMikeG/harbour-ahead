@@ -54,6 +54,8 @@ Item {
     }
     // Accuracy (m) of the latest GPS fix, -1 before any; AppRoot keeps it up to date.
     property real gpsAccuracy: -1
+    property bool gpsStale: false
+    onGpsStaleChanged: if (gpsStale && root.onFootOrWheels) NavigationSpeech.stop()
 
     Rectangle {
         z: 100
@@ -538,7 +540,8 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 variant: "caption"
                 color: Qt.rgba(1, 1, 1, 0.85)
-                text: root.gpsAccuracy < 0 ? qsTr("No location yet")
+                text: root.gpsStale ? qsTr("GPS signal lost — waiting for a fix")
+                                           : root.gpsAccuracy < 0 ? qsTr("No location yet")
                                            : qsTr("Accuracy %1 m, too rough").arg(Math.round(root.gpsAccuracy))
             }
         }
@@ -555,7 +558,7 @@ Item {
         Column {
             visible: root.onFootOrWheels && Navigator.state === "guiding" && Navigator.offRoute && !Navigator.rerouting
             anchors.centerIn: parent
-            MText { font.family: M.navigationFontFamily; variant: "subtitle"; color: "#ffffff"; text: qsTr("Off route — checking…") }
+            MText { font.family: M.navigationFontFamily; variant: "subtitle"; color: "#ffffff"; text: Navigator.routeRetryPending ? qsTr("Route unavailable — retrying…") : qsTr("Off route — checking…") }
         }
 
         Column {

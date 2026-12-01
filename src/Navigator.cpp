@@ -926,7 +926,7 @@ void Navigator::checkHereTraffic(qint64 ts)
     query.removeAllQueryItems(QStringLiteral("via"));
     query.removeAllQueryItems(QStringLiteral("origin"));
     query.addQueryItem(QStringLiteral("origin"), QString::number(from.lat, 'f', 6) + QLatin1Char(',')
-                       + QString::number(from.lon, 'f', 6) + QStringLiteral(";radius=20"));
+                       + QString::number(from.lng, 'f', 6) + QStringLiteral(";radius=20"));
     refreshUrl.setQuery(query);
     m_client->get(refreshUrl, QStringLiteral("traffic_here_reference"),
         [this, gen, alternativeUrl](bool ok, const QJsonObject &json, const QString &) {

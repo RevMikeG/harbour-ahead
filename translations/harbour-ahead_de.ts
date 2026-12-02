@@ -103,10 +103,7 @@
         <source>TomTom other</source>
         <translation>TomTom Sonstiges</translation>
     </message>
-    <message>
-        <source>Valhalla routing</source>
-        <translation>Valhalla-Routen</translation>
-    </message>
+    
     <message>
         <source>Counts requests attempted by Ahead on this device, including failures and retries. Map and traffic tiles are not counted. Provider billing totals and quotas may differ; check your provider dashboard.</source>
         <translation>Zählt Anfragen von Ahead auf diesem Gerät, einschließlich Fehlern und Wiederholungen. Karten- und Verkehrskacheln werden nicht gezählt. Abrechnung und Kontingente können abweichen; prüfen Sie das Anbieterportal.</translation>
@@ -591,8 +588,8 @@
         <translation>HERE-Routen, ÖPNV, Suche und optionale Karten- und Verkehrskacheln © HERE, gemäß HERE-Bedingungen und Datenschutzrichtlinie. Optionale Autorouten und Spurführung © TomTom, gemäß TomTom-Bedingungen.</translation>
     </message>
     <message>
-        <source>OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors. The greenest cycling route is calculated by Valhalla (FOSSGIS) from OpenStreetMap data.</source>
-        <translation>OpenFreeMap-Vektorkarten nutzen OpenMapTiles und © OpenStreetMap-Mitwirkende. Die umweltfreundlichste Fahrradroute berechnet Valhalla (FOSSGIS) anhand von OpenStreetMap-Daten.</translation>
+        <source>OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors.</source>
+        <translation>OpenFreeMap-Vektorkarten nutzen OpenMapTiles und © OpenStreetMap-Mitwirkende.</translation>
     </message>
     <message>
         <source>Downloaded speed-limit and speed camera data use OpenStreetMap data © OpenStreetMap contributors, available under the Open Database License (ODbL).</source>
@@ -675,10 +672,7 @@
 </context>
 <context>
     <name>RouteCard</name>
-    <message>
-        <source>Greenest</source>
-        <translation>Umweltfreundlichste</translation>
-    </message>
+    
     <message>
         <source>Shortest</source>
         <translation>Kürzeste</translation>

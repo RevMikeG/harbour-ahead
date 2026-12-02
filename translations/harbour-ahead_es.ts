@@ -103,10 +103,7 @@
         <source>TomTom other</source>
         <translation>Otras consultas TomTom</translation>
     </message>
-    <message>
-        <source>Valhalla routing</source>
-        <translation>Rutas Valhalla</translation>
-    </message>
+    
     <message>
         <source>Counts requests attempted by Ahead on this device, including failures and retries. Map and traffic tiles are not counted. Provider billing totals and quotas may differ; check your provider dashboard.</source>
         <translation>Cuenta las solicitudes de Ahead en este dispositivo, incluidos fallos y reintentos. No incluye teselas de mapa ni tráfico. La facturación y las cuotas pueden variar; consulta el panel del proveedor.</translation>
@@ -591,8 +588,8 @@
         <translation>Rutas, transporte, búsqueda y teselas opcionales © HERE, sujetos a sus condiciones y política de privacidad. Rutas en coche y guía de carril opcionales © TomTom, sujetos a sus condiciones.</translation>
     </message>
     <message>
-        <source>OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors. The greenest cycling route is calculated by Valhalla (FOSSGIS) from OpenStreetMap data.</source>
-        <translation>Los mapas vectoriales OpenFreeMap usan OpenMapTiles y © colaboradores de OpenStreetMap. Valhalla (FOSSGIS) calcula la ruta ciclista más ecológica con datos OpenStreetMap.</translation>
+        <source>OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors.</source>
+        <translation>Los mapas vectoriales OpenFreeMap usan OpenMapTiles y © colaboradores de OpenStreetMap.</translation>
     </message>
     <message>
         <source>Downloaded speed-limit and speed camera data use OpenStreetMap data © OpenStreetMap contributors, available under the Open Database License (ODbL).</source>
@@ -675,10 +672,7 @@
 </context>
 <context>
     <name>RouteCard</name>
-    <message>
-        <source>Greenest</source>
-        <translation>Más ecológica</translation>
-    </message>
+    
     <message>
         <source>Shortest</source>
         <translation>Más corta</translation>

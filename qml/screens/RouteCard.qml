@@ -39,11 +39,10 @@ Card {
 
             // Cycling offers three routes; say which one this is.
             MText {
-                visible: !!root.itinerary.variant
+                visible: root.itinerary.variant === "short" || root.itinerary.variant === "fast"
                 variant: "caption"
-                color: root.itinerary.variant === "green" ? M.good : M.primary
-                text: root.itinerary.variant === "green" ? qsTr("Greenest")
-                      : root.itinerary.variant === "short" ? qsTr("Shortest")
+                color: M.primary
+                text: root.itinerary.variant === "short" ? qsTr("Shortest")
                       : root.itinerary.variant === "fast" ? qsTr("Fastest") : ""
             }
 

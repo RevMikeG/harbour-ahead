@@ -75,7 +75,7 @@ Item {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     color: M.inkMuted
-                    text: qsTr("OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors. The greenest cycling route is calculated by Valhalla (FOSSGIS) from OpenStreetMap data.")
+                    text: qsTr("OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors.")
                 }
 
                 MText {

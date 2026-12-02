@@ -103,10 +103,7 @@
         <source>TomTom other</source>
         <translation>Autres requêtes TomTom</translation>
     </message>
-    <message>
-        <source>Valhalla routing</source>
-        <translation>Itinéraires Valhalla</translation>
-    </message>
+    
     <message>
         <source>Counts requests attempted by Ahead on this device, including failures and retries. Map and traffic tiles are not counted. Provider billing totals and quotas may differ; check your provider dashboard.</source>
         <translation>Compte les requêtes tentées sur cet appareil, y compris les échecs et les nouvelles tentatives. Les tuiles de carte et de trafic sont exclues. Les quotas et la facturation peuvent différer ; consultez le tableau de bord du fournisseur.</translation>
@@ -591,8 +588,8 @@
         <translation>Itinéraires, transports, recherche et tuiles optionnelles © HERE, selon ses conditions et sa politique de confidentialité. Itinéraires routiers et guidage de voie optionnels © TomTom, selon ses conditions.</translation>
     </message>
     <message>
-        <source>OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors. The greenest cycling route is calculated by Valhalla (FOSSGIS) from OpenStreetMap data.</source>
-        <translation>Les cartes vectorielles OpenFreeMap utilisent OpenMapTiles et © les contributeurs OpenStreetMap. L’itinéraire cyclable le plus écologique est calculé par Valhalla (FOSSGIS) à partir de données OpenStreetMap.</translation>
+        <source>OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors.</source>
+        <translation>Les cartes vectorielles OpenFreeMap utilisent OpenMapTiles et © les contributeurs OpenStreetMap.</translation>
     </message>
     <message>
         <source>Downloaded speed-limit and speed camera data use OpenStreetMap data © OpenStreetMap contributors, available under the Open Database License (ODbL).</source>
@@ -675,10 +672,7 @@
 </context>
 <context>
     <name>RouteCard</name>
-    <message>
-        <source>Greenest</source>
-        <translation>La plus écologique</translation>
-    </message>
+    
     <message>
         <source>Shortest</source>
         <translation>La plus courte</translation>

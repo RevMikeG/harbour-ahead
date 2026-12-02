@@ -289,8 +289,7 @@ void TripPlanner::request(const QString &mode)
     }));
 }
 
-// Cycling offers three routes: fastest and shortest from HERE, greenest from
-// Valhalla (OpenStreetMap), which can prefer bike paths and quiet streets.
+// Cycling offers fastest and shortest routes from HERE.
 // They arrive independently and the list fills in as they do.
 void TripPlanner::requestBicycle()
 {
@@ -301,27 +300,24 @@ void TripPlanner::requestBicycle()
     const auto from = navPoint(m_from), to = navPoint(m_to);
     m_bikeParts.clear();
     m_bikeError.clear();
-    m_bikeOutstanding = 3;
+    m_bikeOutstanding = 2;
 
-    struct Variant { const char *name; QUrl url; const char *fixture; bool valhalla; };
+    struct Variant { const char *name; QUrl url; const char *fixture; };
     const QVector<Variant> variants = {
         {"fast", HereUrls::route(key, QStringLiteral("bicycle"), from, to, lang, units, 0, -1, {}, QStringLiteral("fast")),
-         "route_bicycle", false},
+         "route_bicycle"},
         {"short", HereUrls::route(key, QStringLiteral("bicycle"), from, to, lang, units, 0, -1, {}, QStringLiteral("short")),
-         "route_bicycle_short", false},
-        {"green", HereUrls::valhallaBicycle(from, to, {}, lang, units), "route_bicycle_green", true},
+         "route_bicycle_short"},
     };
     for (const Variant &v : variants) {
         const QString name = QString::fromLatin1(v.name);
-        const bool valhalla = v.valhalla;
         m_pending.append(m_client->get(v.url, QString::fromLatin1(v.fixture),
-                [this, gen, name, valhalla](bool ok, const QJsonObject &json, const QString &err) {
+                [this, gen, name](bool ok, const QJsonObject &json, const QString &err) {
             if (gen != m_generation)
                 return;
             QVariantList items;
             if (ok) {
-                items = valhalla ? ItineraryParser::parseValhalla(json, QStringLiteral("bicycle"))
-                                 : ItineraryParser::parseRoutes(json, QStringLiteral("bicycle"));
+                items = ItineraryParser::parseRoutes(json, QStringLiteral("bicycle"));
             }
             bicyclePartDone(gen, name, ok, items, err);
         }));
@@ -341,9 +337,9 @@ void TripPlanner::bicyclePartDone(int gen, const QString &variant, bool ok, cons
         m_bikeError = error;
     }
 
-    // Fixed order: fastest first (the mode tab shows its time), then shortest, then greenest.
+    // Fixed order: fastest first (the mode tab shows its time), then shortest.
     QVariantList list;
-    for (const QString &v : {QStringLiteral("fast"), QStringLiteral("short"), QStringLiteral("green")}) {
+    for (const QString &v : {QStringLiteral("fast"), QStringLiteral("short")}) {
         if (!m_bikeParts.contains(v))
             continue;
         const QVariantMap it = m_bikeParts.value(v);

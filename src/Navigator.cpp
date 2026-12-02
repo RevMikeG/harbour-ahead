@@ -743,24 +743,22 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
         vias.append({stop.value(QStringLiteral("navLat"), stop.value(QStringLiteral("lat"))).toDouble(),
                      stop.value(QStringLiteral("navLng"), stop.value(QStringLiteral("lng"))).toDouble()});
     }
-    const QString variant = m_variant;
-    const bool valhalla = mode == QStringLiteral("bicycle") && variant == QStringLiteral("green");
+    const QString variant = mode == QStringLiteral("bicycle") && m_variant == QStringLiteral("green")
+            ? QStringLiteral("fast") : m_variant;
     const QUrl url = tomtom ? HereUrls::tomtomRoute(m_settings->tomtomApiKey(), from, to, m_settings->lang(), 0, courseArg)
-            : valhalla
-            ? HereUrls::valhallaBicycle(from, to, vias, m_settings->lang(), m_settings->units())
             : HereUrls::route(m_settings->hereApiKey(), mode, from, to, m_settings->lang(), m_settings->units(),
                               0, courseArg, vias,
                               mode == QStringLiteral("bicycle") && variant == QStringLiteral("short")
                                       ? QStringLiteral("short") : QString());
-    const bool avoiding = !tomtom && !valhalla && mode == QStringLiteral("car") && !m_avoidSegments.isEmpty();
+    const bool avoiding = !tomtom && mode == QStringLiteral("car") && !m_avoidSegments.isEmpty();
     const QString fixture = mode == QStringLiteral("bicycle") && !variant.isEmpty() && variant != QStringLiteral("fast")
             ? QStringLiteral("route_bicycle_") + variant
             : avoiding ? QStringLiteral("route_car_avoid") : QStringLiteral("route_") + mode;
-    auto reroutedCb = [this, gen, mode, variant, valhalla, tomtom](bool ok, const QJsonObject &json, const QString &) {
+    auto reroutedCb = [this, gen, mode, variant, tomtom](bool ok, const QJsonObject &json, const QString &) {
         if (gen != m_rerouteGeneration)
             return;
         QVariantList items = !ok ? QVariantList()
-                : tomtom ? ItineraryParser::parseTomtom(json) : valhalla ? ItineraryParser::parseValhalla(json, mode) : ItineraryParser::parseRoutes(json, mode);
+                : tomtom ? ItineraryParser::parseTomtom(json) : ItineraryParser::parseRoutes(json, mode);
         if (!items.isEmpty()) {
             QVariantMap first = items.first().toMap();
             first[QStringLiteral("variant")] = variant;

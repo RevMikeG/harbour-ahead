@@ -165,8 +165,7 @@ Item {
                     {key: "hereTransit", label: qsTr("HERE public transport")},
                     {key: "hereOther", label: qsTr("HERE other")},
                     {key: "tomtomRouting", label: qsTr("TomTom routing")},
-                    {key: "tomtomOther", label: qsTr("TomTom other")},
-                    {key: "valhallaRouting", label: qsTr("Valhalla routing")}
+                    {key: "tomtomOther", label: qsTr("TomTom other")}
                 ]
                 delegate: Silica.DetailItem {
                     width: content.width

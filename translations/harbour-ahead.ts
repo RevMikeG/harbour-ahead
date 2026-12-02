@@ -44,7 +44,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors. The greenest cycling route is calculated by Valhalla (FOSSGIS) from OpenStreetMap data.</source>
+        <source>OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -464,10 +464,7 @@
         <source>arrive </source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Greenest</source>
-        <translation type="unfinished"></translation>
-    </message>
+    
     <message>
         <source>Shortest</source>
         <translation type="unfinished"></translation>

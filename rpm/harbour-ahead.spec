@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.5
-Release:    1
+Release:    2
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -116,6 +116,9 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Wed Dec 2 2026 RevMikeG - 0.9.5-2
+- Show the next 50 miles of traffic with a fixed final-mile arrival scale.
+
 * Wed Dec 2 2026 RevMikeG - 0.9.5-1
 - Constrain transport tabs and route summaries to available screen width.
 

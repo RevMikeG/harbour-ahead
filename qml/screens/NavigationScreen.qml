@@ -605,7 +605,8 @@ Item {
         visible: Navigator.mode === "car" && Navigator.state !== "arrived" && RoadAlerts.kind !== ""
     }
 
-    // Distance-based route overview. The bottom bar remains the authoritative
+    // Rolling 50-mile traffic preview, with a fixed final-mile arrival scale.
+    // The bottom bar remains the authoritative
     // ETA/duration/distance display; this narrow card adds traffic context.
     Card {
         id: journeyBar
@@ -636,11 +637,11 @@ Item {
                     Rectangle {
                         anchors.bottom: parent.bottom
                         width: parent.width
-                        height: parent.height * Navigator.traveledFraction
+                        height: parent.height * Navigator.journeyBarProgress
                         color: M.outline
                     }
                     Repeater {
-                        model: journeyBar.visible ? Navigator.journeyTraffic : []
+                        model: journeyBar.visible ? Navigator.journeyBarTraffic : []
                         delegate: Rectangle {
                             width: parent.width
                             y: parent.height * (1 - modelData.end)
@@ -651,7 +652,7 @@ Item {
                 }
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: Math.max(0, Math.min(parent.height - height, parent.height * (1 - Navigator.traveledFraction) - height / 2))
+                    y: Math.max(0, Math.min(parent.height - height, parent.height * (1 - Navigator.journeyBarProgress) - height / 2))
                     width: 16 * M.dp
                     height: width
                     radius: width / 2
@@ -666,6 +667,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 visible: Navigator.nextCongestionDistance >= 0
+                         && Navigator.nextCongestionDistance <= Navigator.journeyBarLookAhead
                 wrapMode: Text.Wrap
                 variant: "caption"
                 font.pixelSize: 10 * M.dp

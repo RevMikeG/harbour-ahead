@@ -55,6 +55,9 @@ class Navigator : public QObject
     // not for anything timing- or distance-critical.
     Q_PROPERTY(qreal traveledFraction READ traveledFraction NOTIFY maneuverChanged)
     Q_PROPERTY(QVariantList journeyTraffic READ journeyTraffic NOTIFY maneuverChanged)
+    Q_PROPERTY(QVariantList journeyBarTraffic READ journeyBarTraffic NOTIFY maneuverChanged)
+    Q_PROPERTY(qreal journeyBarProgress READ journeyBarProgress NOTIFY maneuverChanged)
+    Q_PROPERTY(qreal journeyBarLookAhead READ journeyBarLookAhead NOTIFY maneuverChanged)
     Q_PROPERTY(qreal nextCongestionDistance READ nextCongestionDistance NOTIFY maneuverChanged)
     // The last fix moved onto the route, while it is close enough to count as
     // being on it; `snapped` is false when off route (or in transit).
@@ -140,6 +143,9 @@ public:
     qreal traveledFraction() const { return m_totalLength > 0 ? qBound(qreal(0), m_traveled / m_totalLength, qreal(1)) : 0.0; }
 
     QVariantList journeyTraffic() const;
+    QVariantList journeyBarTraffic() const;
+    qreal journeyBarProgress() const;
+    qreal journeyBarLookAhead() const;
     qreal nextCongestionDistance() const;
     bool offRoute() const { return m_offRoute; }
     bool routeRetryPending() const { return m_routeRetryPending; }

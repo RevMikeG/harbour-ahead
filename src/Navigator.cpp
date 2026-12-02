@@ -422,6 +422,41 @@ QVariantList Navigator::journeyTraffic() const
     return out;
 }
 
+// The journey bar follows a rolling 50-mile window, then the remaining
+// route, and finally a fixed one-mile arrival scale. Distances are metres.
+qreal Navigator::journeyBarLookAhead() const
+{
+    return qBound(qreal(0), m_remainingDistance, qreal(80467.2));
+}
+
+qreal Navigator::journeyBarProgress() const
+{
+    return qBound(qreal(0), qreal(1) - m_remainingDistance / qreal(1609.344), qreal(1));
+}
+
+QVariantList Navigator::journeyBarTraffic() const
+{
+    QVariantList out;
+    if (m_totalLength <= 0 || m_remainingDistance <= 0) return out;
+    const qreal remaining = qBound(qreal(0), m_remainingDistance, m_totalLength);
+    const qreal traveled = m_totalLength - remaining;
+    const qreal span = qBound(qreal(1609.344), remaining, qreal(80467.2));
+    const qreal origin = remaining <= qreal(1609.344)
+            ? m_totalLength - span : traveled;
+    const qreal end = qMin(m_totalLength, origin + span);
+    for (const QVariant &v : m_journeyTraffic) {
+        const QVariantMap t = v.toMap();
+        const qreal from = qMax(traveled, qreal(t.value(QStringLiteral("from")).toDouble()));
+        const qreal to = qMin(end, qreal(t.value(QStringLiteral("to")).toDouble()));
+        if (to <= from) continue;
+        out.append(QVariantMap{
+            {QStringLiteral("start"), qBound(qreal(0), (from - origin) / span, qreal(1))},
+            {QStringLiteral("end"), qBound(qreal(0), (to - origin) / span, qreal(1))},
+            {QStringLiteral("level"), t.value(QStringLiteral("level"))}});
+    }
+    return out;
+}
+
 qreal Navigator::nextCongestionDistance() const
 {
     qreal best = -1;

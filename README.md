@@ -6,7 +6,7 @@ Ahead is an independent navigation and multimodal journey planner for Sailfish O
 
 Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver) by defecador. It is free and open-source software, licensed under GPL-3.0-or-later.
 
-> **0.9.4 — under development (ARM64).** The current public beta is 0.9.3. Development builds are not public releases. Ahead is independent and is not affiliated with HERE, TomTom or OpenFreeMap.
+> **0.9.4 — public beta release candidate (ARM64).** See Downloads for published releases. Ahead is independent and is not affiliated with HERE, TomTom or OpenFreeMap.
 
 [Downloads and installation instructions](https://github.com/RevMikeG/harbour-ahead/releases)
 
@@ -16,6 +16,7 @@ Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver
 - Full-screen map with floating Search, Menu and Plan Route buttons, plus map appearance and location shortcuts.
 - Native Sailfish typography and interface icons, with Fira Sans retained for navigation signage and driving guidance.
 - Saved Home, Work and other destinations at the top of Plan Journey, followed by recent destinations.
+- Selectable interface and routing language: English, German, French, Spanish and Italian.
 - Offline PicoTTS spoken instructions, with bundled English (UK and US), German, French, Spanish and Italian voices.
 - GPS-loss detection, automatic guidance recovery and bounded retries after routing connectivity failures.
 - Turn-by-turn navigation, GPS route matching and off-route recalculation.
@@ -70,7 +71,7 @@ The selected route is magenta (`#E300FF`), with slower sections highlighted in o
 
 ### Sailfish OS
 
-The ARM64 beta RPM is designed to include its own Mapbox GL QML and QMapLibre mapping engine; installing Chum separately is not required. Install a compatible RPM when published. The tested SDK target is SailfishOS 5.1.0.11 aarch64. Other architectures are not part of this beta.
+The ARM64 beta RPM is designed to include its own Mapbox GL QML and QMapLibre mapping engine; installing Chum separately is not required. Install the ARM64 RPM from GitHub Releases. The tested SDK target is SailfishOS 5.1.0.11 aarch64. From 0.9.4 onward, only aarch64 builds are offered. The experimental ARMv7 package remains available in the 0.9.3 release.
 
 1. Open Ahead and review the service terms.
 2. Tap the middle floating **Menu** button, open **Settings**, enter your HERE API key and select **Save key** or **Test key**.
@@ -186,11 +187,11 @@ Before building ARM64, prepare the private mapping bundle using [`tools/prepare-
 
 ```bash
 bash tools/prepare-private-map.sh
-sfdk -c target=SailfishOS-5.1.0.11-aarch64 build
-sfdk check RPMS/harbour-ahead-0.9.4-4.aarch64.rpm
+sfdk -c target=SailfishOS-5.1.0.11-aarch64 -c no-fix-version build
+sfdk -c target=SailfishOS-5.1.0.11-aarch64 check RPMS/harbour-ahead-0.9.4-4.aarch64.rpm
 ```
 
-The RPM spec runs the C++ test suite during packaging. Expected development RPM for version 0.9.4:
+The RPM spec runs the C++ test suite during packaging. Expected RPM for version 0.9.4:
 
 ```text
 RPMS/harbour-ahead-0.9.4-4.aarch64.rpm
@@ -202,7 +203,7 @@ Copy the RPM to your Sailfish device and install as a developer:
 devel-su rpm -Uvh --replacepkgs ~/Downloads/harbour-ahead-0.9.4-4.aarch64.rpm
 ```
 
-A separate fixtures RPM is generated for UI development and is not required for ordinary navigation. The preceding build passed Harbour validation, with deprecated OpenSSL 1.1 and private-library rpmlint warnings/errors treated as non-fatal by the SDK. The new beta RPM must be rebuilt and checked before publication. Store approval is not implied.
+A separate fixtures RPM is generated for UI development and is not required for ordinary navigation. The preceding build passed Harbour validation, with deprecated OpenSSL 1.1 and private-library rpmlint warnings/errors treated as non-fatal by the SDK. Final Harbour validation of 0.9.4-4 is required before publication. Store approval is not implied.
 
 ### Developer flags
 
@@ -217,10 +218,10 @@ Fixture mode is intended for UI and regression testing, not for real journeys.
 
 - **0.9.2:** first public beta for ARM64.
 - **0.9.3:** display blanking fix and improved journey bar colours; continued road testing.
-- **0.9.4:** development in progress; correct application version reporting and multilingual interface/voice settings.
+- **0.9.4:** multilingual interface and voice settings, corrected version reporting, official Sailfish icon geometry and simplified cycling options.
 - **Future enhancement:** independent speed-limit and camera datasets.
-- **1.0.0:** first stable public release, subject to wider road testing, service and licence review, store submission and architecture compatibility testing.
-- **1.1 target:** live public transport information, including real-time departures, arrivals and delays where supported by available data feeds, and an adapted landscape navigation interface.
+- **1.0.0:** first stable public release, subject to wider road testing, service and licence review, responsive portrait layouts and Jolla Store submission (ARM64).
+- **1.1 target:** live public transport information, including real-time departures, arrivals and delays where supported by available data feeds, and responsive landscape navigation, with experimental automotive display layouts.
 - **1.2 target:** downloadable regional OpenStreetMap-based maps for offline viewing, with local storage management, updates and an offline-map indicator. Download infrastructure and tile licensing must be suitable for bulk/offline use; the public OpenFreeMap endpoint must not be assumed to support bulk downloads.
 - **2.0 target:** full offline driving routing and off-route recalculation using downloadable regional data and an on-device routing engine. Retain HERE and TomTom as optional online providers for live traffic and connected navigation. Offline destination search is also a goal, subject to storage and engine feasibility.
 

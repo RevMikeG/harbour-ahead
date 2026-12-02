@@ -50,6 +50,7 @@ Item {
 
                 Column {
                     anchors.centerIn: parent
+                    width: Math.max(0, tab.width - 12 * M.dp)
                     spacing: 2 * M.dp
                     Icon {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -59,6 +60,10 @@ Item {
                     }
                     MText {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: Math.max(1, Math.round(M.sizeCaption * 0.85))
                         variant: "caption"
                         color: tab.selected ? M.buttonInk : M.inkMuted
                         text: root.status[modelData] === "loading" ? qsTr("…")

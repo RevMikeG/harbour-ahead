@@ -34,14 +34,21 @@ Card {
 
         Row {
             width: parent.width
+            spacing: M.spacingS
             Column {
-                width: parent.width - 56 * M.dp
+                width: Math.max(0, parent.width - goButton.width - M.spacingS)
                 spacing: 2 * M.dp
                 MText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
                     variant: "title"
                     text: (root.itinerary.departureText || "") + "  →  " + (root.itinerary.arrivalText || "")
                 }
                 MText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
                     variant: "body"
                     color: M.inkMuted
                     text: Fmt.duration(root.itinerary.duration) + " · "
@@ -50,6 +57,7 @@ Card {
                 }
             }
             RoundIconButton {
+                id: goButton
                 iconName: "navigation"
                 bg: M.buttonFill
                 iconColor: M.buttonInk

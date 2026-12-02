@@ -5,7 +5,7 @@ TARGET = harbour-ahead
 CONFIG += sailfishapp c++14
 QT += network positioning multimedia concurrent
 
-VERSION = 0.9.4
+VERSION = 0.9.5
 
 SOURCES += \
     src/main.cpp \

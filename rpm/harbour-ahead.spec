@@ -1,8 +1,8 @@
 Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
-Version:    0.9.4
-Release:    4
+Version:    0.9.5
+Release:    1
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -36,7 +36,7 @@ BuildRequires:  desktop-file-utils
 
 %description
 Ahead provides navigation and multimodal trip planning for Sailfish OS.
-Version 0.9.4 is under beta development.
+Version 0.9.5 is under beta development.
 It is a fork of Driver.
 
 %package fixtures
@@ -116,6 +116,9 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Wed Dec 2 2026 RevMikeG - 0.9.5-1
+- Constrain transport tabs and route summaries to available screen width.
+
 * Wed Dec 2 2026 RevMikeG - 0.9.4-4
 - Remove obsolete green cycling route; retain HERE fastest and shortest.
 

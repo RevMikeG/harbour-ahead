@@ -34,22 +34,25 @@ Card {
         z: 2
 
         Column {
-            width: parent.width - 56 * M.dp - M.spacingM
+            width: Math.max(0, parent.width - goButton.width - parent.spacing)
             spacing: 2 * M.dp
 
-            // Cycling offers three routes; say which one this is.
+            // Label the cycling route variant.
             MText {
                 visible: root.itinerary.variant === "short" || root.itinerary.variant === "fast"
+                width: parent.width
                 variant: "caption"
                 color: M.primary
                 text: root.itinerary.variant === "short" ? qsTr("Shortest")
                       : root.itinerary.variant === "fast" ? qsTr("Fastest") : ""
             }
 
-            Row {
+            Flow {
+                width: parent.width
                 spacing: M.spacingXs
                 MText {
                     id: durationText
+                    width: Math.min(implicitWidth, parent.width)
                     variant: "title"
                     text: Fmt.duration(root.itinerary.duration)
                 }
@@ -57,12 +60,17 @@ Card {
                     visible: (root.itinerary.trafficDelay || 0) >= 60
                     variant: "body"
                     color: M.traffic
-                    anchors.baseline: durationText.baseline
+                    width: Math.min(implicitWidth, parent.width)
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideNone
                     text: qsTr("+%1 min traffic").arg(Math.round((root.itinerary.trafficDelay || 0) / 60))
                 }
             }
 
             MText {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
                 variant: "body"
                 color: M.inkMuted
                 text: Fmt.distance(root.itinerary.length || 0, AppSettings.units) + " · " + qsTr("arrive ") + (root.itinerary.arrivalText || "")
@@ -70,6 +78,7 @@ Card {
         }
 
         RoundIconButton {
+            id: goButton
             iconName: "navigation"
             bg: M.buttonFill
             iconColor: M.buttonInk

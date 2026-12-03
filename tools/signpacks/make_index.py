@@ -22,8 +22,8 @@ def main():
         path = os.path.join(packs_dir, fn)
         data = open(path, "rb").read()
         magic, _ver, count, date = struct.unpack_from("<4s3i", data, 0)
-        if magic != b"DRSP" or count == 0:
-            continue
+        if magic != b"DRSP" or _ver != 1 or count < 0 or len(data) != 32 + 12 * count:
+            raise ValueError("Invalid camera pack: " + fn)
         c = names.get(pid, {"name": pid, "iso": ""})
         entry = {"id": pid, "name": c["name"], "iso": c["iso"], "continent": c.get("continent", ""), "bytes": len(data), "count": count,
                  "date": date, "sha256": hashlib.sha256(data).hexdigest()}
@@ -33,7 +33,11 @@ def main():
             if ldata[:4] == b"DRSL":
                 entry["limitsBytes"] = len(ldata)
                 entry["limitsSha256"] = hashlib.sha256(ldata).hexdigest()
+        if "limitsSha256" not in entry:
+            raise ValueError("Missing speed-limit pack: " + pid)
         packs.append(entry)
+    if not packs or {p["id"] for p in packs} != set(names):
+        raise ValueError("Incomplete country pack set")
     json.dump({"version": 1, "packs": packs}, sys.stdout, indent=1)
     print()
 

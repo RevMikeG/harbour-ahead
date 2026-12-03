@@ -20,7 +20,7 @@ import osmium
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_pack import drivable_ways, meters, oneway_of, parse_maxspeed
 
-SIMPLIFY_METERS = 12.0
+SIMPLIFY_METERS = 5.0
 # Parking aisles, driveways and walking-speed streets add size, not value.
 SKIP_CLASSES = ("service", "living_street", "road")
 # Limits implied by "<country>:<zone>" values.

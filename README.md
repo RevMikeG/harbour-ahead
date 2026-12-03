@@ -74,6 +74,8 @@ Always follow road signs, traffic regulations and local restrictions on camera w
 
 ## Connectivity and privacy
 
+Ahead requires audio permission solely for spoken navigation instructions and audible alerts. Sailfish OS describes this permission as allowing both playback and recording, but Ahead does not use the microphone or record audio.
+
 Ahead is primarily an online navigation application. Map tiles, place search and route calculation normally require internet access. Offline voice guidance and downloaded road-alert data remain available without connectivity. Guidance on an existing route can continue with a usable GPS fix, but new routes require a connection.
 
 Depending on the selected services, location, search terms, route endpoints and API credentials are sent to the relevant providers. Review their privacy policies and keep API keys private.

@@ -20,6 +20,7 @@ Ahead is an independent, native navigation and multimodal journey planner for Sa
 - Saved destinations, recent searches, metric and imperial units.
 - Multilingual interface and offline speech in English, German, French, Spanish and Italian.
 - GPS-loss detection and automatic guidance recovery.
+- Optional current-road display in driving navigation and free drive; uses HERE reverse geocoding when route data is unavailable.
 
 ## Installation
 

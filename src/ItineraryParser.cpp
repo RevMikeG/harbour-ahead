@@ -115,6 +115,8 @@ QVariantMap junctionGuidance(const QJsonObject &a)
     g[QStringLiteral("exitNo")] = guidanceValues(a.value(QStringLiteral("exitSign")).toObject().value(QStringLiteral("number")).toArray()).join(QStringLiteral(" / "));
     g[QStringLiteral("highway")] = current.value(QStringLiteral("type")).toString() == QLatin1String("highway")
             || next.value(QStringLiteral("type")).toString() == QLatin1String("highway");
+    g[QStringLiteral("currentRoadName")] = guidanceValues(current.value(QStringLiteral("name")).toArray()).join(QStringLiteral(" / "));
+    g[QStringLiteral("currentRoadRef")] = guidanceValues(current.value(QStringLiteral("number")).toArray()).join(QStringLiteral(" / "));
     g[QStringLiteral("roadName")] = guidanceValues(next.value(QStringLiteral("name")).toArray()).join(QStringLiteral(" / "));
     if (a.value(QStringLiteral("action")).toString() == QLatin1String("roundaboutExit"))
         g[QStringLiteral("roundaboutExit")] = a.value(QStringLiteral("exit")).toInt();

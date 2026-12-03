@@ -261,6 +261,15 @@ void AppSettings::setVoiceGuidance(bool on)
     emit voiceGuidanceChanged();
 }
 
+bool AppSettings::currentRoadPanel() const { return m_s.value(QStringLiteral("nav/currentRoadPanel"), true).toBool(); }
+void AppSettings::setCurrentRoadPanel(bool on)
+{
+    if (on == currentRoadPanel()) return;
+    m_s.setValue(QStringLiteral("nav/currentRoadPanel"), on);
+    m_s.sync();
+    emit currentRoadPanelChanged();
+}
+
 bool AppSettings::journeyBar() const { return m_s.value(QStringLiteral("nav/journeyBar"), true).toBool(); }
 void AppSettings::setJourneyBar(bool on)
 {

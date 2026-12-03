@@ -238,6 +238,11 @@ Item {
         if (item) {
             item.gpsAccuracy = Qt.binding(function() { return mapView.fixAccuracy })
             item.gpsStale = Qt.binding(function() { return mapView.gpsStale })
+            item.currentRoadText = Qt.binding(function() {
+                return root.roadLookupActive && mapView.hasFreshFix() && !mapView.gpsStale
+                       && mapView.fixAccuracy >= 0 && mapView.fixAccuracy <= 35
+                       ? (root.routeCurrentRoad || SearchController.currentRoad) : ""
+            })
             item.closed.connect(function() { root.stopNavigation() })
             item.positionSimulated.connect(function(lat, lng, heading) {
                 mapView.setFollowTarget(lat, lng, heading, -1)
@@ -413,6 +418,37 @@ Item {
         if (item) item.closed.connect(function() { stack.pop() })
     }
 
+    readonly property bool roadLookupActive: AppSettings.currentRoadPanel
+        && Qt.application.state === Qt.ApplicationActive
+        && (mapView.freeDriving || (root.navItem !== null && Navigator.mode === "car"
+             && Navigator.state !== "arrived" && Navigator.state !== "error"))
+        && !mapView.simulating
+    readonly property string routeCurrentRoad: {
+        if (!root.navItem || Navigator.mode !== "car" || Navigator.state !== "guiding"
+                || !Navigator.snapped || Navigator.offRoute || Navigator.rerouting)
+            return ""
+        var g = Navigator.junctionGuidance || {}
+        var name = g.currentRoadName || ""
+        var ref = g.currentRoadRef || ""
+        return ref && name && ref !== name ? ref + " · " + name : ref || name
+    }
+    onRoadLookupActiveChanged: {
+        if (!roadLookupActive) SearchController.clearCurrentRoad()
+    }
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.roadLookupActive
+        onTriggered: {
+            if (!mapView.hasFreshFix() || mapView.gpsStale || mapView.fixAccuracy < 0 || mapView.fixAccuracy > 35
+                    || root.routeCurrentRoad !== "") {
+                SearchController.clearCurrentRoad()
+                return
+            }
+            SearchController.updateCurrentRoad(mapView.myLat, mapView.myLng)
+        }
+    }
+
     MapView {
         id: mapView
         anchors.fill: parent
@@ -561,6 +597,32 @@ Item {
         x: root.mapLeftInset + M.spacingM + (root.wide ? 36 * M.dp : 0)
         y: M.spacingM + AppTools.insetTop
         visible: mapView.freeDriving && !mapView.gpsStale && stack.depth === 0 && RoadAlerts.kind !== ""
+    }
+
+    Rectangle {
+        z: 25
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: M.spacingM
+        width: Math.min(roadLabel.implicitWidth + 2 * M.spacingM, parent.width - 2 * (64 * M.dp + M.spacingM))
+        height: roadLabel.implicitHeight + 2 * M.spacingS
+        radius: M.radiusPill
+        color: M.surface
+        border.color: M.outline
+        border.width: 1
+        visible: root.roadLookupActive && mapView.freeDriving && !root.navItem
+                 && stack.depth === 0 && mapView.hasFreshFix() && !mapView.gpsStale
+                 && mapView.fixAccuracy >= 0 && mapView.fixAccuracy <= 35
+                 && SearchController.currentRoad !== "" && width > 0
+        MText {
+            id: roadLabel
+            anchors.centerIn: parent
+            width: Math.max(0, parent.width - 2 * M.spacingM)
+            horizontalAlignment: Text.AlignHCenter
+            font.family: M.navigationFontFamily
+            variant: "subtitle"
+            text: SearchController.currentRoad
+        }
     }
 
     // Speed limit of the road, lower left (navigation shows its own).

@@ -4,6 +4,14 @@
 <context>
     <name>SettingsScreen</name>
     <message>
+        <source>Current road name</source>
+        <translation>Nom de la route actuelle</translation>
+    </message>
+    <message>
+        <source>Show the road you are driving on. Uses HERE lookups when route data is unavailable.</source>
+        <translation>Affiche la route sur laquelle vous circulez. Utilise HERE lorsque les données d’itinéraire sont indisponibles.</translation>
+    </message>
+    <message>
         <source>Language</source>
         <translation>Langue</translation>
     </message>

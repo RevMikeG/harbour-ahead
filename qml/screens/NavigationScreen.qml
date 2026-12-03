@@ -55,6 +55,7 @@ Item {
     // Accuracy (m) of the latest GPS fix, -1 before any; AppRoot keeps it up to date.
     property real gpsAccuracy: -1
     property bool gpsStale: false
+    property string currentRoadText: ""
     onGpsStaleChanged: if (gpsStale && root.onFootOrWheels) NavigationSpeech.stop()
 
     Rectangle {
@@ -782,6 +783,33 @@ Item {
                 elevation: 0
                 onClicked: root.stopCandidateDismissed()
             }
+        }
+    }
+
+    Rectangle {
+        id: currentRoadPanel
+        z: 7
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: bottomBar.top
+        anchors.bottomMargin: M.spacingS
+        width: Math.min(roadLabel.implicitWidth + 2 * M.spacingM, parent.width - 2 * (44 * M.dp + M.spacingS))
+        height: roadLabel.implicitHeight + 2 * M.spacingS
+        radius: M.radiusPill
+        color: M.surface
+        border.color: M.outline
+        border.width: 1
+        visible: AppSettings.currentRoadPanel && root.driving && root.following
+                 && !root.gpsStale && bottomBar.visible && root.currentRoadText !== ""
+                 && Navigator.state === "guiding" && !Navigator.rerouting && width > 0
+                 && y > banner.y + banner.height + M.spacingS
+        MText {
+            id: roadLabel
+            anchors.centerIn: parent
+            width: Math.max(0, parent.width - 2 * M.spacingM)
+            horizontalAlignment: Text.AlignHCenter
+            font.family: M.navigationFontFamily
+            variant: "subtitle"
+            text: root.currentRoadText
         }
     }
 

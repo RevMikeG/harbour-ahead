@@ -5,6 +5,8 @@
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
+#include <QElapsedTimer>
+#include <QGeoCoordinate>
 #include <QVariantList>
 
 class AppSettings;
@@ -16,6 +18,7 @@ class SearchController : public QObject
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     Q_PROPERTY(QVariantList results READ results NOTIFY resultsChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(QString currentRoad READ currentRoad NOTIFY currentRoadChanged)
     Q_PROPERTY(QString error READ error NOTIFY resultsChanged)
 
 public:
@@ -31,8 +34,12 @@ public:
     Q_INVOKABLE void submit();
     Q_INVOKABLE void reverse(double lat, double lng);
     Q_INVOKABLE void testKey();
+    QString currentRoad() const { return m_currentRoad; }
+    Q_INVOKABLE void updateCurrentRoad(double lat, double lng);
+    Q_INVOKABLE void clearCurrentRoad();
 
 signals:
+    void currentRoadChanged();
     void queryChanged();
     void resultsChanged();
     void busyChanged();
@@ -52,6 +59,12 @@ private:
     QTimer m_debounce;
     QPointer<QNetworkReply> m_reply;
     int m_generation = 0;
+    QString m_currentRoad;
+    QGeoCoordinate m_roadPosition, m_roadRequested;
+    QElapsedTimer m_roadTimer;
+    int m_roadGeneration = 0;
+    bool m_roadPending = false;
+    void setCurrentRoad(const QString &road);
 };
 
 #endif

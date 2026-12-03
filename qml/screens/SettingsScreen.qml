@@ -265,6 +265,13 @@ Item {
             }
             Silica.TextSwitch {
                 width: parent.width
+                text: qsTr("Current road name")
+                description: qsTr("Show the road you are driving on. Uses HERE lookups when route data is unavailable.")
+                checked: AppSettings.currentRoadPanel
+                onClicked: AppSettings.currentRoadPanel = checked
+            }
+            Silica.TextSwitch {
+                width: parent.width
                 text: qsTr("Vibrate on navigation prompts")
                 checked: AppSettings.vibration
                 onClicked: AppSettings.vibration = checked

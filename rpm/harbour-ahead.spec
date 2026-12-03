@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.5
-Release:    7
+Release:    7.1
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -63,6 +63,15 @@ grep -Fx 'VERSION = %{version}' harbour-ahead.pro
 %install
 %qmake5_install
 
+# Install the complete tracked QML tree explicitly, including JavaScript
+# imports and qmldir metadata. Do not rely on implicit SDK file discovery.
+find qml -type f \( -name '*.qml' -o -name '*.js' -o -name qmldir \) -print | while IFS= read -r f; do
+    install -Dm 0644 "$f" "%{buildroot}%{_datadir}/%{name}/$f" || exit 1
+done || exit 1
+for f in qml/theme/Icons.js qml/theme/Fmt.js qml/theme/qmldir qml/harbour-ahead.qml qml/AppRoot.qml; do
+    test -s "%{buildroot}%{_datadir}/%{name}/$f" || exit 1
+done
+
 for lang in de fr es it; do
     test -s "%{buildroot}%{_datadir}/%{name}/translations/harbour-ahead_$lang.qm" || exit 1
 done
@@ -116,6 +125,9 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Thu Dec 3 2026 RevMikeG - 0.9.5-7.1
+- Explicitly install QML JavaScript imports and module metadata; verify essential startup files.
+
 * Thu Dec 3 2026 RevMikeG - 0.9.5-7
 - Show direction-compatible incident clusters on the journey bar with temporary details.
 

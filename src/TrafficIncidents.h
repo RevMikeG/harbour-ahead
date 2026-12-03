@@ -20,6 +20,10 @@ class TrafficIncidents : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList incidents READ incidents NOTIFY changed)
     Q_PROPERTY(QVariantList freeDriveIncidents READ freeDriveIncidents NOTIFY freeDriveChanged)
+    Q_PROPERTY(QVariantList ukSignals READ ukSignals NOTIFY ukTrafficChanged)
+    Q_PROPERTY(QVariantList ukFused READ ukFused NOTIFY ukTrafficChanged)
+    Q_PROPERTY(QString ukRoad READ ukRoad NOTIFY ukTrafficChanged)
+    Q_PROPERTY(QString ukStatus READ ukStatus NOTIFY ukTrafficChanged)
     Q_PROPERTY(QString status READ status NOTIFY changed)
 public:
     using Coordinates = QVector<QPair<double,double>>;
@@ -32,6 +36,14 @@ public:
     Q_INVOKABLE void updateFreeDrive(double lat, double lon, double heading, double accuracy, double speed);
     Q_INVOKABLE void stopFreeDrive();
     Q_INVOKABLE void testPrivateConnection();
+    Q_INVOKABLE void updateUkRoad(const QString &roadText);
+    Q_INVOKABLE void clearUkRoad();
+    QVariantList ukSignals() const { return m_ukSignals; }
+    QVariantList ukFused() const { return m_ukFused; }
+    QString ukRoad() const { return m_ukRoad; }
+    QString ukStatus() const { return m_ukStatus; }
+    static QString ukRoadNumber(const QString &text);
+    static QVariantList parseUkRoad(const QJsonObject &json,const QString &road,bool signals,qint64 now,QDateTime &expiry);
     Q_INVOKABLE bool alreadyWarned(const QString &id) const { return m_warned.contains(id); }
     Q_INVOKABLE void markWarned(const QString &id) { if (!id.isEmpty()) m_warned.insert(id); }
     Q_INVOKABLE void resetWarnings() { m_warned.clear(); }
@@ -46,13 +58,21 @@ public:
 signals:
     void changed();
     void freeDriveChanged();
+    void ukTrafficChanged();
     void privateConnectionTested(bool ok, const QString &message);
 private:
     void requestProvider(const QUrl &url, const QUrl &fallback, bool here);
     bool providerAvailable(bool here) const;
     void requestOpen(const QStringList &countries, const QVariantList &items = {}, const QDateTime &expiry = QDateTime());
     QPointer<QNetworkReply> privateGet(const QString &country, std::function<void(bool,const QJsonObject&,int)> cb);
+    QPointer<QNetworkReply> privateGetEndpoint(const QString &endpoint,const QString &road,std::function<void(bool,const QJsonObject&,int)> cb);
     QNetworkAccessManager m_privateNetwork;
+    QPointer<QNetworkReply> m_ukSignalReply,m_ukFusedReply;
+    QVariantList m_ukSignals,m_ukFused;
+    QString m_ukRoad,m_ukStatus;
+    QTimer m_ukExpiry;
+    QElapsedTimer m_ukRequest;
+    quint64 m_ukGeneration=0;
     QPointer<QNetworkReply> m_testReply;
     QStringList m_openCountries;
     QDateTime m_openExpiry;

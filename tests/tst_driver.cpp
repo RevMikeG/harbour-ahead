@@ -59,6 +59,7 @@ private slots:
     void incidents_significantAhead();
     void incidents_here();
     void incidents_open();
+    void incidents_ukRoad();
     void traffic_savingThreshold();
 
     // --- NavGeo ------------------------------------------------------
@@ -226,6 +227,23 @@ void TstDriver::incidents_here()
     QCOMPARE(items.size(),1);
     QCOMPARE(items.first().toMap().value(QStringLiteral("type")).toString(),QStringLiteral("roadworks"));
     QCOMPARE(TrafficIncidents::matchRoute(items,{{53,-2},{53.01,-2}},{0,1112},0).size(),1);
+}
+void TstDriver::incidents_ukRoad()
+{
+    QCOMPARE(TrafficIncidents::ukRoadNumber(QStringLiteral("A1(M) northbound")),QStringLiteral("A1(M)"));
+    QVERIFY(TrafficIncidents::ukRoadNumber(QStringLiteral("M1 / M62")).isEmpty());
+    const qint64 now=1796300000;
+    QJsonObject doc{{QStringLiteral("schema_version"),1},{QStringLiteral("country"),QStringLiteral("GB")},
+        {QStringLiteral("private"),true},{QStringLiteral("navigation_eligible"),false},
+        {QStringLiteral("redistribution_allowed"),false},{QStringLiteral("attribution"),QStringLiteral("National Highways")},
+        {QStringLiteral("generated_at"),double(now-1)},{QStringLiteral("expires_at"),double(now+30)}};
+    auto sig=QJsonDocument::fromJson(R"({"road":"M1","coordinates":[-2,53],"navigation_eligible":false,"redistribution_allowed":false,"last_observed":{"state":"reported","mandatory_mph":40,"advisory_mph":30}})").object();
+    sig.insert(QStringLiteral("publication"),double(now-5)); sig.insert(QStringLiteral("expires_at"),double(now+175));
+    doc.insert(QStringLiteral("signals"),QJsonArray{sig});
+    QDateTime expiry;
+    QCOMPARE(TrafficIncidents::parseUkRoad(doc,QStringLiteral("M1"),true,now,expiry).size(),1);
+    QVERIFY(TrafficIncidents::parseUkRoad(doc,QStringLiteral("M62"),true,now,expiry).isEmpty());
+    QVERIFY(TrafficIncidents::parseUkRoad(doc,QStringLiteral("M1"),true,now+31,expiry).isEmpty());
 }
 void TstDriver::incidents_open()
 {

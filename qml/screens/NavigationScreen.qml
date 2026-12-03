@@ -86,7 +86,7 @@ Item {
     readonly property real povZoomMax: 21.0
     property bool muted: false
     onMutedChanged: if (muted) NavigationSpeech.stop()
-    Component.onDestruction: NavigationSpeech.stop()
+    Component.onDestruction: { NavigationSpeech.stop(); TrafficIncidents.clearUkRoad() }
     function speakInstruction(text, kind) {
         if (root.muted || !AppSettings.voiceGuidance || !text) return
         var message = text
@@ -109,6 +109,37 @@ Item {
     property real gpsAccuracy: -1
     property bool gpsStale: false
     property string currentRoadText: ""
+    property bool ukDetailsOpen: false
+    Timer {
+        interval: 5000; repeat: true
+        running: root.driving && root.following && !root.simulate && !root.gpsStale
+                 && Navigator.state === "guiding" && !Navigator.offRoute && !Navigator.rerouting
+                 && AppSettings.privateTrafficEnabled && AppSettings.traffic
+        triggeredOnStart: true
+        onTriggered: TrafficIncidents.updateUkRoad(root.currentRoadText)
+        onRunningChanged: if (!running) { TrafficIncidents.clearUkRoad(); root.ukDetailsOpen = false }
+    }
+    function ukSummary() {
+        var signs = TrafficIncidents.ukSignals, links = TrafficIncidents.ukFused
+        var limits = [], advice = [], closures = 0, min = 999, max = 0, slower = 0
+        for (var i=0; i<signs.length; ++i) {
+            var s=signs[i]
+            if (s.mandatory_mph !== undefined && limits.indexOf(s.mandatory_mph)<0) limits.push(s.mandatory_mph)
+            if (s.advisory_mph !== undefined && advice.indexOf(s.advisory_mph)<0) advice.push(s.advisory_mph)
+            if (s.laneClosed || s.closedLanes) closures++
+        }
+        for (var j=0; j<links.length; ++j) {
+            var l=links[j], speed=l.speedKph/1.609344
+            min=Math.min(min,speed); max=Math.max(max,speed)
+            if (l.profileKph>0 && l.speedKph<l.profileKph*0.7) slower++
+        }
+        var rows=[]
+        if (limits.length) rows.push(qsTr("Reported limits: %1 mph").arg(limits.sort(function(a,b){return a-b}).join(", ")))
+        if (advice.length) rows.push(qsTr("Advisory: %1 mph").arg(advice.sort(function(a,b){return a-b}).join(", ")))
+        if (closures) rows.push(qsTr("Lane closure signals: %1").arg(closures))
+        if (links.length) rows.push(qsTr("Observed speeds: %1–%2 mph; slower links: %3/%4").arg(Math.round(min)).arg(Math.round(max)).arg(slower).arg(links.length))
+        return rows.join("\n")
+    }
     onGpsStaleChanged: if (gpsStale && root.onFootOrWheels) NavigationSpeech.stop()
 
     Rectangle {
@@ -892,6 +923,50 @@ Item {
             variant: "subtitle"
             text: root.currentRoadText
         }
+    }
+
+    Card {
+        id: ukRoadInfo
+        z: 8
+        anchors.left: parent.left
+        anchors.right: journeyBar.visible ? journeyBar.left : parent.right
+        anchors.bottom: currentRoadPanel.visible ? currentRoadPanel.top : bottomBar.top
+        anchors.margins: M.spacingS
+        height: ukColumn.implicitHeight + 2*M.spacingS
+        visible: root.driving && root.following && !root.gpsStale && !root.simulate
+                 && Navigator.state === "guiding" && !Navigator.offRoute && !Navigator.rerouting
+                 && AppSettings.privateTrafficEnabled && TrafficIncidents.ukStatus === "ready"
+                 && !incidentDetails.visible && y > banner.y + banner.height + M.spacingS
+        Column {
+            id: ukColumn
+            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+            anchors.margins: M.spacingS
+            spacing: M.spacingS
+            MText {
+                width: parent.width
+                text: qsTr("%1 — observed road traffic").arg(TrafficIncidents.ukRoad)
+                variant: "subtitle"; wrapMode: Text.WordWrap
+            }
+            MText {
+                width: parent.width
+                text: root.ukSummary()
+                visible: root.ukDetailsOpen
+                variant: "caption"; wrapMode: Text.WordWrap
+            }
+            MText {
+                width: parent.width
+                text: qsTr("Whole road, both directions. Not your current speed limit.")
+                visible: root.ukDetailsOpen
+                variant: "caption"; wrapMode: Text.WordWrap
+            }
+            MText {
+                width: parent.width
+                text: qsTr("Powered by National Highways’ Transport Data Feeds")
+                visible: root.ukDetailsOpen
+                variant: "caption"; wrapMode: Text.WordWrap
+            }
+        }
+        MouseArea { anchors.fill: parent; onClicked: root.ukDetailsOpen = !root.ukDetailsOpen }
     }
 
     Card {

@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.5
-Release:    11
+Release:    12
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -125,6 +125,9 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Thu Dec 3 2026 RevMikeG - 0.9.5-12
+- Add private UK motorway signal and road-specific fused traffic information panel.
+
 * Thu Dec 3 2026 RevMikeG - 0.9.5-11
 - Add opt-in authenticated private incident provider with no default server.
 

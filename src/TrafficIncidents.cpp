@@ -6,6 +6,7 @@
 #include <QUrlQuery>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QNetworkRequest>
 #include <QSet>
 #include <QDateTime>
@@ -34,6 +35,10 @@ bool validPoint(const QJsonValue &v) {
 }
 TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QObject *parent)
     : QObject(parent), m_settings(settings), m_client(client) {
+    m_ukExpiry.setSingleShot(true);
+    connect(&m_ukExpiry,&QTimer::timeout,this,[this] {
+        m_ukSignals.clear(); m_ukFused.clear(); m_ukStatus=QStringLiteral("expired"); emit ukTrafficChanged();
+    });
     m_expiry.setSingleShot(true);
     connect(&m_expiry, &QTimer::timeout, this, [this] {
         m_items.clear(); m_freeItems.clear(); m_status = QStringLiteral("expired"); emit changed(); emit freeDriveChanged();
@@ -48,6 +53,7 @@ TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QO
     connect(settings, &AppSettings::openIncidentsOnlyChanged, this, [this] { clear(); m_lastRequest.invalidate(); });
 }
 void TrafficIncidents::clear() {
+    clearUkRoad();
     ++m_generation;
     m_pending = false;
     if (m_reply) m_reply->abort();
@@ -479,12 +485,19 @@ void TrafficIncidents::requestOpen(const QStringList &countries,const QVariantLi
 
 QPointer<QNetworkReply> TrafficIncidents::privateGet(const QString &country,std::function<void(bool,const QJsonObject&,int)> cb)
 {
+    return privateGetEndpoint(country,QString(),cb);
+}
+QPointer<QNetworkReply> TrafficIncidents::privateGetEndpoint(const QString &country,const QString &road,std::function<void(bool,const QJsonObject&,int)> cb)
+{
     QUrl url=AppSettings::privateTrafficOrigin(m_settings->privateTrafficUrl());
+    const bool auxiliary=country==QLatin1String("GB.signals") || country==QLatin1String("GB.fused");
     if (url.isEmpty() || !m_settings->privateTrafficConfigured() ||
-        !QStringList{QStringLiteral("FI"),QStringLiteral("FR"),QStringLiteral("GB"),QStringLiteral("NL")}.contains(country)) {
+        (auxiliary ? (road.isEmpty() || ukRoadNumber(road)!=road) :
+        !QStringList{QStringLiteral("FI"),QStringLiteral("FR"),QStringLiteral("GB"),QStringLiteral("NL")}.contains(country))) {
         QTimer::singleShot(0,this,[cb]{cb(false,QJsonObject(),0);}); return {};
     }
     url.setPath(QStringLiteral("/v1/countries/")+country+QStringLiteral(".json"));
+    if (auxiliary) { QUrlQuery query; query.addQueryItem(QStringLiteral("road"),road); url.setQuery(query); }
     QNetworkRequest request(url);
     request.setAttribute(QNetworkRequest::FollowRedirectsAttribute,false);
     request.setAttribute(QNetworkRequest::CookieLoadControlAttribute,QNetworkRequest::Manual);
@@ -518,4 +531,132 @@ void TrafficIncidents::testPrivateConnection()
         const bool valid=ok && parseOpen(json,QStringLiteral("FI"),items,expiry);
         emit privateConnectionTested(valid,valid?tr("Connection successful"):tr("Connection unavailable (HTTP %1)").arg(status));
     });
+}
+
+QString TrafficIncidents::ukRoadNumber(const QString &text)
+{
+    static const QRegularExpression re(QStringLiteral("(?<![A-Za-z0-9])[AM][0-9]{1,5}(?:\\(M\\))?(?![A-Za-z0-9])"));
+    auto matches=re.globalMatch(text.toUpper());
+    QString road;
+    while(matches.hasNext()) {
+        const auto candidate=matches.next().captured();
+        if (!road.isEmpty() && road!=candidate) return {};
+        road=candidate;
+    }
+    return road;
+}
+QVariantList TrafficIncidents::parseUkRoad(const QJsonObject &json,const QString &road,bool signals,qint64 now,QDateTime &expiry)
+{
+    QVariantList out; expiry=QDateTime();
+    auto timestamp=[](const QJsonValue &v)->double {
+        if (v.isDouble()) return v.toDouble();
+        if (v.isString()) {
+            const auto dt=QDateTime::fromString(v.toString(),Qt::ISODate);
+            if(dt.isValid()) return dt.toMSecsSinceEpoch()/1000.0;
+        }
+        return -1;
+    };
+    const double generated=timestamp(json.value(QStringLiteral("generated_at")));
+    const double expires=timestamp(json.value(QStringLiteral("expires_at")));
+    if (json.value(QStringLiteral("schema_version")).toInt()!=1 || json.value(QStringLiteral("country")).toString()!=QLatin1String("GB")
+        || json.value(QStringLiteral("private"))!=QJsonValue(true) || json.value(QStringLiteral("navigation_eligible"))!=QJsonValue(false)
+        || json.value(QStringLiteral("redistribution_allowed"))!=QJsonValue(false) || json.value(QStringLiteral("attribution")).toString().isEmpty()
+        || !qIsFinite(generated) || !qIsFinite(expires) || generated<0 || generated>now || expires<=now || expires<=generated || expires>now+180) return out;
+    const auto arr=json.value(signals?QStringLiteral("signals"):QStringLiteral("links"));
+    if(!arr.isArray()) return out;
+    double until=expires;
+    for(const auto &v:arr.toArray()) {
+        if(!v.isObject()) continue;
+        const auto o=v.toObject();
+        if(o.value(QStringLiteral("navigation_eligible"))!=QJsonValue(false) || o.value(QStringLiteral("redistribution_allowed"))!=QJsonValue(false)) continue;
+        QVariantMap item;
+        if(signals) {
+            if(o.value(QStringLiteral("road")).toString()!=road || !validPoint(o.value(QStringLiteral("coordinates")))) continue;
+            const double pub=timestamp(o.value(QStringLiteral("publication"))), end=timestamp(o.value(QStringLiteral("expires_at")));
+            if(!qIsFinite(pub)||!qIsFinite(end)||pub>now||pub<now-180||end<=now||end>pub+180) continue;
+            const auto state=o.value(QStringLiteral("last_observed")).toObject();
+            if(state.value(QStringLiteral("state")).toString()!=QLatin1String("reported")) continue;
+            for(const auto &key:{QStringLiteral("mandatory_mph"),QStringLiteral("advisory_mph")}) {
+                const auto s=state.value(key); const int n=s.toInt(-1);
+                if(s.isDouble() && n>=5 && n<=70 && n%5==0) item.insert(key,n);
+            }
+            if(state.value(QStringLiteral("lane_closed_reported")).toBool()) item.insert(QStringLiteral("laneClosed"),true);
+            const auto lanes=state.value(QStringLiteral("closed_lanes")).toArray();
+            const int laneCount=state.value(QStringLiteral("lane_count")).toInt();
+            QVariantList closed;
+            for(const auto &l:lanes) if(l.isDouble() && l.toInt()>0 && l.toInt()<=laneCount && laneCount<=8) closed.append(l.toInt());
+            if(!closed.isEmpty()) item.insert(QStringLiteral("closedLanes"),closed);
+            if(item.isEmpty()) continue;
+            item.insert(QStringLiteral("direction"),o.value(QStringLiteral("source_direction")).toString());
+            until=qMin(until,end);
+        } else {
+            const auto ref=o.value(QStringLiteral("reference")).toObject();
+            if(ref.value(QStringLiteral("road")).toString()!=road || ref.value(QStringLiteral("status")).toString()!=QLatin1String("source_direction_confirmed")) continue;
+            const auto actual=o.value(QStringLiteral("speed_kph")).toObject();
+            const auto baseline=o.value(QStringLiteral("profile_speed_kph")).toObject();
+            auto valid=[&](const QJsonObject &m,double max) {
+                const double t=timestamp(m.value(QStringLiteral("measured")));
+                const auto r=m.value(QStringLiteral("value"));
+                return qIsFinite(t) && t<=now && t>=now-180 && r.isDouble() && r.toDouble()>=0 && r.toDouble()<=max;
+            };
+            if(!valid(actual,250)) continue;
+            item.insert(QStringLiteral("speedKph"),actual.value(QStringLiteral("value")).toDouble());
+            until=qMin(until,timestamp(actual.value(QStringLiteral("measured")))+180);
+            if(valid(baseline,250) && baseline.value(QStringLiteral("value")).toDouble()>0 &&
+                qAbs(timestamp(actual.value(QStringLiteral("measured")))-timestamp(baseline.value(QStringLiteral("measured"))))<=60) {
+                item.insert(QStringLiteral("profileKph"),baseline.value(QStringLiteral("value")).toDouble());
+                until=qMin(until,timestamp(baseline.value(QStringLiteral("measured")))+180);
+            }
+            const auto travel=o.value(QStringLiteral("travel_time_seconds")).toObject();
+            const auto normal=o.value(QStringLiteral("profile_travel_time_seconds")).toObject();
+            if(valid(travel,86400) && valid(normal,86400) && normal.value(QStringLiteral("value")).toDouble()>0 &&
+               qAbs(timestamp(travel.value(QStringLiteral("measured")))-timestamp(normal.value(QStringLiteral("measured"))))<=60) {
+                item.insert(QStringLiteral("linkDelaySeconds"),qMax(0.0,travel.value(QStringLiteral("value")).toDouble()-normal.value(QStringLiteral("value")).toDouble()));
+                until=qMin(until,qMin(timestamp(travel.value(QStringLiteral("measured"))),timestamp(normal.value(QStringLiteral("measured"))))+180);
+            }
+            item.insert(QStringLiteral("direction"),ref.value(QStringLiteral("direction")).toString());
+        }
+        out.append(item);
+    }
+    if(until<=now) return {};
+    expiry=QDateTime::fromMSecsSinceEpoch(qint64(until*1000),Qt::UTC);
+    return out;
+}
+void TrafficIncidents::clearUkRoad()
+{
+    ++m_ukGeneration;
+    if(m_ukSignalReply) m_ukSignalReply->abort();
+    if(m_ukFusedReply) m_ukFusedReply->abort();
+    m_ukSignalReply.clear(); m_ukFusedReply.clear();
+    m_ukExpiry.stop(); m_ukSignals.clear(); m_ukFused.clear();
+    m_ukRoad.clear(); m_ukStatus.clear();
+    emit ukTrafficChanged();
+}
+void TrafficIncidents::updateUkRoad(const QString &text)
+{
+    const auto road=ukRoadNumber(text);
+    if(road.isEmpty() || !m_settings->traffic() || !m_settings->privateTrafficEnabled() || !m_settings->privateTrafficConfigured() || m_client->fixtureMode()) {
+        if(!m_ukRoad.isEmpty()) clearUkRoad(); return;
+    }
+    if(road!=m_ukRoad) { clearUkRoad(); m_ukRoad=road; emit ukTrafficChanged(); }
+    if(m_ukSignalReply || m_ukFusedReply || (m_ukRequest.isValid() && m_ukRequest.elapsed()<intervalMs)) return;
+    m_ukRequest.start(); m_ukStatus=QStringLiteral("loading"); emit ukTrafficChanged();
+    const auto generation=++m_ukGeneration;
+    auto finish=[this,generation,road](bool signals,bool ok,const QJsonObject &json,int) {
+        if(generation!=m_ukGeneration) return;
+        if(signals) m_ukSignalReply.clear(); else m_ukFusedReply.clear();
+        QDateTime expiry;
+        const auto now=QDateTime::currentDateTimeUtc();
+        auto values=ok?parseUkRoad(json,road,signals,now.toSecsSinceEpoch(),expiry):QVariantList();
+        if(signals) m_ukSignals=values; else m_ukFused=values;
+        if(expiry.isValid() && !values.isEmpty()) {
+            const int ms=int(qBound(qint64(1),now.msecsTo(expiry),qint64(180000)));
+            if(!m_ukExpiry.isActive() || m_ukExpiry.remainingTime()>ms) m_ukExpiry.start(ms);
+        }
+        m_ukStatus=(!m_ukSignals.isEmpty() || !m_ukFused.isEmpty())?QStringLiteral("ready"):
+            ((m_ukSignalReply || m_ukFusedReply)?QStringLiteral("loading"):QStringLiteral("unavailable"));
+        emit ukTrafficChanged();
+    };
+    m_ukSignalReply=privateGetEndpoint(QStringLiteral("GB.signals"),road,[finish](bool ok,const QJsonObject &j,int status){finish(true,ok,j,status);});
+    m_ukFusedReply=privateGetEndpoint(QStringLiteral("GB.fused"),road,[finish](bool ok,const QJsonObject &j,int status){finish(false,ok,j,status);});
 }

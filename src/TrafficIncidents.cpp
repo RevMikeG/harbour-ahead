@@ -39,13 +39,17 @@ TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QO
     connect(&m_ukExpiry,&QTimer::timeout,this,[this] {
         m_ukSignals.clear(); m_ukFused.clear(); m_ukStatus=QStringLiteral("expired"); emit ukTrafficChanged();
     });
+    m_ntisExpiry.setSingleShot(true);
+    connect(&m_ntisExpiry,&QTimer::timeout,this,[this] {
+        m_ntisItems.clear(); emit changed();
+    });
     m_expiry.setSingleShot(true);
     connect(&m_expiry, &QTimer::timeout, this, [this] {
         m_items.clear(); m_freeItems.clear(); m_status = QStringLiteral("expired"); emit changed(); emit freeDriveChanged();
     });
     connect(settings, &AppSettings::privateTrafficChanged, this, [this] {
         if (m_testReply) m_testReply->abort();
-        clear(); m_lastRequest.invalidate();
+        clear(); m_lastRequest.invalidate(); m_ntisRequest.invalidate();
     });
     connect(settings, &AppSettings::trafficChanged, this, [this] { if (!m_settings->traffic()) clear(); });
     connect(settings, &AppSettings::tomtomApiKeyChanged, this, [this] { m_tomtomRetry=QDateTime(); clear(); });
@@ -54,6 +58,7 @@ TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QO
 }
 void TrafficIncidents::clear() {
     clearUkRoad();
+    clearNtis();
     ++m_generation;
     m_pending = false;
     if (m_reply) m_reply->abort();
@@ -265,16 +270,62 @@ void TrafficIncidents::requestProvider(const QUrl &url,const QUrl &fallback,bool
 
 void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &distances,qreal progress)
 {
-    if (!m_settings->traffic() || m_client->fixtureMode() || m_pending) return;
+    if (!m_settings->traffic() || m_client->fixtureMode()) return;
+    const bool privateEnabled=m_settings->privateTrafficEnabled() && m_settings->privateTrafficConfigured();
+    const auto countries=privateEnabled?candidateCountries(coords,distances,progress):QStringList();
+    refreshNtis(countries.contains(QStringLiteral("GB")));
+    if (m_pending) return;
     if (m_lastRequest.isValid() && m_lastRequest.elapsed()<intervalMs) return;
-    m_openCountries=m_settings->privateTrafficEnabled() && m_settings->privateTrafficConfigured()?candidateCountries(coords,distances,progress):QStringList();
+    m_openCountries=countries;
+    m_openCountries.removeAll(QStringLiteral("GB"));
     const auto tomtom=providerAvailable(false)?requestUrl(m_settings->tomtomApiKey(),coords,distances,progress):QUrl();
     const auto here=providerAvailable(true)?hereRequestUrl(m_settings->hereApiKey(),coords,distances,progress):QUrl();
     m_lastRequest.start();
     if (!tomtom.isEmpty()) requestProvider(tomtom,here,false);
     else if (!here.isEmpty()) requestProvider(here,QUrl(),true);
     else if (!m_openCountries.isEmpty()) requestOpen(m_openCountries);
-    else { m_status=QStringLiteral("unavailable"); emit changed(); }
+    else { m_status=countries.contains(QStringLiteral("GB"))?QStringLiteral("ready"):QStringLiteral("unavailable"); emit changed(); }
+}
+
+void TrafficIncidents::clearNtis()
+{
+    ++m_ntisGeneration;
+    if(m_ntisReply) m_ntisReply->abort();
+    m_ntisReply.clear(); m_ntisExpiry.stop(); m_ntisItems.clear();
+}
+void TrafficIncidents::refreshNtis(bool wanted)
+{
+    if(!wanted) {
+        const bool changedItems=!m_ntisItems.isEmpty();
+        if(m_ntisReply || changedItems) clearNtis();
+        if(changedItems) emit changed();
+        return;
+    }
+    if(m_ntisReply || (m_ntisRequest.isValid() && m_ntisRequest.elapsed()<90000)) return;
+    m_ntisRequest.start();
+    const auto generation=++m_ntisGeneration;
+    m_ntisReply=privateGet(QStringLiteral("GB"),[this,generation](bool ok,const QJsonObject &json,int) {
+        if(generation!=m_ntisGeneration) return;
+        m_ntisReply.clear();
+        QVariantList parsed; QDateTime expiry;
+        if(ok && parseOpen(json,QStringLiteral("GB"),parsed,expiry)) {
+            m_ntisItems=parsed;
+            m_ntisExpiry.start(int(qBound(qint64(1),QDateTime::currentDateTimeUtc().msecsTo(expiry),qint64(120000))));
+        } else { m_ntisItems.clear(); m_ntisExpiry.stop(); }
+        emit changed();
+    });
+}
+
+QVariantList TrafficIncidents::mergeIncidents(const QVariantList &primary,const QVariantList &ntis)
+{
+    QVariantList out=primary;
+    QSet<QString> ids;
+    for(const auto &v:primary) ids.insert(v.toMap().value(QStringLiteral("id")).toString());
+    for(const auto &v:ntis) {
+        const auto id=v.toMap().value(QStringLiteral("id")).toString();
+        if(!id.isEmpty() && !ids.contains(id)) { out.append(v); ids.insert(id); }
+    }
+    return out;
 }
 
 QVariantList TrafficIncidents::matchRoute(const QVariantList &items, const Coordinates &coords,
@@ -387,7 +438,7 @@ void TrafficIncidents::updateFreeDrive(double lat,double lon,double heading,doub
     const Coordinates coords{{lat,lon},{endLat,endLon}};
     const QVector<qreal> distances{0,qreal(d)};
     update(coords,distances,0);
-    auto items=significantAhead(matchRoute(m_items,coords,distances,0),d);
+    auto items=significantAhead(matchRoute(incidents(),coords,distances,0),d);
     if (items!=m_freeItems) { m_freeItems=items; emit freeDriveChanged(); }
 }
 void TrafficIncidents::stopFreeDrive()
@@ -443,6 +494,21 @@ bool TrafficIncidents::parseOpen(const QJsonObject &json,const QString &country,
         }
         if (!valid) continue;
         auto m=r.toVariantMap();
+        if(country==QLatin1String("GB")) {
+            if(json.value(QStringLiteral("private"))!=QJsonValue(true) || r.value(QStringLiteral("redistribution_allowed"))!=QJsonValue(false) || r.value(QStringLiteral("navigation_eligible"))!=QJsonValue(false)) continue;
+            QStringList roads, directions;
+            for(const auto &value:r.value(QStringLiteral("network_references")).toArray()) {
+                const auto ref=value.toObject();
+                if(ref.value(QStringLiteral("source_direction_confirmed"))!=QJsonValue(true)) continue;
+                const auto road=ukRoadNumber(ref.value(QStringLiteral("road")).toString());
+                const auto dir=ref.value(QStringLiteral("source_direction")).toString();
+                if(!road.isEmpty() && !roads.contains(road)) roads.append(road);
+                if(QStringList{QStringLiteral("northBound"),QStringLiteral("southBound"),QStringLiteral("eastBound"),QStringLiteral("westBound"),QStringLiteral("clockwise"),QStringLiteral("anticlockwise")}.contains(dir) && !directions.contains(dir)) directions.append(dir);
+            }
+            m.insert(QStringLiteral("roadNumbers"),roads);
+            m.insert(QStringLiteral("sourceDirections"),directions);
+            m.insert(QStringLiteral("approximate"),true);
+        }
         m.insert(QStringLiteral("id"),QStringLiteral("open:")+id);
         m.insert(QStringLiteral("source"),QStringLiteral("open"));
         m.insert(QStringLiteral("startTime"),start.toString(Qt::ISODate));

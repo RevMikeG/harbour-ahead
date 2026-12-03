@@ -60,6 +60,7 @@ private slots:
     void incidents_here();
     void incidents_open();
     void incidents_ukRoad();
+    void incidents_ntisSupplement();
     void traffic_savingThreshold();
 
     // --- NavGeo ------------------------------------------------------
@@ -2049,3 +2050,12 @@ void TstDriver::roadalerts_rejectsWrongDirectionRouteLimit()
 
 QTEST_GUILESS_MAIN(TstDriver)
 #include "tst_driver.moc"
+
+void TstDriver::incidents_ntisSupplement()
+{
+    const QVariantMap a{{QStringLiteral("id"),QStringLiteral("tomtom:a")}};
+    const QVariantMap b{{QStringLiteral("id"),QStringLiteral("open:b")},{QStringLiteral("approximate"),true}};
+    const auto merged=TrafficIncidents::mergeIncidents(QVariantList{a},QVariantList{b,b});
+    QCOMPARE(merged.size(),2);
+    QVERIFY(merged.last().toMap().value(QStringLiteral("approximate")).toBool());
+}

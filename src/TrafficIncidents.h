@@ -28,7 +28,7 @@ class TrafficIncidents : public QObject {
 public:
     using Coordinates = QVector<QPair<double,double>>;
     TrafficIncidents(AppSettings *settings, HereClient *client, QObject *parent = nullptr);
-    QVariantList incidents() const { return m_items; }
+    QVariantList incidents() const { return mergeIncidents(m_items,m_ntisItems); }
     QString status() const { return m_status; }
     void update(const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
     void clear();
@@ -54,6 +54,7 @@ public:
     static QUrl hereRequestUrl(const QString &key, const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
     static QVariantList parseHere(const QJsonObject &json);
     static bool parseOpen(const QJsonObject &json, const QString &country, QVariantList &items, QDateTime &expiry);
+    static QVariantList mergeIncidents(const QVariantList &primary,const QVariantList &ntis);
     static QStringList candidateCountries(const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
 signals:
     void changed();
@@ -61,6 +62,13 @@ signals:
     void ukTrafficChanged();
     void privateConnectionTested(bool ok, const QString &message);
 private:
+    void refreshNtis(bool wanted);
+    void clearNtis();
+    QPointer<QNetworkReply> m_ntisReply;
+    QVariantList m_ntisItems;
+    QTimer m_ntisExpiry;
+    QElapsedTimer m_ntisRequest;
+    quint64 m_ntisGeneration=0;
     void requestProvider(const QUrl &url, const QUrl &fallback, bool here);
     bool providerAvailable(bool here) const;
     void requestOpen(const QStringList &countries, const QVariantList &items = {}, const QDateTime &expiry = QDateTime());

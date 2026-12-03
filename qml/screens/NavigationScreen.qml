@@ -18,6 +18,34 @@ Item {
     // false itself (see MapView.followInterrupted).
     signal followToggled(bool wantFollow)
 
+    property var selectedIncidentGroup: []
+    property int selectedIncidentIndex: 0
+    function incidentIcon(kind) {
+        return kind === "closure" ? "block" : kind === "roadworks" ? "construction"
+             : kind === "accident" ? "car_crash" : kind === "congestion" ? "traffic" : "warning"
+    }
+    function incidentLabel(kind) {
+        switch (kind) {
+        case "closure": return qsTr("Road closure")
+        case "roadworks": return qsTr("Roadworks")
+        case "accident": return qsTr("Accident")
+        case "congestion": return qsTr("Congestion")
+        case "lane_restriction": return qsTr("Lane restriction")
+        default: return qsTr("Road hazard")
+        }
+    }
+    function clusterIncidents(items, h) {
+        var groups = [], spacing = 34 * M.dp
+        if (h <= spacing) return groups
+        for (var i=0; i<items.length; i++) {
+            var y = Math.max(0, Math.min(h-spacing, (1-items[i].fraction)*h-spacing/2))
+            var last = groups.length ? groups[groups.length-1] : null
+            if (last && Math.abs(last.y-y)<spacing) last.items.push(items[i])
+            else groups.push({y:y, items:[items[i]]})
+        }
+        return groups
+    }
+    Timer { id: incidentTimeout; interval: 10000; onTriggered: root.selectedIncidentGroup = [] }
     property bool simulate: false
     property bool following: true
     // Place the user tapped on the map to maybe add as a stop (walk/bike
@@ -651,6 +679,33 @@ Item {
                         }
                     }
                 }
+                Repeater {
+                    model: journeyBar.visible ? root.clusterIncidents(Navigator.journeyBarIncidents, track.height) : []
+                    delegate: Rectangle {
+                        width: 32 * M.dp
+                        height: width
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: modelData.y
+                        radius: width / 2
+                        color: modelData.items[0].type === "closure" || modelData.items[0].type === "accident" ? "#b82020" : "#b65c00"
+                        border.color: "#ffffff"
+                        border.width: 1
+                        Icon {
+                            anchors.centerIn: parent
+                            name: root.incidentIcon(modelData.items[0].type)
+                            color: "#ffffff"
+                            size: 23 * M.dp
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                root.selectedIncidentGroup = modelData.items
+                                root.selectedIncidentIndex = 0
+                                incidentTimeout.restart()
+                            }
+                        }
+                    }
+                }
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Math.max(0, Math.min(parent.height - height, parent.height * (1 - Navigator.journeyBarProgress) - height / 2))
@@ -810,6 +865,60 @@ Item {
             font.family: M.navigationFontFamily
             variant: "subtitle"
             text: root.currentRoadText
+        }
+    }
+
+    Card {
+        id: incidentDetails
+        z: 9
+        property var incident: root.selectedIncidentGroup.length > root.selectedIncidentIndex
+                               ? root.selectedIncidentGroup[root.selectedIncidentIndex] : null
+        anchors.left: parent.left
+        anchors.right: journeyBar.left
+        anchors.bottom: currentRoadPanel.visible ? currentRoadPanel.top : bottomBar.top
+        anchors.margins: M.spacingS
+        height: detailsColumn.implicitHeight + 2 * M.spacingS
+        visible: !!incident && journeyBar.visible && !root.gpsStale
+                 && y > banner.y + banner.height + M.spacingM
+        Column {
+            id: detailsColumn
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: M.spacingS
+            spacing: M.spacingXs
+            Row {
+                width: parent.width
+                spacing: M.spacingXs
+                Icon { name: incidentDetails.incident ? root.incidentIcon(incidentDetails.incident.type) : ""; color: M.bad }
+                MText {
+                    width: parent.width - 76 * M.dp
+                    variant: "subtitle"
+                    elide: Text.ElideRight
+                    text: incidentDetails.incident ? root.incidentLabel(incidentDetails.incident.type) : ""
+                }
+                RoundIconButton { iconName: "close"; onClicked: root.selectedIncidentGroup = [] }
+            }
+            MText {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                maximumLineCount: 3
+                elide: Text.ElideRight
+                text: incidentDetails.incident ? (incidentDetails.incident.description || "") : ""
+            }
+            MText {
+                width: parent.width
+                variant: "caption"
+                text: incidentDetails.incident ? qsTr("Approximate location · %1 · %2").arg(Fmt.distance(incidentDetails.incident.distance, AppSettings.units)).arg(incidentDetails.incident.attribution || "") : ""
+            }
+            TextButton {
+                visible: root.selectedIncidentGroup.length > 1
+                text: qsTr("Next incident (%1/%2)").arg(root.selectedIncidentIndex+1).arg(root.selectedIncidentGroup.length)
+                onClicked: {
+                    root.selectedIncidentIndex = (root.selectedIncidentIndex+1) % root.selectedIncidentGroup.length
+                    incidentTimeout.restart()
+                }
+            }
         }
     }
 

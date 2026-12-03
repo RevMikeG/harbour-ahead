@@ -22,6 +22,7 @@ public:
     QString status() const { return m_status; }
     void update(const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
     void clear();
+    static QVariantList matchRoute(const QVariantList &items, const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
     static QUrl requestUrl(const QString &key, const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
     static QVariantList parse(const QJsonObject &json);
 signals:

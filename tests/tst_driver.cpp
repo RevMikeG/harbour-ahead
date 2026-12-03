@@ -55,6 +55,7 @@ private slots:
     void urls_trafficFollowsDrivingProvider();
     void usage_classifiesRequests();
     void incidents_requestAndParse();
+    void incidents_directionalMatch();
     void traffic_savingThreshold();
 
     // --- NavGeo ------------------------------------------------------
@@ -195,6 +196,13 @@ void TstDriver::incidents_requestAndParse()
     const auto list=TrafficIncidents::parse(doc.object());
     QCOMPARE(list.size(),1);
     QCOMPARE(list.first().toMap().value(QStringLiteral("type")).toString(),QStringLiteral("accident"));
+}
+void TstDriver::incidents_directionalMatch()
+{
+    const auto json=QJsonDocument::fromJson(R"({"incidents":[{"geometry":{"type":"LineString","coordinates":[[-2,53.001],[-2,53.002]]},"properties":{"id":"forward","iconCategory":9,"timeValidity":"present"}},{"geometry":{"type":"LineString","coordinates":[[-2,53.002],[-2,53.001]]},"properties":{"id":"reverse","iconCategory":9,"timeValidity":"present"}},{"geometry":{"type":"Point","coordinates":[-2,53.001]},"properties":{"id":"point","iconCategory":1,"timeValidity":"present"}}]})");
+    const auto matched=TrafficIncidents::matchRoute(TrafficIncidents::parse(json.object()),{{53,-2},{53.01,-2}},{0,1112},0);
+    QCOMPARE(matched.size(),1);
+    QCOMPARE(matched.first().toMap().value(QStringLiteral("id")).toString(),QStringLiteral("tomtom:forward"));
 }
 void TstDriver::traffic_savingThreshold()
 {

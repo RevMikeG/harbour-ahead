@@ -57,6 +57,7 @@ class Navigator : public QObject
     Q_PROPERTY(qreal traveledFraction READ traveledFraction NOTIFY maneuverChanged)
     Q_PROPERTY(QVariantList journeyTraffic READ journeyTraffic NOTIFY maneuverChanged)
     Q_PROPERTY(QVariantList journeyBarTraffic READ journeyBarTraffic NOTIFY maneuverChanged)
+    Q_PROPERTY(QVariantList journeyBarIncidents READ journeyBarIncidents NOTIFY incidentsChanged)
     Q_PROPERTY(qreal journeyBarProgress READ journeyBarProgress NOTIFY maneuverChanged)
     Q_PROPERTY(qreal journeyBarLookAhead READ journeyBarLookAhead NOTIFY maneuverChanged)
     Q_PROPERTY(qreal nextCongestionDistance READ nextCongestionDistance NOTIFY maneuverChanged)
@@ -108,7 +109,7 @@ public:
     void setClockForTesting(std::function<qint64()> clock);
     void setRerouteRequesterForTesting(std::function<void(double lat, double lng, int courseDeg)> fn);
 
-    void setTrafficIncidents(TrafficIncidents *incidents) { m_incidents = incidents; }
+    void setTrafficIncidents(TrafficIncidents *incidents);
     QString state() const { return m_state; }
     QString mode() const { return m_mode; }
 
@@ -146,6 +147,8 @@ public:
 
     QVariantList journeyTraffic() const;
     QVariantList journeyBarTraffic() const;
+    QVariantList journeyBarIncidents() const;
+    void refreshIncidentMatches();
     qreal journeyBarProgress() const;
     qreal journeyBarLookAhead() const;
     qreal nextCongestionDistance() const;
@@ -210,6 +213,7 @@ public:
 
 signals:
     void stateChanged();
+    void incidentsChanged();
     void fasterRouteChanged();
     void maneuverChanged();
     void snappedChanged();
@@ -315,6 +319,7 @@ private:
     AppSettings *m_settings;
     HereClient *m_client;
     TrafficIncidents *m_incidents = nullptr;
+    QVariantList m_matchedIncidents;
     std::function<qint64()> m_clock;
     std::function<void(double, double, int)> m_requester;
 

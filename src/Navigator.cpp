@@ -728,6 +728,7 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
     if (m_fasterSaving && !trafficOfferValid(ts)) dismissFasterRoute();
     if (m_offRoute && m_trafficPending) invalidateTraffic();
     maybeCheckTraffic(ts);
+    if (m_incidents) emit incidentsChanged();
     if (m_incidents && m_mode == QLatin1String("car") && m_snapped && !m_offRoute && !m_rerouting)
         m_incidents->update(m_coords, m_cumDist, m_traveled);
 }
@@ -1084,4 +1085,33 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
         emit maneuverChanged();
     }
     emit stateChanged();
+}
+
+void Navigator::setTrafficIncidents(TrafficIncidents *incidents)
+{
+    if (m_incidents) disconnect(m_incidents,nullptr,this,nullptr);
+    m_incidents=incidents;
+    if (incidents) connect(incidents,&TrafficIncidents::changed,this,&Navigator::refreshIncidentMatches);
+    refreshIncidentMatches();
+}
+void Navigator::refreshIncidentMatches()
+{
+    m_matchedIncidents=m_incidents ? TrafficIncidents::matchRoute(m_incidents->incidents(),m_coords,m_cumDist,m_traveled) : QVariantList();
+    emit incidentsChanged();
+}
+QVariantList Navigator::journeyBarIncidents() const
+{
+    QVariantList out;
+    if (m_state!=QLatin1String("guiding") || m_offRoute || m_rerouting || m_remainingDistance<=0) return out;
+    const qreal span=qBound(qreal(1609.344),m_remainingDistance,qreal(80467.2));
+    const qreal origin=m_remainingDistance<=qreal(1609.344)?m_totalLength-span:m_traveled;
+    for (const QVariant &v:m_matchedIncidents) {
+        auto item=v.toMap();
+        double along=item.value(QStringLiteral("along")).toDouble();
+        if (along<m_traveled || along>origin+span) continue;
+        item.insert(QStringLiteral("fraction"),(along-origin)/span);
+        item.insert(QStringLiteral("distance"),along-m_traveled);
+        out.append(item);
+    }
+    return out;
 }

@@ -1,6 +1,8 @@
 #include "TrafficIncidents.h"
 #include "AppSettings.h"
 #include "HereClient.h"
+#include "NavGeo.h"
+#include <algorithm>
 #include <QUrlQuery>
 #include <QJsonArray>
 #include <QSet>
@@ -150,4 +152,55 @@ void TrafficIncidents::update(const Coordinates &coords, const QVector<qreal> &d
         qInfo("Traffic incidents: %s, %d records",qPrintable(self->m_status),self->m_items.size());
         emit self->changed();
     });
+}
+
+QVariantList TrafficIncidents::matchRoute(const QVariantList &items, const Coordinates &coords,
+                                        const QVector<qreal> &distances, qreal progress) {
+    QVariantList out;
+    if (coords.size()<2 || coords.size()!=distances.size()) return out;
+    const auto now=QDateTime::currentDateTimeUtc();
+    for (const QVariant &v:items) {
+        QVariantMap item=v.toMap();
+        const auto expiry=QDateTime::fromString(item.value(QStringLiteral("endTime")).toString(),Qt::ISODate);
+        if (expiry.isValid() && expiry<=now) continue;
+        const auto geometry=item.value(QStringLiteral("geometry")).toMap();
+        // A point has no reliable carriageway direction. Omit until a
+        // provider supplies direction or a trusted road reference match.
+        if (geometry.value(QStringLiteral("type")).toString()!=QLatin1String("LineString")) continue;
+        const auto line=geometry.value(QStringLiteral("coordinates")).toList();
+        if (line.size()<2) continue;
+        double bestAlong=-1;
+        for (int j=0;j+1<line.size();++j) {
+            auto a=line[j].toList(), b=line[j+1].toList();
+            if (a.size()<2 || b.size()<2) continue;
+            double alat=a[1].toDouble(), alon=a[0].toDouble(), blat=b[1].toDouble(), blon=b[0].toDouble();
+            double length=NavGeo::metersBetween(alat,alon,blat,blon);
+            if (length<8) continue;
+            double heading=NavGeo::bearingDegrees(alat,alon,blat,blon);
+            double lat=(alat+blat)/2, lon=(alon+blon)/2;
+            // Match midpoint and direction to a route segment; do not
+            // infer a road match merely from a nearby point.
+            double nearest=18, along=-1;
+            for (int i=0;i+1<coords.size();++i) {
+                if (distances[i+1]<progress || distances[i]>progress+aheadMetres) continue;
+                const auto &x=coords[i], &y=coords[i+1];
+                if (distances[i+1]-distances[i]<1) continue;
+                if (NavGeo::angleDiff(heading,NavGeo::bearingDegrees(x.first,x.second,y.first,y.second))>35) continue;
+                auto p=NavGeo::projectOntoSegment(lat,lon,x.first,x.second,y.first,y.second);
+                if (p.perpDistance>=nearest) continue;
+                double d=distances[i]+p.t*(distances[i+1]-distances[i]);
+                if (d<progress || d>progress+aheadMetres) continue;
+                nearest=p.perpDistance; along=d;
+            }
+            if (along>=0 && (bestAlong<0 || along<bestAlong)) bestAlong=along;
+        }
+        if (bestAlong<0) continue;
+        item.insert(QStringLiteral("along"),bestAlong);
+        item.insert(QStringLiteral("distance"),bestAlong-progress);
+        out.append(item);
+    }
+    std::sort(out.begin(),out.end(),[](const QVariant &a,const QVariant &b) {
+        return a.toMap().value(QStringLiteral("along")).toDouble()<b.toMap().value(QStringLiteral("along")).toDouble();
+    });
+    return out;
 }

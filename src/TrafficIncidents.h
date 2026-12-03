@@ -43,7 +43,7 @@ public:
     QString ukRoad() const { return m_ukRoad; }
     QString ukStatus() const { return m_ukStatus; }
     static QString ukRoadNumber(const QString &text);
-    static QVariantList parseUkRoad(const QJsonObject &json,const QString &road,bool signals,qint64 now,QDateTime &expiry);
+    static QVariantList parseUkRoad(const QJsonObject &json,const QString &road,bool isSignalFeed,qint64 now,QDateTime &expiry);
     Q_INVOKABLE bool alreadyWarned(const QString &id) const { return m_warned.contains(id); }
     Q_INVOKABLE void markWarned(const QString &id) { if (!id.isEmpty()) m_warned.insert(id); }
     Q_INVOKABLE void resetWarnings() { m_warned.clear(); }

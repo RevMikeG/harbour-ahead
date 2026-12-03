@@ -545,7 +545,7 @@ QString TrafficIncidents::ukRoadNumber(const QString &text)
     }
     return road;
 }
-QVariantList TrafficIncidents::parseUkRoad(const QJsonObject &json,const QString &road,bool signals,qint64 now,QDateTime &expiry)
+QVariantList TrafficIncidents::parseUkRoad(const QJsonObject &json,const QString &road,bool isSignalFeed,qint64 now,QDateTime &expiry)
 {
     QVariantList out; expiry=QDateTime();
     auto timestamp=[](const QJsonValue &v)->double {
@@ -562,7 +562,7 @@ QVariantList TrafficIncidents::parseUkRoad(const QJsonObject &json,const QString
         || json.value(QStringLiteral("private"))!=QJsonValue(true) || json.value(QStringLiteral("navigation_eligible"))!=QJsonValue(false)
         || json.value(QStringLiteral("redistribution_allowed"))!=QJsonValue(false) || json.value(QStringLiteral("attribution")).toString().isEmpty()
         || !qIsFinite(generated) || !qIsFinite(expires) || generated<0 || generated>now || expires<=now || expires<=generated || expires>now+180) return out;
-    const auto arr=json.value(signals?QStringLiteral("signals"):QStringLiteral("links"));
+    const auto arr=json.value(isSignalFeed?QStringLiteral("signals"):QStringLiteral("links"));
     if(!arr.isArray()) return out;
     double until=expires;
     for(const auto &v:arr.toArray()) {
@@ -570,7 +570,7 @@ QVariantList TrafficIncidents::parseUkRoad(const QJsonObject &json,const QString
         const auto o=v.toObject();
         if(o.value(QStringLiteral("navigation_eligible"))!=QJsonValue(false) || o.value(QStringLiteral("redistribution_allowed"))!=QJsonValue(false)) continue;
         QVariantMap item;
-        if(signals) {
+        if(isSignalFeed) {
             if(o.value(QStringLiteral("road")).toString()!=road || !validPoint(o.value(QStringLiteral("coordinates")))) continue;
             const double pub=timestamp(o.value(QStringLiteral("publication"))), end=timestamp(o.value(QStringLiteral("expires_at")));
             if(!qIsFinite(pub)||!qIsFinite(end)||pub>now||pub<now-180||end<=now||end>pub+180) continue;
@@ -636,19 +636,20 @@ void TrafficIncidents::updateUkRoad(const QString &text)
 {
     const auto road=ukRoadNumber(text);
     if(road.isEmpty() || !m_settings->traffic() || !m_settings->privateTrafficEnabled() || !m_settings->privateTrafficConfigured() || m_client->fixtureMode()) {
-        if(!m_ukRoad.isEmpty()) clearUkRoad(); return;
+        if(!m_ukRoad.isEmpty()) clearUkRoad();
+        return;
     }
     if(road!=m_ukRoad) { clearUkRoad(); m_ukRoad=road; emit ukTrafficChanged(); }
     if(m_ukSignalReply || m_ukFusedReply || (m_ukRequest.isValid() && m_ukRequest.elapsed()<intervalMs)) return;
     m_ukRequest.start(); m_ukStatus=QStringLiteral("loading"); emit ukTrafficChanged();
     const auto generation=++m_ukGeneration;
-    auto finish=[this,generation,road](bool signals,bool ok,const QJsonObject &json,int) {
+    auto finish=[this,generation,road](bool isSignalFeed,bool ok,const QJsonObject &json,int) {
         if(generation!=m_ukGeneration) return;
-        if(signals) m_ukSignalReply.clear(); else m_ukFusedReply.clear();
+        if(isSignalFeed) m_ukSignalReply.clear(); else m_ukFusedReply.clear();
         QDateTime expiry;
         const auto now=QDateTime::currentDateTimeUtc();
-        auto values=ok?parseUkRoad(json,road,signals,now.toSecsSinceEpoch(),expiry):QVariantList();
-        if(signals) m_ukSignals=values; else m_ukFused=values;
+        auto values=ok?parseUkRoad(json,road,isSignalFeed,now.toMSecsSinceEpoch()/1000,expiry):QVariantList();
+        if(isSignalFeed) m_ukSignals=values; else m_ukFused=values;
         if(expiry.isValid() && !values.isEmpty()) {
             const int ms=int(qBound(qint64(1),now.msecsTo(expiry),qint64(180000)));
             if(!m_ukExpiry.isActive() || m_ukExpiry.remainingTime()>ms) m_ukExpiry.start(ms);

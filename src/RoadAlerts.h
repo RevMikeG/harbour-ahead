@@ -92,6 +92,8 @@ private:
     bool m_overspeed = false;
     qint64 m_limitTs = 0;
     double m_traveled = 0;
+    double m_matchedAlong = 0;
+    double m_matchedBearing = -1;
 
     bool m_havePrev = false;
     double m_prevLat = 0, m_prevLng = 0;

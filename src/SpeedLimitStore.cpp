@@ -15,8 +15,9 @@ const int kDirEntry = 16;
 // A road counts as "the one we are on" within this distance (GPS error plus
 // the simplification of the stored geometry).
 const double kMaxPerp = 18.0;
-const double kAlignTolerance = 40.0;
-const double kOnewayTolerance = 60.0;
+const double kAlignTolerance = 35.0;
+const double kAmbiguousDistance = 5.0;
+const double kOnewayTolerance = 45.0;
 const int kMaxCachedTiles = 24;
 
 qint32 rd32(const uchar *p)
@@ -202,9 +203,8 @@ const SpeedLimitStore::Tile *SpeedLimitStore::tile(int tileLat, int tileLng)
     return &m_cache.insert(key, t).value();
 }
 
-int SpeedLimitStore::search(const Tile &t, double lat, double lng, double headingDeg, double *bestPerp) const
+void SpeedLimitStore::search(const Tile &t, double lat, double lng, double headingDeg, double *distances) const
 {
-    int limit = 0;
     const double pad = 0.0003;   // ~30 m
     for (const Way &w : t.ways) {
         if (lat < w.minLat - pad || lat > w.maxLat + pad || lng < w.minLng - pad || lng > w.maxLng + pad)
@@ -214,7 +214,7 @@ int SpeedLimitStore::search(const Tile &t, double lat, double lng, double headin
             const qint32 *b = &t.pts[(w.first + i + 1) * 2];
             const double aLat = a[0] / 1e7, aLng = a[1] / 1e7, bLat = b[0] / 1e7, bLng = b[1] / 1e7;
             const NavGeo::Projection p = NavGeo::projectOntoSegment(lat, lng, aLat, aLng, bLat, bLng);
-            if (p.perpDistance > kMaxPerp || p.perpDistance >= *bestPerp)
+            if (p.perpDistance > kMaxPerp || p.perpDistance >= distances[w.limit])
                 continue;
             if (headingDeg >= 0) {
                 const double seg = NavGeo::bearingDegrees(aLat, aLng, bLat, bLng);
@@ -225,19 +225,16 @@ int SpeedLimitStore::search(const Tile &t, double lat, double lng, double headin
                     : (fwd > kAlignTolerance && bwd > kAlignTolerance))
                     continue;
             }
-            *bestPerp = p.perpDistance;
-            limit = w.limit;
+            distances[w.limit] = p.perpDistance;
         }
     }
-    return limit;
 }
 
 int SpeedLimitStore::lookup(double lat, double lng, double headingDeg)
 {
-    double best = 1e9;
-    int limit = search(m_loose, lat, lng, headingDeg, &best);
-    if (m_files.isEmpty())
-        return limit;
+    double distances[251];
+    for (double &d : distances) d = 1e9;
+    search(m_loose, lat, lng, headingDeg, distances);
     const int tLat = int(std::floor(lat * 10.0)), tLng = int(std::floor(lng * 10.0));
     // Ways are filed under the tile of their first point, so a road starting
     // in the next tile can still pass through this one: look at neighbours
@@ -249,12 +246,20 @@ int SpeedLimitStore::lookup(double lat, double lng, double headingDeg)
                 || (dLng < 0 && fLng > 0.02) || (dLng > 0 && fLng < 0.98))
                 continue;
             if (const Tile *t = tile(tLat + dLat, tLng + dLng)) {
-                const int l = search(*t, lat, lng, headingDeg, &best);
-                if (l > 0)
-                    limit = l;
+                search(*t, lat, lng, headingDeg, distances);
             }
         }
     }
+    int limit = 0;
+    double best = 1e9;
+    for (int i = 1; i <= 250; ++i) {
+        if (distances[i] < best) { best = distances[i]; limit = i; }
+    }
+    if (!limit) return 0;
+    // Different limits on equally plausible nearby roads: do not guess.
+    for (int i = 1; i <= 250; ++i)
+        if (i != limit && distances[i] <= best + kAmbiguousDistance)
+            return 0;
     return limit;
 }
 

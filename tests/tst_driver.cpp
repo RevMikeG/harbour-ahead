@@ -108,6 +108,8 @@ private slots:
     void speedlimit_parserReadsHereSpans();
     void speedlimit_storeEncodeLoadLookup();
     void speedlimit_storeCrossesTileBorders();
+    void speedlimit_rejectsAmbiguousParallelRoads();
+    void roadalerts_rejectsWrongDirectionRouteLimit();
     void roadalerts_speedLimitFromRouteThenRoadData();
     void roadalerts_overspeedThresholds();
 };
@@ -1940,6 +1942,33 @@ void TstDriver::roadalerts_speedLimitFromRouteThenRoadData()
     QCOMPARE(ra.speedLimit(), 0);
     ra.setActive(false);
     QVERIFY(changed.count() >= 3);
+}
+
+void TstDriver::speedlimit_rejectsAmbiguousParallelRoads()
+{
+    SpeedLimitStore store;
+    QVERIFY(store.loadJson(QByteArray(R"({"ways":[
+        {"limit":48,"flags":0,"points":[[0.0,13.0],[0.0,13.01]]},
+        {"limit":97,"flags":0,"points":[[0.00010,13.0],[0.00010,13.01]]}
+    ]})")));
+    QCOMPARE(store.lookup(0.00005, 13.005, 90), 0);
+    QCOMPARE(store.lookup(0.0, 13.005, 90), 48);
+    QCOMPARE(store.lookup(0.00010, 13.005, 90), 97);
+}
+
+void TstDriver::roadalerts_rejectsWrongDirectionRouteLimit()
+{
+    RoadAlerts ra(nullptr, nullptr);
+    ra.setActive(true);
+    ra.setRoute(eastRoute(2000));
+    ra.setRouteLimits(QVariantList() << QVariantMap{{"start", 0}, {"end", 20}, {"kmh", 97}});
+    const auto c = onTestRoute(300);
+    ra.updatePosition(c.latitude(), c.longitude(), 14.0, 90.0, 1000000);
+    QCOMPARE(ra.speedLimit(), 97);
+    ra.updatePosition(c.latitude(), c.longitude(), 14.0, 0.0, 1001000);
+    QCOMPARE(ra.speedLimit(), 0);
+    ra.updatePosition(c.latitude(), c.longitude(), 14.0, 270.0, 1002000);
+    QCOMPARE(ra.speedLimit(), 0);
 }
 
 QTEST_GUILESS_MAIN(TstDriver)

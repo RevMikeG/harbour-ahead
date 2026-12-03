@@ -68,7 +68,7 @@ private:
     const Tile *tile(int tileLat, int tileLng);
     static void decodeTile(const uchar *p, quint32 length, Tile *out);
     static void addWay(Tile *t, int limit, int flags, const QVector<double> &lat, const QVector<double> &lng);
-    int search(const Tile &t, double lat, double lng, double headingDeg, double *bestPerp) const;
+    void search(const Tile &t, double lat, double lng, double headingDeg, double *distances) const;
     void clear();
 
     QVector<File> m_files;

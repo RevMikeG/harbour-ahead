@@ -19,6 +19,8 @@ const double kRouteBearingTolerance = 35.0;
 const double kConeBearingTolerance = 40.0;
 // Further than this from the route we fall back to the heading cone.
 const double kOffRouteMeters = 50.0;
+const double kLimitRouteTolerance = 18.0;
+const double kLimitHeadingTolerance = 45.0;
 // Free drive only warns when actually moving (about 11 km/h).
 const double kConeMinSpeed = 3.0;
 // A sign that already alerted stays quiet for this long (ms).
@@ -170,7 +172,7 @@ void RoadAlerts::updateLimit(double lat, double lng, bool onRoute, qint64 ts)
     int kmh = 0;
     if (onRoute) {
         for (const LimitSpan &sp : m_limitSpans) {
-            if (m_traveled >= sp.from && m_traveled < sp.to) {
+            if (m_matchedAlong >= sp.from && m_matchedAlong < sp.to) {
                 kmh = sp.kmh;
                 break;
             }
@@ -198,6 +200,7 @@ void RoadAlerts::setNoData(bool v)
 // the progress, and returns the distance from the route (huge when no route).
 double RoadAlerts::matchRoute(double lat, double lng)
 {
+    m_matchedBearing = -1;
     if (m_cum.size() < 2)
         return 1e9;
     const int n = m_cum.size();
@@ -210,8 +213,11 @@ double RoadAlerts::matchRoute(double lat, double lng)
         if (p.perpDistance < bestPerp) {
             bestPerp = p.perpDistance;
             bestAlong = m_cum[i] + p.distanceFromStart;
+            m_matchedBearing = NavGeo::bearingDegrees(m_coords[i].first, m_coords[i].second,
+                                                       m_coords[i + 1].first, m_coords[i + 1].second);
         }
     }
+    m_matchedAlong = bestAlong;
     if (bestPerp <= kOffRouteMeters)
         m_traveled = qMax(m_traveled, bestAlong);
     return bestPerp;
@@ -289,7 +295,10 @@ void RoadAlerts::updatePosition(double lat, double lng, double speedMps, double 
     }
     const double routePerp = matchRoute(lat, lng);
     const bool onRoute = routePerp <= kOffRouteMeters;
-    updateLimit(lat, lng, onRoute, ts);
+    const bool limitOnRoute = routePerp <= kLimitRouteTolerance
+            && (m_heading < 0 || (m_matchedBearing >= 0
+                && NavGeo::angleDiff(m_heading, m_matchedBearing) <= kLimitHeadingTolerance));
+    updateLimit(lat, lng, limitOnRoute, ts);
     setOverspeed(m_settings && m_settings->overspeedWarning()
                  && overspeedState(m_overspeed, m_limit, speedMps,
                                    m_settings->units() == QLatin1String("imperial")));

@@ -408,3 +408,12 @@ void AppSettings::setLanguagePreference(const QString &value)
     m_s.sync();
     emit languagePreferenceChanged();
 }
+
+bool AppSettings::openIncidentsOnly() const { return m_s.value(QStringLiteral("nav/openIncidentsOnly"),false).toBool(); }
+void AppSettings::setOpenIncidentsOnly(bool on)
+{
+    if (on==openIncidentsOnly()) return;
+    m_s.setValue(QStringLiteral("nav/openIncidentsOnly"),on);
+    m_s.sync();
+    emit openIncidentsOnlyChanged();
+}

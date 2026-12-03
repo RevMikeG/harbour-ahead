@@ -18,6 +18,7 @@ class AppSettings : public QObject
     Q_PROPERTY(QString mapProvider READ mapProvider WRITE setMapProvider NOTIFY mapProviderChanged)
     Q_PROPERTY(QString mapLabels READ mapLabels WRITE setMapLabels NOTIFY mapLabelsChanged)
     Q_PROPERTY(QString mapStyle READ mapStyle WRITE setMapStyle NOTIFY mapStyleChanged)
+    Q_PROPERTY(bool openIncidentsOnly READ openIncidentsOnly WRITE setOpenIncidentsOnly NOTIFY openIncidentsOnlyChanged)
     Q_PROPERTY(bool traffic READ traffic WRITE setTraffic NOTIFY trafficChanged)
     Q_PROPERTY(bool vibration READ vibration WRITE setVibration NOTIFY vibrationChanged)
     Q_PROPERTY(bool speedLimitSign READ speedLimitSign WRITE setSpeedLimitSign NOTIFY speedLimitSignChanged)
@@ -59,6 +60,8 @@ public:
     void setMapLabels(const QString &density);
     QString mapStyle() const;
     void setMapStyle(const QString &s);
+    bool openIncidentsOnly() const;
+    void setOpenIncidentsOnly(bool on);
     bool traffic() const;
     void setTraffic(bool on);
     bool vibration() const;
@@ -117,6 +120,7 @@ signals:
     void mapProviderChanged();
     void mapLabelsChanged();
     void mapStyleChanged();
+    void openIncidentsOnlyChanged();
     void trafficChanged();
     void voiceGuidanceChanged();
     void currentRoadPanelChanged();

@@ -10,6 +10,7 @@
 #include <QTimer>
 #include <QSet>
 #include <QDateTime>
+#include <QStringList>
 #include <QJsonObject>
 class AppSettings;
 class HereClient;
@@ -37,12 +38,17 @@ public:
     static QVariantList parse(const QJsonObject &json);
     static QUrl hereRequestUrl(const QString &key, const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
     static QVariantList parseHere(const QJsonObject &json);
+    static bool parseOpen(const QJsonObject &json, const QString &country, QVariantList &items, QDateTime &expiry);
+    static QStringList candidateCountries(const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
 signals:
     void changed();
     void freeDriveChanged();
 private:
     void requestProvider(const QUrl &url, const QUrl &fallback, bool here);
     bool providerAvailable(bool here) const;
+    void requestOpen(const QStringList &countries, const QVariantList &items = {}, const QDateTime &expiry = QDateTime());
+    QStringList m_openCountries;
+    QDateTime m_openExpiry;
     QDateTime m_tomtomRetry, m_hereRetry;
     AppSettings *m_settings;
     HereClient *m_client;

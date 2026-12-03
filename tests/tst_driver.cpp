@@ -58,6 +58,7 @@ private slots:
     void incidents_directionalMatch();
     void incidents_significantAhead();
     void incidents_here();
+    void incidents_open();
     void traffic_savingThreshold();
 
     // --- NavGeo ------------------------------------------------------
@@ -225,6 +226,20 @@ void TstDriver::incidents_here()
     QCOMPARE(items.size(),1);
     QCOMPARE(items.first().toMap().value(QStringLiteral("type")).toString(),QStringLiteral("roadworks"));
     QCOMPARE(TrafficIncidents::matchRoute(items,{{53,-2},{53.01,-2}},{0,1112},0).size(),1);
+}
+void TstDriver::incidents_open()
+{
+    const auto now=QDateTime::currentDateTimeUtc();
+    QJsonObject doc{{QStringLiteral("schema_version"),1},{QStringLiteral("country"),QStringLiteral("FI")},
+        {QStringLiteral("generated_at"),now.addSecs(-10).toString(Qt::ISODate)},
+        {QStringLiteral("expires_at"),now.addSecs(300).toString(Qt::ISODate)},
+        {QStringLiteral("incidents"),QJsonArray()}};
+    QVariantList items; QDateTime expiry;
+    QVERIFY(TrafficIncidents::parseOpen(doc,QStringLiteral("FI"),items,expiry));
+    QVERIFY(!TrafficIncidents::parseOpen(doc,QStringLiteral("DE"),items,expiry));
+    doc.insert(QStringLiteral("expires_at"),now.addSecs(-1).toString(Qt::ISODate));
+    QVERIFY(!TrafficIncidents::parseOpen(doc,QStringLiteral("FI"),items,expiry));
+    QVERIFY(TrafficIncidents::candidateCountries({{60,25},{60.01,25}},{0,1112},0).contains(QStringLiteral("FI")));
 }
 void TstDriver::traffic_savingThreshold()
 {

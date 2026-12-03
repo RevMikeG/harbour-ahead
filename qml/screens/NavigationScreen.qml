@@ -59,7 +59,7 @@ Item {
             var items = Navigator.journeyBarIncidents
             for (var i=0; i<items.length; ++i) {
                 var it = items[i]
-                if (it.distance < 50 || it.distance > 1000 || TrafficIncidents.alreadyWarned(it.id)) continue
+                if (it.approximate || it.distance < 50 || it.distance > 1000 || TrafficIncidents.alreadyWarned(it.id)) continue
                 if (it.type !== "accident" && it.type !== "closure" && it.type !== "hazard"
                         && it.type !== "lane_restriction" && !(it.type === "congestion" && it.delay >= 180)) continue
                 var message = qsTr("%1 ahead").arg(root.incidentLabel(it.type))
@@ -713,7 +713,7 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: modelData.y
                         radius: width / 2
-                        color: modelData.items[0].type === "closure" || modelData.items[0].type === "accident" ? "#b82020" : "#b65c00"
+                        color: modelData.items[0].approximate ? "#676767" : modelData.items[0].type === "closure" || modelData.items[0].type === "accident" ? "#b82020" : "#b65c00"
                         border.color: "#ffffff"
                         border.width: 1
                         Icon {
@@ -921,7 +921,7 @@ Item {
                     width: parent.width - 76 * M.dp
                     variant: "subtitle"
                     elide: Text.ElideRight
-                    text: incidentDetails.incident ? root.incidentLabel(incidentDetails.incident.type) : ""
+                    text: incidentDetails.incident ? (incidentDetails.incident.approximate ? qsTr("Possible %1").arg(root.incidentLabel(incidentDetails.incident.type)) : root.incidentLabel(incidentDetails.incident.type)) : ""
                 }
                 RoundIconButton { iconName: "close"; onClicked: root.selectedIncidentGroup = [] }
             }

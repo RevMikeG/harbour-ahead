@@ -220,6 +220,12 @@ Item {
                 checked: AppSettings.traffic
                 onClicked: AppSettings.traffic = checked
             }
+            Silica.TextSwitch {
+                text: qsTr("Open data only for incidents")
+                description: qsTr("Use Ahead Open Traffic instead of TomTom and HERE incident requests. Routing and map traffic are unchanged.")
+                checked: AppSettings.openIncidentsOnly
+                onClicked: AppSettings.openIncidentsOnly = checked
+            }
             Silica.ComboBox {
                 width: parent.width
                 label: qsTr("Map theme (day or night)")

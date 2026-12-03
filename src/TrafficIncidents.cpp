@@ -39,6 +39,7 @@ TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QO
     connect(settings, &AppSettings::trafficChanged, this, [this] { if (!m_settings->traffic()) clear(); });
     connect(settings, &AppSettings::tomtomApiKeyChanged, this, [this] { m_tomtomRetry=QDateTime(); clear(); });
     connect(settings, &AppSettings::hereApiKeyChanged, this, [this] { m_hereRetry=QDateTime(); clear(); });
+    connect(settings, &AppSettings::openIncidentsOnlyChanged, this, [this] { clear(); m_lastRequest.invalidate(); });
 }
 void TrafficIncidents::clear() {
     ++m_generation;
@@ -212,7 +213,7 @@ bool TrafficIncidents::providerAvailable(bool here) const
     const auto retry=here?m_hereRetry:m_tomtomRetry;
     const auto key=here?m_settings->hereApiKey():m_settings->tomtomApiKey();
     const auto category=here?QStringLiteral("hereIncidents"):QStringLiteral("tomtomIncidents");
-    return !key.isEmpty() && (!retry.isValid() || retry<=QDateTime::currentDateTimeUtc()) &&
+    return !m_settings->openIncidentsOnly() && !key.isEmpty() && (!retry.isValid() || retry<=QDateTime::currentDateTimeUtc()) &&
         m_settings->apiUsage().value(category).toLongLong()<monthlyCap;
 }
 
@@ -242,6 +243,7 @@ void TrafficIncidents::requestProvider(const QUrl &url,const QUrl &fallback,bool
                 self->requestProvider(fallback,QUrl(),true);
                 return;
             }
+            if (!self->m_openCountries.isEmpty()) { self->requestOpen(self->m_openCountries); return; }
             self->m_status=QStringLiteral("unavailable");
         }
         qInfo("Traffic incidents: %s %s, %d records",here?"HERE":"TomTom",qPrintable(self->m_status),self->m_items.size());
@@ -253,11 +255,13 @@ void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &di
 {
     if (!m_settings->traffic() || m_client->fixtureMode() || m_pending) return;
     if (m_lastRequest.isValid() && m_lastRequest.elapsed()<intervalMs) return;
+    m_openCountries=candidateCountries(coords,distances,progress);
     const auto tomtom=providerAvailable(false)?requestUrl(m_settings->tomtomApiKey(),coords,distances,progress):QUrl();
     const auto here=providerAvailable(true)?hereRequestUrl(m_settings->hereApiKey(),coords,distances,progress):QUrl();
     m_lastRequest.start();
     if (!tomtom.isEmpty()) requestProvider(tomtom,here,false);
     else if (!here.isEmpty()) requestProvider(here,QUrl(),true);
+    else if (!m_openCountries.isEmpty()) requestOpen(m_openCountries);
     else { m_status=QStringLiteral("unavailable"); emit changed(); }
 }
 
@@ -271,6 +275,32 @@ QVariantList TrafficIncidents::matchRoute(const QVariantList &items, const Coord
         const auto expiry=QDateTime::fromString(item.value(QStringLiteral("endTime")).toString(),Qt::ISODate);
         if (expiry.isValid() && expiry<=now) continue;
         const auto geometry=item.value(QStringLiteral("geometry")).toMap();
+        if (item.value(QStringLiteral("source")).toString()==QLatin1String("open")) {
+            // Approximate visual-only proximity. Never present this as a
+            // carriageway-confirmed incident or use it for speech.
+            QVariantList points;
+            const auto kind=geometry.value(QStringLiteral("type")).toString();
+            if (kind==QLatin1String("Point")) points.append(QVariant(geometry.value(QStringLiteral("coordinates"))));
+            else if (kind==QLatin1String("LineString")) points=geometry.value(QStringLiteral("coordinates")).toList();
+            double nearest=25, along=-1;
+            for (const auto &point:points) {
+                auto p=point.toList(); if (p.size()<2) continue;
+                for (int i=0;i+1<coords.size();++i) {
+                    if (distances[i+1]<progress || distances[i]>progress+aheadMetres) continue;
+                    auto projection=NavGeo::projectOntoSegment(p[1].toDouble(),p[0].toDouble(),coords[i].first,coords[i].second,coords[i+1].first,coords[i+1].second);
+                    double d=distances[i]+projection.t*(distances[i+1]-distances[i]);
+                    if (d<progress || d>progress+aheadMetres || projection.perpDistance>=nearest) continue;
+                    nearest=projection.perpDistance; along=d;
+                }
+            }
+            if (along>=0) {
+                item.insert(QStringLiteral("along"),along);
+                item.insert(QStringLiteral("distance"),along-progress);
+                item.insert(QStringLiteral("approximate"),true);
+                out.append(item);
+            }
+            continue;
+        }
         // A point has no reliable carriageway direction. Omit until a
         // provider supplies direction or a trusted road reference match.
         if (geometry.value(QStringLiteral("type")).toString()!=QLatin1String("LineString")) continue;
@@ -351,4 +381,92 @@ void TrafficIncidents::updateFreeDrive(double lat,double lon,double heading,doub
 void TrafficIncidents::stopFreeDrive()
 {
     if (m_freeDriving) clear();
+}
+
+QStringList TrafficIncidents::candidateCountries(const Coordinates &coords,const QVector<qreal> &distances,qreal progress)
+{
+    // Broad bounding boxes are only download hints, not country boundaries.
+    // Near borders it is safe to download more than one snapshot.
+    QStringList out;
+    if (coords.size()!=distances.size()) return out;
+    for (int i=0;i<coords.size();++i) {
+        if (distances[i]<progress-5000 || distances[i]>progress+aheadMetres+5000) continue;
+        const double lat=coords[i].first, lon=coords[i].second;
+        if (lat>=59.5 && lat<=70.2 && lon>=19 && lon<=32 && !out.contains(QStringLiteral("FI"))) out.append(QStringLiteral("FI"));
+        if (lat>=50.6 && lat<=53.7 && lon>=3.2 && lon<=7.4 && !out.contains(QStringLiteral("NL"))) out.append(QStringLiteral("NL"));
+        if (lat>=41.2 && lat<=51.3 && lon>=-5.5 && lon<=9.8 && !out.contains(QStringLiteral("FR"))) out.append(QStringLiteral("FR"));
+    }
+    return out;
+}
+
+bool TrafficIncidents::parseOpen(const QJsonObject &json,const QString &country,QVariantList &items,QDateTime &expiry)
+{
+    const auto now=QDateTime::currentDateTimeUtc();
+    expiry=QDateTime::fromString(json.value(QStringLiteral("expires_at")).toString(),Qt::ISODate);
+    const auto generated=QDateTime::fromString(json.value(QStringLiteral("generated_at")).toString(),Qt::ISODate);
+    if (json.value(QStringLiteral("schema_version")).toInt()!=1 || json.value(QStringLiteral("country")).toString()!=country ||
+        !generated.isValid() || generated>now.addSecs(60) || !expiry.isValid() || expiry<=now || expiry<=generated ||
+        !json.value(QStringLiteral("incidents")).isArray()) return false;
+    QSet<QString> seen;
+    for (const auto &v:json.value(QStringLiteral("incidents")).toArray()) {
+        auto r=v.toObject();
+        const auto id=r.value(QStringLiteral("id")).toString();
+        const auto kind=r.value(QStringLiteral("type")).toString();
+        if (id.isEmpty() || seen.contains(id) || r.value(QStringLiteral("country")).toString()!=country ||
+            r.value(QStringLiteral("redistribution_allowed"))==QJsonValue(false) ||
+            r.value(QStringLiteral("attribution")).toString().isEmpty()) continue;
+        if (!QStringList{QStringLiteral("accident"),QStringLiteral("closure"),QStringLiteral("hazard"),QStringLiteral("roadworks"),QStringLiteral("congestion"),QStringLiteral("lane_restriction"),QStringLiteral("incident")}.contains(kind)) continue;
+        const auto start=QDateTime::fromString(r.value(QStringLiteral("start")).toString(),Qt::ISODate);
+        const auto end=QDateTime::fromString(r.value(QStringLiteral("end")).toString(),Qt::ISODate);
+        if (!start.isValid() || start>now || (end.isValid() && end<=now)) continue;
+        const auto g=r.value(QStringLiteral("geometry")).toObject();
+        const auto type=g.value(QStringLiteral("type")).toString();
+        const auto coordinates=g.value(QStringLiteral("coordinates"));
+        bool valid=false;
+        if (type==QLatin1String("Point")) valid=validPoint(coordinates);
+        else if (type==QLatin1String("LineString")) {
+            auto line=coordinates.toArray(); valid=line.size()>=2;
+            for (const auto &point:line) if (!validPoint(point)) valid=false;
+        }
+        if (!valid) continue;
+        auto m=r.toVariantMap();
+        m.insert(QStringLiteral("id"),QStringLiteral("open:")+id);
+        m.insert(QStringLiteral("source"),QStringLiteral("open"));
+        m.insert(QStringLiteral("startTime"),start.toString(Qt::ISODate));
+        m.insert(QStringLiteral("endTime"),(end.isValid() && end<expiry?end:expiry).toString(Qt::ISODate));
+        // Open-feed geometry does not yet establish a trusted travel direction.
+        m.insert(QStringLiteral("directionVerified"),false);
+        seen.insert(id); items.append(m);
+    }
+    return true;
+}
+
+void TrafficIncidents::requestOpen(const QStringList &countries,const QVariantList &items,const QDateTime &expiry)
+{
+    if (countries.isEmpty()) {
+        m_pending=false;
+        m_items=items;
+        m_status=expiry.isValid()?QStringLiteral("ready"):QStringLiteral("unavailable");
+        if (expiry.isValid()) m_expiry.start(int(qBound(qint64(1),QDateTime::currentDateTimeUtc().msecsTo(expiry),qint64(600000))));
+        else m_expiry.stop();
+        emit changed();
+        return;
+    }
+    const auto country=countries.first();
+    auto remaining=countries; remaining.removeFirst();
+    m_pending=true; m_status=QStringLiteral("loading"); emit changed();
+    const auto generation=++m_generation;
+    QPointer<TrafficIncidents> self(this);
+    const QUrl url(QStringLiteral("https://traffic.thegreens.uk/v1/countries/")+country+QStringLiteral(".json"));
+    m_reply=m_client->get(url,QString(),[self,generation,country,remaining,items,expiry](bool ok,const QJsonObject &json,const QString &) {
+        if (!self || self->m_generation!=generation) return;
+        self->m_reply.clear();
+        QVariantList combined=items, parsed;
+        QDateTime fresh, earliest=expiry;
+        if (ok && parseOpen(json,country,parsed,fresh)) {
+            combined.append(parsed);
+            if (!earliest.isValid() || fresh<earliest) earliest=fresh;
+        }
+        self->requestOpen(remaining,combined,earliest);
+    });
 }

@@ -17,6 +17,7 @@ public:
     bool available() const { return m_available; }
     Q_INVOKABLE void say(const QString &text, const QString &language);
     Q_INVOKABLE void stop();
+    Q_INVOKABLE bool sayIfIdle(const QString &text, const QString &language);
 private:
     void startPending();
     void completed();

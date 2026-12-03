@@ -8,12 +8,14 @@
 #include <QNetworkReply>
 #include <QElapsedTimer>
 #include <QTimer>
+#include <QSet>
 #include <QJsonObject>
 class AppSettings;
 class HereClient;
 class TrafficIncidents : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList incidents READ incidents NOTIFY changed)
+    Q_PROPERTY(QVariantList freeDriveIncidents READ freeDriveIncidents NOTIFY freeDriveChanged)
     Q_PROPERTY(QString status READ status NOTIFY changed)
 public:
     using Coordinates = QVector<QPair<double,double>>;
@@ -22,15 +24,25 @@ public:
     QString status() const { return m_status; }
     void update(const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
     void clear();
+    QVariantList freeDriveIncidents() const { return m_freeItems; }
+    Q_INVOKABLE void updateFreeDrive(double lat, double lon, double heading, double accuracy, double speed);
+    Q_INVOKABLE void stopFreeDrive();
+    Q_INVOKABLE bool alreadyWarned(const QString &id) const { return m_warned.contains(id); }
+    Q_INVOKABLE void markWarned(const QString &id) { if (!id.isEmpty()) m_warned.insert(id); }
+    Q_INVOKABLE void resetWarnings() { m_warned.clear(); }
+    static QVariantList significantAhead(const QVariantList &items, double limit);
     static QVariantList matchRoute(const QVariantList &items, const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
     static QUrl requestUrl(const QString &key, const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
     static QVariantList parse(const QJsonObject &json);
 signals:
     void changed();
+    void freeDriveChanged();
 private:
     AppSettings *m_settings;
     HereClient *m_client;
-    QVariantList m_items;
+    QVariantList m_items, m_freeItems;
+    QSet<QString> m_warned;
+    bool m_freeDriving = false;
     QString m_status;
     QElapsedTimer m_lastRequest;
     QTimer m_expiry;

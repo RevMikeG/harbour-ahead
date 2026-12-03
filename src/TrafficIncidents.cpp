@@ -34,7 +34,7 @@ TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QO
     : QObject(parent), m_settings(settings), m_client(client) {
     m_expiry.setSingleShot(true);
     connect(&m_expiry, &QTimer::timeout, this, [this] {
-        m_items.clear(); m_status = QStringLiteral("expired"); emit changed();
+        m_items.clear(); m_freeItems.clear(); m_status = QStringLiteral("expired"); emit changed(); emit freeDriveChanged();
     });
     connect(settings, &AppSettings::trafficChanged, this, [this] { if (!m_settings->traffic()) clear(); });
     connect(settings, &AppSettings::tomtomApiKeyChanged, this, &TrafficIncidents::clear);
@@ -46,6 +46,9 @@ void TrafficIncidents::clear() {
     m_reply.clear();
     m_expiry.stop();
     m_items.clear();
+    m_freeItems.clear();
+    m_freeDriving=false;
+    emit freeDriveChanged();
     m_status = QStringLiteral("idle");
     // Keep request cooldown across route changes and trips.
     emit changed();
@@ -203,4 +206,45 @@ QVariantList TrafficIncidents::matchRoute(const QVariantList &items, const Coord
         return a.toMap().value(QStringLiteral("along")).toDouble()<b.toMap().value(QStringLiteral("along")).toDouble();
     });
     return out;
+}
+
+QVariantList TrafficIncidents::significantAhead(const QVariantList &items, double limit)
+{
+    QVariantList out;
+    for (const QVariant &v:items) {
+        auto item=v.toMap();
+        const auto type=item.value(QStringLiteral("type")).toString();
+        const double distance=item.value(QStringLiteral("distance"),-1).toDouble();
+        if (distance<0 || distance>limit) continue;
+        if (type==QLatin1String("accident") || type==QLatin1String("closure") ||
+            type==QLatin1String("hazard") || type==QLatin1String("lane_restriction") ||
+            (type==QLatin1String("congestion") && item.value(QStringLiteral("delay")).toInt()>=180))
+            out.append(item);
+    }
+    return out;
+}
+void TrafficIncidents::updateFreeDrive(double lat,double lon,double heading,double accuracy,double speed)
+{
+    if (!m_settings->traffic() || m_client->fixtureMode() ||
+        !qIsFinite(lat) || !qIsFinite(lon) || !qIsFinite(heading) ||
+        !qIsFinite(accuracy) || !qIsFinite(speed) || qAbs(lat)>85 ||
+        qAbs(lon)>180 || heading<0 || heading>=360 || accuracy<0 || accuracy>20 || speed<4) {
+        if (!m_freeItems.isEmpty()) { m_freeItems.clear(); emit freeDriveChanged(); }
+        return;
+    }
+    if (!m_freeDriving) { clear(); m_freeDriving=true; }
+    // This is a heading corridor, not a predicted route. It only supplies
+    // approximate visual context on straight roads, never spoken alerts.
+    const double d=2000, angle=qDegreesToRadians(heading);
+    const double endLat=lat+d*qCos(angle)/111195.0;
+    const double endLon=lon+d*qSin(angle)/(111195.0*qCos(qDegreesToRadians(lat)));
+    const Coordinates coords{{lat,lon},{endLat,endLon}};
+    const QVector<qreal> distances{0,qreal(d)};
+    update(coords,distances,0);
+    auto items=significantAhead(matchRoute(m_items,coords,distances,0),d);
+    if (items!=m_freeItems) { m_freeItems=items; emit freeDriveChanged(); }
+}
+void TrafficIncidents::stopFreeDrive()
+{
+    if (m_freeDriving) clear();
 }

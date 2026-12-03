@@ -625,6 +625,25 @@ Item {
         }
     }
 
+    Card {
+        z: 24
+        anchors.right: parent.right
+        anchors.rightMargin: M.spacingM
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(parent.width * 0.45, 180 * M.dp)
+        height: freeIncidentText.implicitHeight + 2 * M.spacingS
+        visible: mapView.freeDriving && !root.navItem && stack.depth === 0
+                 && !mapView.gpsStale && TrafficIncidents.freeDriveIncidents.length > 0
+        MText {
+            id: freeIncidentText
+            anchors.centerIn: parent
+            width: parent.width - 2 * M.spacingS
+            wrapMode: Text.WordWrap
+            variant: "caption"
+            text: parent.visible ? qsTr("Possible incident ahead · %1").arg(Fmt.distance(TrafficIncidents.freeDriveIncidents[0].distance, AppSettings.units)) : ""
+        }
+    }
+
     // Speed limit of the road, lower left (navigation shows its own).
     SpeedLimitSign {
         z: 25

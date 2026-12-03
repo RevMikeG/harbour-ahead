@@ -56,6 +56,7 @@ private slots:
     void usage_classifiesRequests();
     void incidents_requestAndParse();
     void incidents_directionalMatch();
+    void incidents_significantAhead();
     void traffic_savingThreshold();
 
     // --- NavGeo ------------------------------------------------------
@@ -203,6 +204,14 @@ void TstDriver::incidents_directionalMatch()
     const auto matched=TrafficIncidents::matchRoute(TrafficIncidents::parse(json.object()),{{53,-2},{53.01,-2}},{0,1112},0);
     QCOMPARE(matched.size(),1);
     QCOMPARE(matched.first().toMap().value(QStringLiteral("id")).toString(),QStringLiteral("tomtom:forward"));
+}
+void TstDriver::incidents_significantAhead()
+{
+    QVariantList items;
+    items.append(QVariantMap{{QStringLiteral("type"),QStringLiteral("accident")},{QStringLiteral("distance"),500}});
+    items.append(QVariantMap{{QStringLiteral("type"),QStringLiteral("closure")},{QStringLiteral("distance"),3000}});
+    items.append(QVariantMap{{QStringLiteral("type"),QStringLiteral("roadworks")},{QStringLiteral("distance"),200}});
+    QCOMPARE(TrafficIncidents::significantAhead(items,1000).size(),1);
 }
 void TstDriver::traffic_savingThreshold()
 {

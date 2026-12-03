@@ -19,6 +19,7 @@ Item {
     signal followToggled(bool wantFollow)
 
     property var selectedIncidentGroup: []
+    readonly property real incidentPanelInset: incidentDetails.visible ? incidentDetails.height + M.spacingS : 0
     property int selectedIncidentIndex: 0
     function incidentIcon(kind) {
         return kind === "closure" ? "block" : kind === "roadworks" ? "construction"
@@ -46,6 +47,30 @@ Item {
         return groups
     }
     Timer { id: incidentTimeout; interval: 10000; onTriggered: root.selectedIncidentGroup = [] }
+    property double lastTrafficSpeechMs: 0
+    Connections {
+        target: Navigator
+        onIncidentsChanged: {
+            if (!root.driving || root.muted || !AppSettings.voiceGuidance || root.simulate
+                    || root.gpsStale || Navigator.state !== "guiding" || Navigator.offRoute
+                    || Navigator.rerouting || !Navigator.snapped || Navigator.currentSpeed < 4
+                    || Navigator.distanceToManeuver < Math.max(500, Navigator.currentSpeed * 35)
+                    || new Date().getTime() - root.lastTrafficSpeechMs < 60000) return
+            var items = Navigator.journeyBarIncidents
+            for (var i=0; i<items.length; ++i) {
+                var it = items[i]
+                if (it.distance < 50 || it.distance > 1000 || TrafficIncidents.alreadyWarned(it.id)) continue
+                if (it.type !== "accident" && it.type !== "closure" && it.type !== "hazard"
+                        && it.type !== "lane_restriction" && !(it.type === "congestion" && it.delay >= 180)) continue
+                var message = qsTr("%1 ahead").arg(root.incidentLabel(it.type))
+                if (NavigationSpeech.sayIfIdle(message, AppSettings.lang)) {
+                    TrafficIncidents.markWarned(it.id)
+                    root.lastTrafficSpeechMs = new Date().getTime()
+                }
+                break
+            }
+        }
+    }
     property bool simulate: false
     property bool following: true
     // Place the user tapped on the map to maybe add as a stop (walk/bike
@@ -186,6 +211,7 @@ Item {
     }
 
     Component.onCompleted: {
+        TrafficIncidents.resetWarnings()
         if (root.simulate)
             root._simSetup()
     }

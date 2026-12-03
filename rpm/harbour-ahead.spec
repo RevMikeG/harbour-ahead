@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.5
-Release:    7.1
+Release:    8
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -125,6 +125,9 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Thu Dec 3 2026 RevMikeG - 0.9.5-8
+- Add conservative free-drive incident preview and lower-priority guided incident speech.
+
 * Thu Dec 3 2026 RevMikeG - 0.9.5-7.1
 - Explicitly install QML JavaScript imports and module metadata; verify essential startup files.
 

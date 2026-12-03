@@ -200,3 +200,11 @@ void NavigationSpeech::completed()
     // Only the newest instruction survives if another arrives during synthesis.
     startPending();
 }
+
+bool NavigationSpeech::sayIfIdle(const QString &text,const QString &language)
+{
+    if (!available() || m_busy || !m_text.isEmpty() || m_player.isPlaying() ||
+        m_player.status()==QSoundEffect::Loading || text.trimmed().isEmpty()) return false;
+    say(text,language);
+    return true;
+}

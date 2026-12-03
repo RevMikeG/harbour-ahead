@@ -64,6 +64,8 @@ Item {
     // view navigation uses (without a route).
     property bool followMe: false
     property bool freeDriving: false
+    onFreeDrivingChanged: if (!freeDriving) TrafficIncidents.stopFreeDrive()
+    onGpsStaleChanged: if (gpsStale && freeDriving) TrafficIncidents.stopFreeDrive()
     // False while another screen is open: follow-me never starts over those.
     property bool freeDriveAllowed: true
     // Latest speed (m/s) and last known heading (degrees), -1 when unknown.
@@ -337,6 +339,8 @@ Item {
             }
             root.setFollowTarget(lat, lng, root.myHeading >= 0 ? root.myHeading : 0, root.mySpeed)
         }
+        if (root.freeDriving && !root.navigating && !root.simulating && root.freeDriveAllowed)
+            TrafficIncidents.updateFreeDrive(lat, lng, heading, accuracy, root.mySpeed)
         root.sampleDrivingZoom(speed, nowMs)
         RoadAlerts.updatePosition(lat, lng, root.mySpeed, heading, nowMs)
     }

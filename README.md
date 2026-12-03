@@ -86,9 +86,8 @@ Depending on the selected services, location, search terms, route endpoints and 
 | Version | Planned features |
 | --- | --- |
 | **1.0** | First stable ARM64 release, responsive portrait layouts and intended Jolla Store submission |
-| **1.1** | Live public transport information, responsive landscape navigation and experimental automotive display layouts |
-| **1.2** | Downloadable regional OpenStreetMap-based maps for offline viewing |
-| **2.0** | Fully offline routing and navigation, with optional online routing and traffic |
+| **1.1** | Expanded journey planning, route exploration and public transport capabilities |
+| **1.2** | Further improvements to journey planning, travel information, map exploration and connectivity resilience |
 
 The roadmap is subject to testing, data availability and technical feasibility.
 

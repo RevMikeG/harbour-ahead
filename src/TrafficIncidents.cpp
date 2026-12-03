@@ -37,7 +37,8 @@ TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QO
         m_items.clear(); m_freeItems.clear(); m_status = QStringLiteral("expired"); emit changed(); emit freeDriveChanged();
     });
     connect(settings, &AppSettings::trafficChanged, this, [this] { if (!m_settings->traffic()) clear(); });
-    connect(settings, &AppSettings::tomtomApiKeyChanged, this, &TrafficIncidents::clear);
+    connect(settings, &AppSettings::tomtomApiKeyChanged, this, [this] { m_tomtomRetry=QDateTime(); clear(); });
+    connect(settings, &AppSettings::hereApiKeyChanged, this, [this] { m_hereRetry=QDateTime(); clear(); });
 }
 void TrafficIncidents::clear() {
     ++m_generation;
@@ -131,30 +132,133 @@ QVariantList TrafficIncidents::parse(const QJsonObject &json) {
     }
     return result;
 }
-void TrafficIncidents::update(const Coordinates &coords, const QVector<qreal> &distances, qreal progress) {
-    if (!m_settings->traffic() || m_client->fixtureMode() || m_pending) return;
-    if (m_lastRequest.isValid() && m_lastRequest.elapsed()<intervalMs) return;
-    if (m_settings->apiUsage().value(QStringLiteral("tomtomIncidents")).toLongLong()>=monthlyCap) {
-        if (m_status!=QStringLiteral("quota")) { m_status=QStringLiteral("quota"); emit changed(); }
-        return;
+QUrl TrafficIncidents::hereRequestUrl(const QString &key, const Coordinates &coords,
+                                           const QVector<qreal> &distances, qreal progress)
+{
+    if (key.isEmpty()) return {};
+    // Reuse the bounded route window, not the TomTom credential.
+    const auto bounded=requestUrl(QStringLiteral("unused"),coords,distances,progress);
+    if (bounded.isEmpty()) return {};
+    const QString bbox=QUrlQuery(bounded).queryItemValue(QStringLiteral("bbox"));
+    QUrl url(QStringLiteral("https://data.traffic.hereapi.com/v7/incidents"));
+    QUrlQuery q;
+    q.addQueryItem(QStringLiteral("apiKey"),key);
+    q.addQueryItem(QStringLiteral("in"),QStringLiteral("bbox:")+bbox);
+    q.addQueryItem(QStringLiteral("locationReferencing"),QStringLiteral("shape"));
+    q.addQueryItem(QStringLiteral("lang"),QStringLiteral("en-US"));
+    url.setQuery(q);
+    return url;
+}
+
+QVariantList TrafficIncidents::parseHere(const QJsonObject &json)
+{
+    QVariantList out;
+    QSet<QString> seen;
+    const auto now=QDateTime::currentDateTimeUtc();
+    for (const auto &v:json.value(QStringLiteral("results")).toArray()) {
+        const auto entry=v.toObject();
+        const auto details=entry.value(QStringLiteral("incidentDetails")).toObject();
+        const auto id=details.value(QStringLiteral("id")).toString();
+        if (id.isEmpty() || seen.contains(id)) continue;
+        const auto start=QDateTime::fromString(details.value(QStringLiteral("startTime")).toString(),Qt::ISODate);
+        const auto end=QDateTime::fromString(details.value(QStringLiteral("endTime")).toString(),Qt::ISODate);
+        if ((start.isValid() && start>now) || (end.isValid() && end<=now)) continue;
+        const auto type=details.value(QStringLiteral("type")).toString();
+        QString kind;
+        if (details.value(QStringLiteral("roadClosed")).toBool() || type==QLatin1String("roadClosure"))
+            kind=QStringLiteral("closure");
+        else if (type==QLatin1String("accident")) kind=QStringLiteral("accident");
+        else if (type==QLatin1String("construction")) kind=QStringLiteral("roadworks");
+        else if (type==QLatin1String("congestion")) kind=QStringLiteral("congestion");
+        else if (type==QLatin1String("laneRestriction")) kind=QStringLiteral("lane_restriction");
+        else if (type==QLatin1String("hazard") || type==QLatin1String("weather") ||
+                 type==QLatin1String("disabledVehicle") || type==QLatin1String("massTransit"))
+            kind=QStringLiteral("hazard");
+        if (kind.isEmpty()) continue;
+        // Keep each link separate: joining discontinuous links could create
+        // an imaginary incident on an unrelated road.
+        const auto location=entry.value(QStringLiteral("location")).toObject();
+        const auto links=location.value(QStringLiteral("shape")).toObject().value(QStringLiteral("links")).toArray();
+        int part=0;
+        for (const auto &link:links) {
+            QJsonArray line;
+            bool valid=true;
+            for (const auto &p:link.toObject().value(QStringLiteral("points")).toArray()) {
+                const auto point=p.toObject();
+                const QJsonArray pair{point.value(QStringLiteral("lng")),point.value(QStringLiteral("lat"))};
+                if (!validPoint(pair)) { valid=false; break; }
+                line.append(pair);
+            }
+            if (!valid || line.size()<2) continue;
+            QVariantMap m;
+            m.insert(QStringLiteral("id"),QStringLiteral("here:")+id+QStringLiteral(":")+QString::number(part++));
+            m.insert(QStringLiteral("source"),QStringLiteral("here"));
+            m.insert(QStringLiteral("type"),kind);
+            m.insert(QStringLiteral("geometry"),QVariantMap{{QStringLiteral("type"),QStringLiteral("LineString")},{QStringLiteral("coordinates"),line.toVariantList()}});
+            m.insert(QStringLiteral("description"),details.value(QStringLiteral("description")).toObject().value(QStringLiteral("value")).toString());
+            m.insert(QStringLiteral("startTime"),details.value(QStringLiteral("startTime")).toVariant());
+            m.insert(QStringLiteral("endTime"),details.value(QStringLiteral("endTime")).toVariant());
+            m.insert(QStringLiteral("severity"),details.value(QStringLiteral("criticality")).toVariant());
+            m.insert(QStringLiteral("attribution"),QStringLiteral("HERE"));
+            out.append(m);
+        }
+        seen.insert(id);
     }
-    const QUrl url=requestUrl(m_settings->tomtomApiKey(),coords,distances,progress);
-    if (url.isEmpty()) return;
-    m_lastRequest.start(); m_pending=true; m_status=QStringLiteral("loading"); emit changed();
+    return out;
+}
+
+bool TrafficIncidents::providerAvailable(bool here) const
+{
+    const auto retry=here?m_hereRetry:m_tomtomRetry;
+    const auto key=here?m_settings->hereApiKey():m_settings->tomtomApiKey();
+    const auto category=here?QStringLiteral("hereIncidents"):QStringLiteral("tomtomIncidents");
+    return !key.isEmpty() && (!retry.isValid() || retry<=QDateTime::currentDateTimeUtc()) &&
+        m_settings->apiUsage().value(category).toLongLong()<monthlyCap;
+}
+
+void TrafficIncidents::requestProvider(const QUrl &url,const QUrl &fallback,bool here)
+{
+    m_pending=true;
+    m_status=QStringLiteral("loading");
+    emit changed();
     const auto generation=++m_generation;
     QPointer<TrafficIncidents> self(this);
-    m_reply=m_client->get(url,QString(),[self,generation](bool ok,const QJsonObject &json,const QString &) {
+    m_reply=m_client->get(url,QString(),[self,generation,here,fallback](bool ok,const QJsonObject &json,const QString &) {
         if (!self || self->m_generation!=generation) return;
-        self->m_pending=false; self->m_reply.clear();
-        if (ok && json.value(QStringLiteral("incidents")).isArray()) {
-            self->m_items=parse(json); self->m_status=QStringLiteral("ready");
+        const int status=self->m_reply?self->m_reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt():0;
+        self->m_pending=false;
+        self->m_reply.clear();
+        const auto field=here?QStringLiteral("results"):QStringLiteral("incidents");
+        if (ok && json.value(field).isArray()) {
+            self->m_items=here?parseHere(json):parse(json);
+            self->m_status=QStringLiteral("ready");
             self->m_expiry.start(600000);
         } else {
+            // A rejected credential or rate limit should not cause a request
+            // every five minutes. Recheck after a bounded cooldown.
+            int seconds=(status==401 || status==403)?86400:(status==429?3600:900);
+            (here?self->m_hereRetry:self->m_tomtomRetry)=QDateTime::currentDateTimeUtc().addSecs(seconds);
+            if (!here && !fallback.isEmpty() && self->providerAvailable(true)) {
+                self->requestProvider(fallback,QUrl(),true);
+                return;
+            }
             self->m_status=QStringLiteral("unavailable");
         }
-        qInfo("Traffic incidents: %s, %d records",qPrintable(self->m_status),self->m_items.size());
+        qInfo("Traffic incidents: %s %s, %d records",here?"HERE":"TomTom",qPrintable(self->m_status),self->m_items.size());
         emit self->changed();
     });
+}
+
+void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &distances,qreal progress)
+{
+    if (!m_settings->traffic() || m_client->fixtureMode() || m_pending) return;
+    if (m_lastRequest.isValid() && m_lastRequest.elapsed()<intervalMs) return;
+    const auto tomtom=providerAvailable(false)?requestUrl(m_settings->tomtomApiKey(),coords,distances,progress):QUrl();
+    const auto here=providerAvailable(true)?hereRequestUrl(m_settings->hereApiKey(),coords,distances,progress):QUrl();
+    m_lastRequest.start();
+    if (!tomtom.isEmpty()) requestProvider(tomtom,here,false);
+    else if (!here.isEmpty()) requestProvider(here,QUrl(),true);
+    else { m_status=QStringLiteral("unavailable"); emit changed(); }
 }
 
 QVariantList TrafficIncidents::matchRoute(const QVariantList &items, const Coordinates &coords,

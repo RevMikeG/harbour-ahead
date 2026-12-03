@@ -163,6 +163,7 @@ Item {
                     {key: "hereSearch", label: qsTr("HERE search")},
                     {key: "hereRouting", label: qsTr("HERE road routing")},
                     {key: "hereTransit", label: qsTr("HERE public transport")},
+                    {key: "hereIncidents", label: qsTr("HERE incidents")},
                     {key: "hereOther", label: qsTr("HERE other")},
                     {key: "tomtomRouting", label: qsTr("TomTom routing")},
                     {key: "tomtomIncidents", label: qsTr("TomTom incidents")},

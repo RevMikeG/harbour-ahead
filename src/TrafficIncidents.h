@@ -9,6 +9,7 @@
 #include <QElapsedTimer>
 #include <QTimer>
 #include <QSet>
+#include <QDateTime>
 #include <QJsonObject>
 class AppSettings;
 class HereClient;
@@ -34,10 +35,15 @@ public:
     static QVariantList matchRoute(const QVariantList &items, const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
     static QUrl requestUrl(const QString &key, const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
     static QVariantList parse(const QJsonObject &json);
+    static QUrl hereRequestUrl(const QString &key, const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
+    static QVariantList parseHere(const QJsonObject &json);
 signals:
     void changed();
     void freeDriveChanged();
 private:
+    void requestProvider(const QUrl &url, const QUrl &fallback, bool here);
+    bool providerAvailable(bool here) const;
+    QDateTime m_tomtomRetry, m_hereRetry;
     AppSettings *m_settings;
     HereClient *m_client;
     QVariantList m_items, m_freeItems;

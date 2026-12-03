@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.5
-Release:    8
+Release:    9
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -125,6 +125,9 @@ desktop-file-install --delete-original       \
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Thu Dec 3 2026 RevMikeG - 0.9.5-9
+- Add HERE incident fallback, independent usage cap and provider cooldown.
+
 * Thu Dec 3 2026 RevMikeG - 0.9.5-8
 - Add conservative free-drive incident preview and lower-priority guided incident speech.
 

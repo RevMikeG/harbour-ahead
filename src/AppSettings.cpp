@@ -51,6 +51,8 @@ QString AppSettings::apiRequestCategory(const QUrl &url)
             return QStringLiteral("tomtomIncidents");
         return QStringLiteral("tomtomOther");
     }
+    if (host == QLatin1String("data.traffic.hereapi.com") && url.path() == QLatin1String("/v7/incidents"))
+        return QStringLiteral("hereIncidents");
     if (host == QLatin1String("transit.router.hereapi.com"))
         return QStringLiteral("hereTransit");
     if (host == QLatin1String("router.hereapi.com"))

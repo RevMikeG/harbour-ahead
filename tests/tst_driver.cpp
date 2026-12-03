@@ -57,6 +57,7 @@ private slots:
     void incidents_requestAndParse();
     void incidents_directionalMatch();
     void incidents_significantAhead();
+    void incidents_here();
     void traffic_savingThreshold();
 
     // --- NavGeo ------------------------------------------------------
@@ -212,6 +213,18 @@ void TstDriver::incidents_significantAhead()
     items.append(QVariantMap{{QStringLiteral("type"),QStringLiteral("closure")},{QStringLiteral("distance"),3000}});
     items.append(QVariantMap{{QStringLiteral("type"),QStringLiteral("roadworks")},{QStringLiteral("distance"),200}});
     QCOMPARE(TrafficIncidents::significantAhead(items,1000).size(),1);
+}
+void TstDriver::incidents_here()
+{
+    auto url=TrafficIncidents::hereRequestUrl(QStringLiteral("key"),{{53,-2},{53.01,-2}},{0,1112},0);
+    QCOMPARE(AppSettings::apiRequestCategory(url),QStringLiteral("hereIncidents"));
+    QCOMPARE(QUrlQuery(url).queryItemValue(QStringLiteral("locationReferencing")),QStringLiteral("shape"));
+    QVERIFY(QUrlQuery(url).queryItemValue(QStringLiteral("in")).startsWith(QStringLiteral("bbox:")));
+    auto doc=QJsonDocument::fromJson(R"({"results":[{"incidentDetails":{"id":"a","type":"construction","description":{"value":"Road works"}},"location":{"shape":{"links":[{"points":[{"lat":53.001,"lng":-2},{"lat":53.002,"lng":-2}]}]}}}]})");
+    const auto items=TrafficIncidents::parseHere(doc.object());
+    QCOMPARE(items.size(),1);
+    QCOMPARE(items.first().toMap().value(QStringLiteral("type")).toString(),QStringLiteral("roadworks"));
+    QCOMPARE(TrafficIncidents::matchRoute(items,{{53,-2},{53.01,-2}},{0,1112},0).size(),1);
 }
 void TstDriver::traffic_savingThreshold()
 {

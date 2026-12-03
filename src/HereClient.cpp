@@ -41,7 +41,7 @@ QPointer<QNetworkReply> HereClient::send(const QUrl &url, const QByteArray &body
     }
 
     // Third-party routing URLs carry the trip's coordinates: log the host only.
-    if (url.host().endsWith(QLatin1String("hereapi.com")))
+    if (url.host().endsWith(QLatin1String("hereapi.com")) && url.host()!=QLatin1String("data.traffic.hereapi.com"))
         qInfo("HERE %s %s", post ? "POST" : "GET", qPrintable(HereUrls::redact(url.toString())));
     else
         qInfo("GET %s", qPrintable(url.host()));

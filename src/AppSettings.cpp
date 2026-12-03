@@ -47,6 +47,8 @@ QString AppSettings::apiRequestCategory(const QUrl &url)
     if (host == QLatin1String("api.tomtom.com")) {
         if (url.path().startsWith(QLatin1String("/routing/")))
             return QStringLiteral("tomtomRouting");
+        if (url.path() == QLatin1String("/traffic/services/5/incidentDetails"))
+            return QStringLiteral("tomtomIncidents");
         return QStringLiteral("tomtomOther");
     }
     if (host == QLatin1String("transit.router.hereapi.com"))

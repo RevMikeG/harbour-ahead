@@ -8,6 +8,7 @@ QT += network positioning multimedia concurrent
 VERSION = 0.9.5
 
 SOURCES += \
+    src/TrafficIncidents.cpp \
     src/main.cpp \
     src/AppTools.cpp \
     src/AppSettings.cpp \
@@ -27,6 +28,7 @@ SOURCES += \
     src/NavigationSpeech.cpp
 
 HEADERS += \
+    src/TrafficIncidents.h \
     src/AppVersion.h \
     src/AppTools.h \
     src/AppSettings.h \

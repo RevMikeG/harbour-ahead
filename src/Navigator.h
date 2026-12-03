@@ -10,6 +10,7 @@
 
 class AppSettings;
 class HereClient;
+class TrafficIncidents;
 
 // Turn-by-turn guidance for one active trip: matches GPS fixes to the planned
 // route, tracks progress and the upcoming maneuver, fires announcements, and
@@ -107,6 +108,7 @@ public:
     void setClockForTesting(std::function<qint64()> clock);
     void setRerouteRequesterForTesting(std::function<void(double lat, double lng, int courseDeg)> fn);
 
+    void setTrafficIncidents(TrafficIncidents *incidents) { m_incidents = incidents; }
     QString state() const { return m_state; }
     QString mode() const { return m_mode; }
 
@@ -312,6 +314,7 @@ private:
 
     AppSettings *m_settings;
     HereClient *m_client;
+    TrafficIncidents *m_incidents = nullptr;
     std::function<qint64()> m_clock;
     std::function<void(double, double, int)> m_requester;
 

@@ -12,6 +12,7 @@
 #include "ItineraryParser.h"
 #include "NavGeo.h"
 #include "Navigator.h"
+#include "TrafficIncidents.h"
 #include "TripPlanner.h"
 #include "AppSettings.h"
 #include "HereClient.h"
@@ -53,6 +54,7 @@ private slots:
     void urls_redactHidesApiKeyValue();
     void urls_trafficFollowsDrivingProvider();
     void usage_classifiesRequests();
+    void incidents_requestAndParse();
     void traffic_savingThreshold();
 
     // --- NavGeo ------------------------------------------------------
@@ -183,6 +185,17 @@ void TstDriver::usage_classifiesRequests()
     QVERIFY(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://router.hereapi.com.example.org/"))).isEmpty());
 }
 
+void TstDriver::incidents_requestAndParse()
+{
+    const auto url=TrafficIncidents::requestUrl(QStringLiteral("test"),{{53.0,-2.0},{53.3,-2.0}}, {0,33300},0);
+    QVERIFY(!url.isEmpty());
+    QCOMPARE(AppSettings::apiRequestCategory(url),QStringLiteral("tomtomIncidents"));
+    QCOMPARE(QUrlQuery(url).queryItemValue(QStringLiteral("timeValidityFilter")),QStringLiteral("present"));
+    const auto doc=QJsonDocument::fromJson(R"({"incidents":[{"geometry":{"type":"Point","coordinates":[-2,53]},"properties":{"id":"a","iconCategory":1,"timeValidity":"present"}},{"geometry":{"type":"Point","coordinates":[-2,53]},"properties":{"id":"a","iconCategory":1,"timeValidity":"present"}},{"geometry":{"type":"Point","coordinates":[999,53]},"properties":{"id":"b","iconCategory":9,"timeValidity":"present"}}]})");
+    const auto list=TrafficIncidents::parse(doc.object());
+    QCOMPARE(list.size(),1);
+    QCOMPARE(list.first().toMap().value(QStringLiteral("type")).toString(),QStringLiteral("accident"));
+}
 void TstDriver::traffic_savingThreshold()
 {
     QVERIFY(Navigator::worthwhileTrafficSaving(3600, 3420));

@@ -1,4 +1,5 @@
 #include "Navigator.h"
+#include "TrafficIncidents.h"
 
 #include "AppSettings.h"
 #include "HereClient.h"
@@ -277,6 +278,7 @@ void Navigator::resetProgressState()
 
 void Navigator::start(const QVariantMap &itinerary, const QVariantMap &destination)
 {
+    if (m_incidents) m_incidents->clear();
     invalidateTraffic();
     m_lastTrafficCheck = -1;
     m_lastTrafficFix = -1;
@@ -315,6 +317,7 @@ void Navigator::start(const QVariantMap &itinerary, const QVariantMap &destinati
 
 void Navigator::stop()
 {
+    if (m_incidents) m_incidents->clear();
     invalidateTraffic();
     ++m_rerouteGeneration;
     ++m_transitRefreshGeneration;
@@ -706,6 +709,7 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
             && m_distanceToManeuver <= kArrivalRadius
             && NavGeo::metersBetween(lat, lng, m_coords.last().first, m_coords.last().second) <= kArrivalRadius) {
         invalidateTraffic();
+        if (m_incidents) m_incidents->clear();
         m_state = QStringLiteral("arrived");
         m_rerouting = false;
         emit stateChanged();
@@ -724,6 +728,8 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
     if (m_fasterSaving && !trafficOfferValid(ts)) dismissFasterRoute();
     if (m_offRoute && m_trafficPending) invalidateTraffic();
     maybeCheckTraffic(ts);
+    if (m_incidents && m_mode == QLatin1String("car") && m_snapped && !m_offRoute && !m_rerouting)
+        m_incidents->update(m_coords, m_cumDist, m_traveled);
 }
 
 void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 tsMs, bool manual)

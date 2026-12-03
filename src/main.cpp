@@ -30,6 +30,7 @@
 #include "HereClient.h"
 #include "HereUrls.h"
 #include "Navigator.h"
+#include "TrafficIncidents.h"
 #include "RoadAlerts.h"
 #include "SearchController.h"
 #include "SignPacks.h"
@@ -92,7 +93,10 @@ int main(int argc, char *argv[])
         client.setFixtureDir(SailfishApp::pathTo(QStringLiteral("fixtures")).toLocalFile());
     TripPlanner planner(&settings, &client);
     SearchController search(&settings, &client);
+    TrafficIncidents incidents(&settings, &client);
     Navigator navigator(&settings, &client);
+    navigator.setTrafficIncidents(&incidents);
+    QObject::connect(&navigator, &Navigator::rerouted, &incidents, &TrafficIncidents::clear);
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     SignPacks signPacks(dataDir + QStringLiteral("/signpacks"));
     if (fixtures)
@@ -111,6 +115,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("TripPlanner"), &planner);
     ctx->setContextProperty(QStringLiteral("SearchController"), &search);
     ctx->setContextProperty(QStringLiteral("Navigator"), &navigator);
+    ctx->setContextProperty(QStringLiteral("TrafficIncidents"), &incidents);
     ctx->setContextProperty(QStringLiteral("AppTools"), &tools);
     ctx->setContextProperty(QStringLiteral("SignPacks"), &signPacks);
     ctx->setContextProperty(QStringLiteral("RoadAlerts"), &roadAlerts);

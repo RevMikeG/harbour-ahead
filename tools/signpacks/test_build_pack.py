@@ -142,12 +142,11 @@ class BuildPackTest(unittest.TestCase):
         self.assertEqual(self.pack["date"], 20250101)
         self.assertEqual(self.pack["count"], len(self.pack["records"]))
 
-    def test_directed_signs(self):
-        for key in ("forward", "backward", "untagged", "numeric"):
-            self.check_bearing(key)
-
-    def test_junction_node_warns_only_the_side_street(self):
-        self.check_bearing("junction")
+    def test_stop_and_give_way_excluded(self):
+        self.assertTrue(all(r["kind"] == 3 for r in self.pack["records"]))
+        for key in ("forward", "backward", "untagged", "numeric", "junction"):
+            (lat, lng), kind, _ = self.expect[key]
+            self.assertFalse([r for r in self.pack["records"] if r["kind"] == kind])
 
     def test_untagged_sign_far_from_a_junction_and_footway_signs_are_dropped(self):
         for xy in ((100, 200), (150, 600)):
@@ -161,8 +160,7 @@ class BuildPackTest(unittest.TestCase):
         self.assertEqual(self.check_bearing("camera_off_road")["maxspeed"], 48)   # 30 mph
 
     def test_record_count(self):
-        # forward, backward, untagged, junction (one approach), cameras x3, numeric.
-        self.assertEqual(self.pack["count"], 8)
+        self.assertEqual(self.pack["count"], 3)
 
 
 if __name__ == "__main__":

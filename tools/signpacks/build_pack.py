@@ -3,8 +3,8 @@
 
 usage: build_pack.py <extract.osm.pbf|.osm> <out.drsp> [--date YYYYMMDD]
 
-Keeps stop signs, give-way signs and speed cameras that sit on roads cars can
-drive, and works out which direction of travel each one applies to. The file
+Keeps speed cameras only, including standalone camera nodes, and retains
+available direction information. The file
 layout is documented in src/SignPacks.h (parsePack).
 
 The extract is read in several passes that only keep small id sets, so even
@@ -20,7 +20,7 @@ from collections import defaultdict
 
 import osmium
 
-KINDS = {"stop": 1, "give_way": 2, "speed_camera": 3}
+KINDS = {"speed_camera": 3}
 # Road class ranks: a higher number has priority over a lower one.
 RANKS = {"motorway": 7, "trunk": 6, "primary": 5, "secondary": 4, "tertiary": 3,
          "unclassified": 2, "residential": 2, "living_street": 2, "service": 1, "road": 1}

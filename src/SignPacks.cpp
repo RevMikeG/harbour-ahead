@@ -16,7 +16,7 @@
 #include "NavGeo.h"
 
 namespace {
-const char kBaseUrl[] = "https://github.com/defecador/harbour-driver/releases/download/signpacks/";
+const char kBaseUrl[] = "https://github.com/RevMikeG/harbour-ahead/releases/download/signpacks/";
 const char kMagic[] = "DRSP";
 const int kHeaderSize = 32;
 const int kRecordSize = 12;

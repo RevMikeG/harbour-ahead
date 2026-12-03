@@ -26,7 +26,7 @@ Ahead is an independent, native navigation and multimodal journey planner for Sa
 
 Download the aarch64 RPM from [GitHub Releases](https://github.com/RevMikeG/harbour-ahead/releases).
 
-Ahead 0.9.4 and later target 64-bit ARM Sailfish OS devices. The mapping engine is included, so no separate Chum installation is required. The app is built using the Sailfish OS 5.1.0.11 SDK target.
+Ahead 0.9.4 and later target 64-bit ARM Sailfish OS devices. The mapping engine is included. The app is built using the Sailfish OS 5.1.0.11 SDK target.
 
 1. Enable installation of untrusted software in Sailfish OS Settings.
 2. Open the downloaded RPM and install it.

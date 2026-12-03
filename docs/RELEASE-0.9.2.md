@@ -4,7 +4,7 @@ First public beta for Sailfish OS ARM64 (aarch64). Tested development target: Sa
 
 ## Highlights
 - HERE and optional TomTom driving routes, walking, cycling and public transport.
-- Private MapLibre-based renderer; no separate Chum map plugin required for this ARM64 package.
+- Private MapLibre-based renderer for this ARM64 package.
 - Native Sailfish typography with Fira Sans navigation signage.
 - Saved destinations first in Plan Journey.
 - Offline PicoTTS voice guidance, GPS recovery and network retry improvements.

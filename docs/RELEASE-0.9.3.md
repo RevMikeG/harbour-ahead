@@ -17,7 +17,7 @@ Alternatively, with Developer Mode enabled:
 devel-su rpm -Uvh ~/Downloads/harbour-ahead-0.9.3-4.aarch64.rpm
 ```
 
-Built for the Sailfish OS 5.1.0.11 ARM64 SDK target. The mapping engine is included; no separate Chum installation is required. A HERE API key is required for HERE services; a TomTom key is optional. See the [README](https://github.com/RevMikeG/harbour-ahead) for details.
+Built for the Sailfish OS 5.1.0.11 ARM64 SDK target. The mapping engine is included. A HERE API key is required for HERE services; a TomTom key is optional. See the [README](https://github.com/RevMikeG/harbour-ahead) for details.
 
 ## Beta limitations
 

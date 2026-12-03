@@ -2,7 +2,11 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.5
-Release:    14
+%if 0%{?ahead_personal}
+Release:    16.1
+%else
+Release:    18
+%endif
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -50,12 +54,33 @@ via the --fixtures command-line flag. Not needed for normal use.
 %prep
 %setup -q -n %{name}-%{version}
 
+# Remove private traffic UI from public packages.
+%if 0%{?ahead_personal} == 0
+for f in qml/screens/SettingsScreen.qml qml/screens/NavigationScreen.qml; do
+    sed -i '/BEGIN AHEAD PERSONAL/,/END AHEAD PERSONAL/d' "$f"
+done
+
+# Fail the public build if private UI references remain.
+if grep -nE 'privateTraffic|privateConnection|privateStatus|openIncidentsOnly|ukDetailsOpen|ukSummary|ukRoadInfo|updateUkRoad|clearUkRoad|ukSignals|ukFused|ukStatus' qml/screens/SettingsScreen.qml qml/screens/NavigationScreen.qml; then
+    echo "ERROR: Private traffic UI remains in public build"
+    exit 1
+fi
+%endif
+
 %build
 # Reject stale application version metadata before compiling.
 grep -Fx '#define APP_VERSION "%{version}"' src/AppVersion.h
 grep -Fx 'VERSION = %{version}' harbour-ahead.pro
 
-%qmake5
+%if 0%{?ahead_personal}
+%qmake5 CONFIG+=ahead_personal
+%else
+%qmake5 CONFIG+=ahead_public CONFIG-=ahead_personal
+%endif
+
+# Never reuse objects compiled for another build profile.
+make clean
+rm -f harbour-ahead
 
 %make_build
 
@@ -91,6 +116,29 @@ fi
 install -Dm 0644 docs/MAPPING-LICENSES.md %{buildroot}%{_datadir}/%{name}/licenses/MAPPING-LICENSES.md
 %endif
 
+# Enforce public profile on the actual packaged files.
+%if 0%{?ahead_personal} == 0
+for f in SettingsScreen.qml NavigationScreen.qml; do
+    sed -i '/BEGIN AHEAD PERSONAL/,/END AHEAD PERSONAL/d' "%{buildroot}%{_datadir}/%{name}/qml/screens/$f"
+done
+
+if grep -RniE 'privateTraffic|privateConnection|privateStatus|openIncidentsOnly|AHEAD PERSONAL|reportedDelaySeconds|ukDetailsOpen|ukSummary|ukRoadInfo|updateUkRoad|clearUkRoad|ukSignals|ukFused|ukStatus' "%{buildroot}%{_datadir}/%{name}/qml" --include='*.qml'; then
+    echo "ERROR: Private QML remains in public package"
+    exit 1
+fi
+
+strings "%{buildroot}%{_bindir}/%{name}" > ahead-binary-audit.txt || exit 1
+
+if grep -Ei 'CF-Access-Client|German traffic:|traffic.thegreens.uk|refreshGermany' ahead-binary-audit.txt; then
+    rm -f ahead-binary-audit.txt
+    echo "ERROR: Private binary functionality remains"
+    exit 1
+fi
+
+rm -f ahead-binary-audit.txt
+echo "Ahead public package privacy audit: PASS"
+%endif
+
 # Strip only the packaged executable; retain the local build for debugging.
 %{__strip} --strip-unneeded %{buildroot}%{_bindir}/%{name}
 
@@ -108,7 +156,13 @@ desktop-file-install --delete-original       \
    %{buildroot}%{_datadir}/applications/*.desktop
 
 %check
-%qmake5 tests/tests.pro
+%if 0%{?ahead_personal}
+%qmake5 tests/tests.pro CONFIG+=ahead_personal
+%else
+%qmake5 tests/tests.pro CONFIG+=ahead_public CONFIG-=ahead_personal
+%endif
+make clean
+rm -f tst_driver
 %make_build
 ./tst_driver
 

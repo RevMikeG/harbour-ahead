@@ -9,11 +9,17 @@ on:
         type: choice
         options: [uk-test, europe]
         default: uk-test
+      recovery_run:
+        description: "Original European run ID to recover (blank for normal build)"
+        type: string
+        required: false
+        default: ''
   schedule:
     - cron: "0 3 1 * *"
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ahead-road-data
@@ -24,12 +30,29 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
+      builder_ref: ${{ steps.matrix.outputs.builder_ref }}
     steps:
       - uses: actions/checkout@v4
       - id: matrix
         env:
           REGION: ${{ inputs.region || 'europe' }}
+          RECOVERY: ${{ inputs.recovery_run }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if [ -n "$RECOVERY" ]; then
+            [[ "$RECOVERY" =~ ^[0-9]+$ ]] && [ "$REGION" = europe ] || exit 1
+            ORIGINAL_SHA=$(gh run view "$RECOVERY" --json headSha --jq .headSha)
+            echo "builder_ref=$ORIGINAL_SHA" >> "$GITHUB_OUTPUT"
+            gh run download "$RECOVERY" --name countries --dir original
+            cp original/countries.json countries.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RECOVERY/artifacts" --paginate --jq '.artifacts[] | select(.expired == false) | .name' > existing.txt
+            jq --rawfile existing existing.txt '[.[] | select(("pack-" + .id) as $name | ($existing | split("\n") | index($name)) == null)]' countries.json > missing.json
+            cat missing.json
+            jq -e 'length > 0' missing.json
+            echo "matrix=$(jq -c '{include: .}' missing.json)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "builder_ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
           python3 tools/signpacks/countries.py > all-countries.json
           if [ "$REGION" = uk-test ]; then
             jq '[.[] | select(.id == "united-kingdom")]' all-countries.json > countries.json
@@ -47,10 +70,12 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 2
       matrix: ${{ fromJson(needs.list.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.list.outputs.builder_ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -62,7 +87,7 @@ jobs:
       - name: Download OSM extract
         env:
           EXTRACT_URL: ${{ matrix.url }}
-        run: curl -fL --retry 3 -o extract.osm.pbf "$EXTRACT_URL"
+        run: curl -fL --retry 10 --retry-connrefused --retry-max-time 1800 --connect-timeout 60 -o extract.osm.pbf "$EXTRACT_URL"
       - name: Build country data
         env:
           COUNTRY: ${{ matrix.id }}
@@ -81,11 +106,20 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       REGION: ${{ inputs.region || 'europe' }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: inputs.recovery_run != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.recovery_run }}
+          pattern: pack-*
+          merge-multiple: true
+          path: packs
       - uses: actions/download-artifact@v4
         with:
           pattern: pack-*
@@ -104,8 +138,16 @@ jobs:
           path: |
             packs/
             index.json
+      - name: Preserve recovered European dataset
+        if: inputs.recovery_run != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: europe-road-data-recovered
+          path: |
+            packs/
+            index.json
       - name: Publish full European dataset
-        if: env.REGION == 'europe'
+        if: env.REGION == 'europe' && inputs.recovery_run == ''
         run: |
           gh release view signpacks >/dev/null 2>&1 || gh release create signpacks \
             --target "$GITHUB_SHA" --title "Ahead road data" \

@@ -114,3 +114,5 @@ Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver
 Ahead is licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [COPYRIGHT](COPYRIGHT). Third-party components, services and data remain subject to their respective licences and terms.
 
 Ahead is independent and is not affiliated with HERE, TomTom or OpenFreeMap.
+
+Private traffic is opt-in. Configure an HTTPS origin, ID and Password in Settings, save and test, then enable it. Credentials are stored in the application's owner-readable local settings (not encrypted). Requests use Cloudflare Access service-token headers and never follow redirects. The connection test currently checks the FI snapshot. UK incident points are approximate visual context only; signal and fused data are not used for navigation.

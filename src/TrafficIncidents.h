@@ -6,6 +6,8 @@
 #include <QUrl>
 #include <QPointer>
 #include <QNetworkReply>
+#include <QNetworkAccessManager>
+#include <functional>
 #include <QElapsedTimer>
 #include <QTimer>
 #include <QSet>
@@ -29,6 +31,7 @@ public:
     QVariantList freeDriveIncidents() const { return m_freeItems; }
     Q_INVOKABLE void updateFreeDrive(double lat, double lon, double heading, double accuracy, double speed);
     Q_INVOKABLE void stopFreeDrive();
+    Q_INVOKABLE void testPrivateConnection();
     Q_INVOKABLE bool alreadyWarned(const QString &id) const { return m_warned.contains(id); }
     Q_INVOKABLE void markWarned(const QString &id) { if (!id.isEmpty()) m_warned.insert(id); }
     Q_INVOKABLE void resetWarnings() { m_warned.clear(); }
@@ -43,10 +46,14 @@ public:
 signals:
     void changed();
     void freeDriveChanged();
+    void privateConnectionTested(bool ok, const QString &message);
 private:
     void requestProvider(const QUrl &url, const QUrl &fallback, bool here);
     bool providerAvailable(bool here) const;
     void requestOpen(const QStringList &countries, const QVariantList &items = {}, const QDateTime &expiry = QDateTime());
+    QPointer<QNetworkReply> privateGet(const QString &country, std::function<void(bool,const QJsonObject&,int)> cb);
+    QNetworkAccessManager m_privateNetwork;
+    QPointer<QNetworkReply> m_testReply;
     QStringList m_openCountries;
     QDateTime m_openExpiry;
     QDateTime m_tomtomRetry, m_hereRetry;

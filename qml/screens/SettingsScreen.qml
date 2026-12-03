@@ -11,6 +11,8 @@ Item {
     property string keyStatus: ""
     property bool keyOk: false
     property string voiceError: ""
+    property string privateStatus: ""
+    Connections { target: TrafficIncidents; onPrivateConnectionTested: root.privateStatus = message }
 
     Connections {
         target: SearchController
@@ -220,9 +222,52 @@ Item {
                 checked: AppSettings.traffic
                 onClicked: AppSettings.traffic = checked
             }
+            Silica.SectionHeader { text: qsTr("Private traffic provider") }
+            Silica.TextField {
+                id: privateUrl; width: parent.width; label: qsTr("Server URL")
+                Component.onCompleted: text = AppSettings.privateTrafficUrl
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhUrlCharactersOnly
+            }
+            Silica.TextField {
+                id: privateId; width: parent.width; label: qsTr("ID")
+                Component.onCompleted: text = AppSettings.privateTrafficId
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhSensitiveData
+            }
+            Silica.TextField {
+                id: privatePassword; width: parent.width; label: qsTr("Password")
+                echoMode: revealPrivate.checked ? TextInput.Normal : TextInput.Password
+                Component.onCompleted: text = AppSettings.privateTrafficPassword
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhSensitiveData
+            }
+            Silica.TextSwitch { id: revealPrivate; text: qsTr("Show password"); checked: false }
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Save private provider")
+                onClicked: root.privateStatus = AppSettings.savePrivateTraffic(privateUrl.text, privateId.text, privatePassword.text) ? qsTr("Saved") : qsTr("Invalid settings")
+            }
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Test connection")
+                onClicked: {
+                    if (AppSettings.savePrivateTraffic(privateUrl.text, privateId.text, privatePassword.text)) {
+                        root.privateStatus = qsTr("Testing...")
+                        TrafficIncidents.testPrivateConnection()
+                    } else root.privateStatus = qsTr("Invalid settings")
+                }
+            }
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin; width: parent.width-2*x
+                text: root.privateStatus; wrapMode: Text.WordWrap
+            }
             Silica.TextSwitch {
-                text: qsTr("Open data only for incidents")
-                description: qsTr("Use Ahead Open Traffic instead of TomTom and HERE incident requests. Routing and map traffic are unchanged.")
+                text: qsTr("Enable private traffic provider")
+                checked: AppSettings.privateTrafficEnabled
+                onClicked: { AppSettings.privateTrafficEnabled = checked; checked = Qt.binding(function(){ return AppSettings.privateTrafficEnabled }) }
+            }
+            Silica.TextSwitch {
+                enabled: AppSettings.privateTrafficEnabled
+                text: qsTr("Private provider only for incidents")
+                description: qsTr("Use your private provider instead of TomTom and HERE incident requests. Routing and map traffic are unchanged.")
                 checked: AppSettings.openIncidentsOnly
                 onClicked: AppSettings.openIncidentsOnly = checked
             }

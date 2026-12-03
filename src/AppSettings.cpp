@@ -2,6 +2,7 @@
 #include "NavGeo.h"
 
 #include <QLocale>
+#include <QFile>
 #include <QGeoCoordinate>
 #include <QStandardPaths>
 
@@ -409,11 +410,59 @@ void AppSettings::setLanguagePreference(const QString &value)
     emit languagePreferenceChanged();
 }
 
-bool AppSettings::openIncidentsOnly() const { return m_s.value(QStringLiteral("nav/openIncidentsOnly"),false).toBool(); }
+bool AppSettings::openIncidentsOnly() const { return privateTrafficEnabled() && privateTrafficConfigured() && m_s.value(QStringLiteral("nav/openIncidentsOnly"),false).toBool(); }
 void AppSettings::setOpenIncidentsOnly(bool on)
 {
+    if (on && !privateTrafficEnabled()) return;
     if (on==openIncidentsOnly()) return;
     m_s.setValue(QStringLiteral("nav/openIncidentsOnly"),on);
     m_s.sync();
     emit openIncidentsOnlyChanged();
+}
+
+QUrl AppSettings::privateTrafficOrigin(const QString &input)
+{
+    QUrl u(input.trimmed(),QUrl::StrictMode);
+    if (!u.isValid() || u.scheme()!=QLatin1String("https") || u.host().isEmpty() ||
+        !u.userInfo().isEmpty() || u.hasQuery() || u.hasFragment() ||
+        (!u.path().isEmpty() && u.path()!=QLatin1String("/"))) return {};
+    u.setPath(QString());
+    return u;
+}
+bool AppSettings::privateTrafficEnabled() const { return m_s.value(QStringLiteral("privateTraffic/enabled"),false).toBool(); }
+QString AppSettings::privateTrafficUrl() const { return m_s.value(QStringLiteral("privateTraffic/url")).toString(); }
+QString AppSettings::privateTrafficId() const { return m_s.value(QStringLiteral("privateTraffic/id")).toString(); }
+QString AppSettings::privateTrafficPassword() const { return m_s.value(QStringLiteral("privateTraffic/password")).toString(); }
+bool AppSettings::privateTrafficConfigured() const {
+    return !privateTrafficOrigin(privateTrafficUrl()).isEmpty() && !privateTrafficId().isEmpty() && !privateTrafficPassword().isEmpty();
+}
+void AppSettings::setPrivateTrafficEnabled(bool on) {
+    if (on && !privateTrafficConfigured()) return;
+    if (on==privateTrafficEnabled()) return;
+    m_s.setValue(QStringLiteral("privateTraffic/enabled"),on);
+    m_s.sync(); emit privateTrafficChanged(); emit openIncidentsOnlyChanged();
+}
+bool AppSettings::savePrivateTraffic(const QString &url,const QString &id,const QString &password) {
+    const QUrl origin=privateTrafficOrigin(url);
+    auto safe=[](const QString &s) {
+        if (s.isEmpty() || s.size()>4096) return false;
+        for (QChar c:s) if (c.unicode()<33 || c.unicode()>126) return false;
+        return true;
+    };
+    if (url.trimmed().isEmpty() && id.isEmpty() && password.isEmpty()) {
+        m_s.remove(QStringLiteral("privateTraffic")); m_s.remove(QStringLiteral("nav/openIncidentsOnly"));
+        m_s.sync(); emit privateTrafficChanged(); emit openIncidentsOnlyChanged(); return true;
+    }
+    if (origin.isEmpty() || !safe(id.trimmed()) || !safe(password.trimmed())) return false;
+    // Never reuse an enabled configuration after changing its origin.
+    if (origin.toString()!=privateTrafficUrl()) m_s.setValue(QStringLiteral("privateTraffic/enabled"),false);
+    m_s.setValue(QStringLiteral("privateTraffic/url"),origin.toString());
+    m_s.setValue(QStringLiteral("privateTraffic/id"),id.trimmed());
+    m_s.setValue(QStringLiteral("privateTraffic/password"),password.trimmed());
+    m_s.sync();
+    const bool restricted=QFile::setPermissions(m_s.fileName(),QFileDevice::ReadOwner|QFileDevice::WriteOwner);
+    if (!restricted || m_s.status()!=QSettings::NoError) {
+        m_s.remove(QStringLiteral("privateTraffic")); m_s.sync(); emit privateTrafficChanged(); return false;
+    }
+    emit privateTrafficChanged(); return true;
 }

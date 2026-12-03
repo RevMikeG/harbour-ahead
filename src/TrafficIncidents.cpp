@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <QUrlQuery>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QNetworkRequest>
 #include <QSet>
 #include <QDateTime>
 #include <QtMath>
@@ -35,6 +37,10 @@ TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QO
     m_expiry.setSingleShot(true);
     connect(&m_expiry, &QTimer::timeout, this, [this] {
         m_items.clear(); m_freeItems.clear(); m_status = QStringLiteral("expired"); emit changed(); emit freeDriveChanged();
+    });
+    connect(settings, &AppSettings::privateTrafficChanged, this, [this] {
+        if (m_testReply) m_testReply->abort();
+        clear(); m_lastRequest.invalidate();
     });
     connect(settings, &AppSettings::trafficChanged, this, [this] { if (!m_settings->traffic()) clear(); });
     connect(settings, &AppSettings::tomtomApiKeyChanged, this, [this] { m_tomtomRetry=QDateTime(); clear(); });
@@ -255,7 +261,7 @@ void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &di
 {
     if (!m_settings->traffic() || m_client->fixtureMode() || m_pending) return;
     if (m_lastRequest.isValid() && m_lastRequest.elapsed()<intervalMs) return;
-    m_openCountries=candidateCountries(coords,distances,progress);
+    m_openCountries=m_settings->privateTrafficEnabled() && m_settings->privateTrafficConfigured()?candidateCountries(coords,distances,progress):QStringList();
     const auto tomtom=providerAvailable(false)?requestUrl(m_settings->tomtomApiKey(),coords,distances,progress):QUrl();
     const auto here=providerAvailable(true)?hereRequestUrl(m_settings->hereApiKey(),coords,distances,progress):QUrl();
     m_lastRequest.start();
@@ -393,6 +399,7 @@ QStringList TrafficIncidents::candidateCountries(const Coordinates &coords,const
         if (distances[i]<progress-5000 || distances[i]>progress+aheadMetres+5000) continue;
         const double lat=coords[i].first, lon=coords[i].second;
         if (lat>=59.5 && lat<=70.2 && lon>=19 && lon<=32 && !out.contains(QStringLiteral("FI"))) out.append(QStringLiteral("FI"));
+        if (lat>=49.8 && lat<=61 && lon>=-9 && lon<=2 && !out.contains(QStringLiteral("GB"))) out.append(QStringLiteral("GB"));
         if (lat>=50.6 && lat<=53.7 && lon>=3.2 && lon<=7.4 && !out.contains(QStringLiteral("NL"))) out.append(QStringLiteral("NL"));
         if (lat>=41.2 && lat<=51.3 && lon>=-5.5 && lon<=9.8 && !out.contains(QStringLiteral("FR"))) out.append(QStringLiteral("FR"));
     }
@@ -413,7 +420,7 @@ bool TrafficIncidents::parseOpen(const QJsonObject &json,const QString &country,
         const auto id=r.value(QStringLiteral("id")).toString();
         const auto kind=r.value(QStringLiteral("type")).toString();
         if (id.isEmpty() || seen.contains(id) || r.value(QStringLiteral("country")).toString()!=country ||
-            r.value(QStringLiteral("redistribution_allowed"))==QJsonValue(false) ||
+            (r.value(QStringLiteral("redistribution_allowed"))==QJsonValue(false) && !(country==QLatin1String("GB") && json.value(QStringLiteral("private")).toBool() && r.value(QStringLiteral("navigation_eligible"))==QJsonValue(false))) ||
             r.value(QStringLiteral("attribution")).toString().isEmpty()) continue;
         if (!QStringList{QStringLiteral("accident"),QStringLiteral("closure"),QStringLiteral("hazard"),QStringLiteral("roadworks"),QStringLiteral("congestion"),QStringLiteral("lane_restriction"),QStringLiteral("incident")}.contains(kind)) continue;
         const auto start=QDateTime::fromString(r.value(QStringLiteral("start")).toString(),Qt::ISODate);
@@ -457,8 +464,7 @@ void TrafficIncidents::requestOpen(const QStringList &countries,const QVariantLi
     m_pending=true; m_status=QStringLiteral("loading"); emit changed();
     const auto generation=++m_generation;
     QPointer<TrafficIncidents> self(this);
-    const QUrl url(QStringLiteral("https://traffic.thegreens.uk/v1/countries/")+country+QStringLiteral(".json"));
-    m_reply=m_client->get(url,QString(),[self,generation,country,remaining,items,expiry](bool ok,const QJsonObject &json,const QString &) {
+    m_reply=privateGet(country,[self,generation,country,remaining,items,expiry](bool ok,const QJsonObject &json,int) {
         if (!self || self->m_generation!=generation) return;
         self->m_reply.clear();
         QVariantList combined=items, parsed;
@@ -468,5 +474,48 @@ void TrafficIncidents::requestOpen(const QStringList &countries,const QVariantLi
             if (!earliest.isValid() || fresh<earliest) earliest=fresh;
         }
         self->requestOpen(remaining,combined,earliest);
+    });
+}
+
+QPointer<QNetworkReply> TrafficIncidents::privateGet(const QString &country,std::function<void(bool,const QJsonObject&,int)> cb)
+{
+    QUrl url=AppSettings::privateTrafficOrigin(m_settings->privateTrafficUrl());
+    if (url.isEmpty() || !m_settings->privateTrafficConfigured() ||
+        !QStringList{QStringLiteral("FI"),QStringLiteral("FR"),QStringLiteral("GB"),QStringLiteral("NL")}.contains(country)) {
+        QTimer::singleShot(0,this,[cb]{cb(false,QJsonObject(),0);}); return {};
+    }
+    url.setPath(QStringLiteral("/v1/countries/")+country+QStringLiteral(".json"));
+    QNetworkRequest request(url);
+    request.setAttribute(QNetworkRequest::FollowRedirectsAttribute,false);
+    request.setAttribute(QNetworkRequest::CookieLoadControlAttribute,QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::CookieSaveControlAttribute,QNetworkRequest::Manual);
+    request.setRawHeader("CF-Access-Client-Id",m_settings->privateTrafficId().toUtf8());
+    request.setRawHeader("CF-Access-Client-Secret",m_settings->privateTrafficPassword().toUtf8());
+    request.setRawHeader("Accept","application/json");
+    auto reply=m_privateNetwork.get(request);
+    auto timer=new QTimer(reply); timer->setSingleShot(true);
+    connect(timer,&QTimer::timeout,reply,&QNetworkReply::abort); timer->start(20000);
+    // Bound downloaded data, including decoded content; no redirect or TLS bypass.
+    connect(reply,&QNetworkReply::readyRead,reply,[reply]{if(reply->bytesAvailable()>8*1024*1024) reply->abort();});
+    connect(reply,&QNetworkReply::finished,this,[reply,cb]{
+        const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QJsonObject json;
+        const bool ok=reply->error()==QNetworkReply::NoError && status==200 && reply->bytesAvailable()<=8*1024*1024;
+        if(ok) json=QJsonDocument::fromJson(reply->readAll()).object();
+        reply->deleteLater(); cb(ok && !json.isEmpty(),json,status);
+    });
+    return reply;
+}
+void TrafficIncidents::testPrivateConnection()
+{
+    if (m_testReply || m_client->fixtureMode()) return;
+    if (!m_settings->privateTrafficConfigured()) {
+        emit privateConnectionTested(false,tr("Save a valid HTTPS server, ID and password first.")); return;
+    }
+    m_testReply=privateGet(QStringLiteral("FI"),[this](bool ok,const QJsonObject &json,int status){
+        m_testReply.clear();
+        QVariantList items; QDateTime expiry;
+        const bool valid=ok && parseOpen(json,QStringLiteral("FI"),items,expiry);
+        emit privateConnectionTested(valid,valid?tr("Connection successful"):tr("Connection unavailable (HTTP %1)").arg(status));
     });
 }

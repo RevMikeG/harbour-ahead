@@ -18,6 +18,10 @@ class AppSettings : public QObject
     Q_PROPERTY(QString mapProvider READ mapProvider WRITE setMapProvider NOTIFY mapProviderChanged)
     Q_PROPERTY(QString mapLabels READ mapLabels WRITE setMapLabels NOTIFY mapLabelsChanged)
     Q_PROPERTY(QString mapStyle READ mapStyle WRITE setMapStyle NOTIFY mapStyleChanged)
+    Q_PROPERTY(bool privateTrafficEnabled READ privateTrafficEnabled WRITE setPrivateTrafficEnabled NOTIFY privateTrafficChanged)
+    Q_PROPERTY(QString privateTrafficUrl READ privateTrafficUrl NOTIFY privateTrafficChanged)
+    Q_PROPERTY(QString privateTrafficId READ privateTrafficId NOTIFY privateTrafficChanged)
+    Q_PROPERTY(QString privateTrafficPassword READ privateTrafficPassword NOTIFY privateTrafficChanged)
     Q_PROPERTY(bool openIncidentsOnly READ openIncidentsOnly WRITE setOpenIncidentsOnly NOTIFY openIncidentsOnlyChanged)
     Q_PROPERTY(bool traffic READ traffic WRITE setTraffic NOTIFY trafficChanged)
     Q_PROPERTY(bool vibration READ vibration WRITE setVibration NOTIFY vibrationChanged)
@@ -60,6 +64,14 @@ public:
     void setMapLabels(const QString &density);
     QString mapStyle() const;
     void setMapStyle(const QString &s);
+    bool privateTrafficEnabled() const;
+    void setPrivateTrafficEnabled(bool on);
+    QString privateTrafficUrl() const;
+    QString privateTrafficId() const;
+    QString privateTrafficPassword() const;
+    Q_INVOKABLE bool savePrivateTraffic(const QString &url,const QString &id,const QString &password);
+    bool privateTrafficConfigured() const;
+    static QUrl privateTrafficOrigin(const QString &url);
     bool openIncidentsOnly() const;
     void setOpenIncidentsOnly(bool on);
     bool traffic() const;
@@ -120,6 +132,7 @@ signals:
     void mapProviderChanged();
     void mapLabelsChanged();
     void mapStyleChanged();
+    void privateTrafficChanged();
     void openIncidentsOnlyChanged();
     void trafficChanged();
     void voiceGuidanceChanged();

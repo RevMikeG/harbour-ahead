@@ -1,6 +1,8 @@
 #include "SpeedLimitStore.h"
 
 #include <QDir>
+#include <QDate>
+#include <QSet>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -25,20 +27,16 @@ qint32 rd32(const uchar *p)
     return qint32(quint32(p[0]) | (quint32(p[1]) << 8) | (quint32(p[2]) << 16) | (quint32(p[3]) << 24));
 }
 
-quint32 readVarint(const uchar *&p, const uchar *end)
+bool readVarint(const uchar *&p, const uchar *end, quint32 &v)
 {
-    quint32 v = 0;
-    int shift = 0;
-    while (p < end) {
+    v = 0;
+    for (int shift = 0; shift <= 28 && p < end; shift += 7) {
         const uchar b = *p++;
+        if (shift == 28 && (b & 0xf0)) return false;
         v |= quint32(b & 0x7f) << shift;
-        if (!(b & 0x80))
-            break;
-        shift += 7;
-        if (shift > 28)
-            break;
+        if (!(b & 0x80)) return true;
     }
-    return v;
+    return false;
 }
 
 qint32 unzigzag(quint32 v) { return qint32(v >> 1) ^ -qint32(v & 1); }
@@ -80,38 +78,86 @@ void SpeedLimitStore::clear()
     m_loose = Tile();
 }
 
+bool SpeedLimitStore::validate(const uchar *data, qint64 size, quint32 *date)
+{
+    if (!data || size < kHeaderSize || memcmp(data, "DRSL", 4) || rd32(data + 4) != 1)
+        return false;
+    const quint32 tiles = quint32(rd32(data + 8)), day = quint32(rd32(data + 12));
+    if (!QDate(int(day/10000), int(day/100%100), int(day%100)).isValid()) return false;
+    const qint32 minLat=rd32(data+16), minLng=rd32(data+20), maxLat=rd32(data+24), maxLng=rd32(data+28);
+    if (minLat < -900000000 || maxLat > 900000000 || minLng < -1800000000 ||
+        maxLng > 1800000000 || minLat > maxLat || minLng > maxLng) return false;
+    qint64 next = kHeaderSize + qint64(tiles) * kDirEntry;
+    if (next > size) return false;
+    QSet<qint64> seen;
+    for (quint32 i=0; i<tiles; ++i) {
+        const uchar *e=data+kHeaderSize+qint64(i)*kDirEntry;
+        const int lat=rd32(e), lng=rd32(e+4);
+        const quint32 off=quint32(rd32(e+8)), len=quint32(rd32(e+12));
+        if (lat < -900 || lat > 900 || lng < -1800 || lng > 1800 ||
+            seen.contains(tileKey(lat,lng)) || off != next || !len || qint64(off)+len > size) return false;
+        seen.insert(tileKey(lat,lng));
+        next=qint64(off)+len;
+        const uchar *q=data+off, *end=data+next;
+        while (q<end) {
+            if (end-q<3) return false;
+            const int limit=*q++, flags=*q++;
+            quint32 n;
+            if (limit<1 || limit>250 || flags>2 || !readVarint(q,end,n) || n<2 ||
+                end-q<8 || qint64(n-1)*2>end-q-8) return false;
+            qint64 la=rd32(q), lo=rd32(q+4); q+=8;
+            if (la<minLat || la>maxLat || lo<minLng || lo>maxLng) return false;
+            for (quint32 j=1; j<n; ++j) {
+                quint32 a,b;
+                if (!readVarint(q,end,a) || !readVarint(q,end,b)) return false;
+                la+=unzigzag(a); lo+=unzigzag(b);
+                if (la<minLat || la>maxLat || lo<minLng || lo>maxLng) return false;
+            }
+        }
+    }
+    if (next!=size) return false;
+    if (date) *date=day;
+    return true;
+}
+
+bool SpeedLimitStore::validateFile(const QString &path, quint32 *date)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly) || f.size()<kHeaderSize) return false;
+    const uchar *data=f.map(0,f.size());
+    return validate(data,f.size(),date);
+}
+
 void SpeedLimitStore::load(const QString &dir)
 {
+    QStringList paths;
+    if (!dir.isEmpty())
+        for (const QString &name : QDir(dir).entryList(QStringList() << QStringLiteral("*.drsl"), QDir::Files))
+            paths.append(QDir(dir).filePath(name));
+    loadFiles(paths);
+}
+
+void SpeedLimitStore::loadFiles(const QStringList &paths)
+{
     clear();
-    if (dir.isEmpty())
-        return;
-    const QStringList names = QDir(dir).entryList(QStringList() << QStringLiteral("*.drsl"), QDir::Files);
-    for (const QString &name : names) {
+    for (const QString &path : paths) {
         File f;
-        f.file = new QFile(dir + QLatin1Char('/') + name);
-        if (!f.file->open(QIODevice::ReadOnly)) {
+        f.file = new QFile(path);
+        if (!f.file->open(QIODevice::ReadOnly) || f.file->size()<kHeaderSize) {
             delete f.file;
             continue;
         }
-        f.size = f.file->size();
-        f.data = f.file->map(0, f.size);
-        if (!f.data || f.size < kHeaderSize || memcmp(f.data, "DRSL", 4) != 0 || rd32(f.data + 4) != 1) {
-            if (f.data)
-                f.file->unmap(const_cast<uchar *>(f.data));
+        f.size=f.file->size();
+        f.data=f.file->map(0,f.size);
+        if (!validate(f.data,f.size)) {
+            if (f.data) f.file->unmap(const_cast<uchar *>(f.data));
             delete f.file;
             continue;
         }
-        const quint32 tiles = quint32(rd32(f.data + 8));
-        if (qint64(kHeaderSize) + qint64(tiles) * kDirEntry > f.size) {
-            f.file->unmap(const_cast<uchar *>(f.data));
-            delete f.file;
-            continue;
-        }
-        for (quint32 i = 0; i < tiles; ++i) {
-            const uchar *e = f.data + kHeaderSize + qint64(i) * kDirEntry;
-            const quint32 off = quint32(rd32(e + 8)), len = quint32(rd32(e + 12));
-            if (qint64(off) + len <= f.size)
-                f.dir.insert(tileKey(rd32(e), rd32(e + 4)), qMakePair(off, len));
+        const quint32 tiles=quint32(rd32(f.data+8));
+        for (quint32 i=0;i<tiles;++i) {
+            const uchar *e=f.data+kHeaderSize+qint64(i)*kDirEntry;
+            f.dir.insert(tileKey(rd32(e),rd32(e+4)),qMakePair(quint32(rd32(e+8)),quint32(rd32(e+12))));
         }
         m_files.append(f);
     }
@@ -163,8 +209,8 @@ void SpeedLimitStore::decodeTile(const uchar *p, quint32 length, Tile *out)
     while (p + 3 <= end) {
         const int limit = *p++;
         const int flags = *p++;
-        const quint32 n = readVarint(p, end);
-        if (n < 2 || p + 8 > end)
+        quint32 n;
+        if (!readVarint(p, end, n) || n < 2 || end - p < 8)
             break;
         QVector<double> lat, lng;
         qint32 la = rd32(p), lo = rd32(p + 4);
@@ -172,8 +218,10 @@ void SpeedLimitStore::decodeTile(const uchar *p, quint32 length, Tile *out)
         lat.append(la / 1e7);
         lng.append(lo / 1e7);
         for (quint32 i = 1; i < n && p < end; ++i) {
-            la += unzigzag(readVarint(p, end));
-            lo += unzigzag(readVarint(p, end));
+            quint32 a, b;
+            if (!readVarint(p, end, a) || !readVarint(p, end, b)) return;
+            la = qint32(qint64(la) + unzigzag(a));
+            lo = qint32(qint64(lo) + unzigzag(b));
             lat.append(la / 1e7);
             lng.append(lo / 1e7);
         }

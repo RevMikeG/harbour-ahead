@@ -2,6 +2,10 @@
 
 #include <QCryptographicHash>
 #include <QDir>
+#include <QDate>
+#include <QRegularExpression>
+#include <QUuid>
+#include <QSet>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -23,6 +27,11 @@ const int kRecordSize = 12;
 // A pack covers its sign bounding box plus this margin (degrees), so roads at
 // the edge of a country still count as covered.
 const double kCoverMargin = 0.05;
+bool safeId(const QString &id) { return QRegularExpression(QStringLiteral("^[a-zA-Z0-9_-]{1,64}$")).match(id).hasMatch(); }
+bool validHash(const QString &sha) { return QRegularExpression(QStringLiteral("^[a-fA-F0-9]{64}$")).match(sha).hasMatch(); }
+bool validDate(quint32 d) { return QDate(int(d/10000),int(d/100%100),int(d%100)).isValid(); }
+QString generationPath(const QString &root,const QString &id,const QString &generation) { return QDir(root).filePath(QStringLiteral("generations/")+id+QLatin1Char('/')+generation); }
+bool validGeneration(const QString &g) { return QRegularExpression(QStringLiteral("^[a-f0-9-]{36}$")).match(g).hasMatch(); }
 
 void put32(QByteArray *b, qint32 v)
 {
@@ -85,9 +94,10 @@ bool SignPacks::parsePack(const QByteArray &data, Header *header, QVector<Sign> 
     h.maxLng = get32(p + 28);
     if (qint64(data.size()) != qint64(kHeaderSize) + qint64(h.count) * kRecordSize)
         return false;
-    if (signs) {
-        signs->clear();
-        signs->reserve(int(h.count));
+    if (!validDate(h.date) || h.minLat < -900000000 || h.maxLat > 900000000 || h.minLng < -1800000000 || h.maxLng > 1800000000 || h.minLat > h.maxLat || h.minLng > h.maxLng) return false;
+    QVector<Sign> parsed;
+    {
+        if (signs) parsed.reserve(int(h.count));
         const char *r = p + kHeaderSize;
         for (quint32 i = 0; i < h.count; ++i, r += kRecordSize) {
             Sign s;
@@ -97,10 +107,11 @@ bool SignPacks::parsePack(const QByteArray &data, Header *header, QVector<Sign> 
             const quint8 b = quint8(r[9]);
             s.bearing = b == 255 ? qint16(-1) : qint16(b * 2);
             s.maxspeed = quint8(r[10]);
-            if (s.kind >= Sign::Stop && s.kind <= Sign::Camera)
-                signs->append(s);
+            if (s.kind < Sign::Stop || s.kind > Sign::Camera || (b > 179 && b != 255) || quint8(r[11]) != 0 || s.latE7 < h.minLat || s.latE7 > h.maxLat || s.lngE7 < h.minLng || s.lngE7 > h.maxLng) return false;
+            if (signs) parsed.append(s);
         }
     }
+    if (signs) *signs = parsed;
     if (header)
         *header = h;
     return true;
@@ -183,26 +194,76 @@ void SignPacks::setFixtureDir(const QString &dir)
     emit dataChanged();
 }
 
+QString SignPacks::activeDirectory(const QString &id) const
+{
+    QFile f(QDir(m_dir).filePath(id+QStringLiteral(".active")));
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    const QString generation=QString::fromLatin1(f.read(80)).trimmed();
+    return validGeneration(generation) ? generationPath(m_dir,id,generation) : QString();
+}
+
 bool SignPacks::hasLimits(const QString &id) const
 {
-    return !m_dir.isEmpty() && QFile::exists(m_dir + QLatin1Char('/') + id + QStringLiteral(".drsl"));
+    return m_limitPaths.contains(id);
 }
 
 void SignPacks::loadInstalled()
 {
-    if (m_dir.isEmpty())
-        return;
-    const QStringList files = QDir(m_dir).entryList(QStringList() << QStringLiteral("*.drsp"), QDir::Files);
-    for (const QString &name : files) {
-        QFile f(m_dir + QLatin1Char('/') + name);
-        if (!f.open(QIODevice::ReadOnly))
-            continue;
+    if (m_dir.isEmpty()) return;
+    m_installed.clear();
+    m_limitPaths.clear();
+    const QDir root(m_dir);
+    QSet<QString> ids;
+    for (const QString &name : root.entryList(QStringList()<<QStringLiteral("*.drsp"),QDir::Files))
+        ids.insert(name.left(name.size()-5));
+    for (const QString &name : root.entryList(QStringList()<<QStringLiteral("*.active"),QDir::Files))
+        ids.insert(name.left(name.size()-7));
+    for (const QString &id : ids) {
+        if (!safeId(id)) continue;
+        const bool hasPointer=root.exists(id+QStringLiteral(".active"));
+        const QString active=activeDirectory(id);
+        // Never silently fall back to an older legacy pair when a pointer exists.
+        if (hasPointer && active.isEmpty()) continue;
+        const QDir dir(active.isEmpty()?m_dir:active);
+        QFile f(dir.filePath(id+QStringLiteral(".drsp")));
         Installed inst;
-        if (parsePack(f.readAll(), &inst.header, &inst.signs))
-            m_installed.insert(name.left(name.size() - 5), inst);
+        if (!f.open(QIODevice::ReadOnly) || !parsePack(f.readAll(),&inst.header,&inst.signs)) continue;
+        const QString limits=dir.filePath(id+QStringLiteral(".drsl"));
+        quint32 date=0;
+        if (QFile::exists(limits) && SpeedLimitStore::validateFile(limits,&date) && date==inst.header.date)
+            m_limitPaths.insert(id,limits);
+        else if (hasPointer && QFile::exists(limits))
+            continue;
+        m_installed.insert(id,inst);
     }
     rebuildGrid();
-    m_limits.load(m_dir);
+    m_limits.loadFiles(m_limitPaths.values());
+}
+
+bool SignPacks::activatePair(const QString &id,const QString &generation,quint32 date,bool wantsLimits)
+{
+    if (m_dir.isEmpty() || !safeId(id) || !validGeneration(generation)) return false;
+    const QDir dir(generationPath(m_dir,id,generation));
+    QFile camera(dir.filePath(id+QStringLiteral(".drsp")));
+    Installed inst;
+    if (!camera.open(QIODevice::ReadOnly) || !parsePack(camera.readAll(),&inst.header,&inst.signs) || inst.header.date!=date)
+        return false;
+    const QString limits=dir.filePath(id+QStringLiteral(".drsl"));
+    quint32 limitDate=0;
+    if (wantsLimits ? (!SpeedLimitStore::validateFile(limits,&limitDate) || limitDate!=date) : QFile::exists(limits))
+        return false;
+    const QString old=activeDirectory(id);
+    QSaveFile pointer(QDir(m_dir).filePath(id+QStringLiteral(".active")));
+    const QByteArray bytes=generation.toLatin1();
+    if (!pointer.open(QIODevice::WriteOnly) || pointer.write(bytes)!=bytes.size() || !pointer.commit()) return false;
+    m_installed.insert(id,inst);
+    if (wantsLimits) m_limitPaths.insert(id,limits); else m_limitPaths.remove(id);
+    rebuildGrid();
+    m_limits.loadFiles(m_limitPaths.values());
+    // Old mapped files have now been released. Leave legacy files for rollback.
+    if (!old.isEmpty() && old!=dir.path()) QDir(old).removeRecursively();
+    emit dataChanged();
+    return true;
 }
 
 qint64 SignPacks::cellKey(double lat, double lng)
@@ -259,6 +320,7 @@ QVector<Sign> SignPacks::near(double lat, double lng, double radiusM) const
 
 bool SignPacks::install(const QString &id, const QByteArray &data, bool json)
 {
+    if (!safeId(id)) return false;
     Installed inst;
     const bool ok = json ? parseJsonPack(data, &inst.header, &inst.signs)
                          : parsePack(data, &inst.header, &inst.signs);
@@ -279,15 +341,21 @@ bool SignPacks::install(const QString &id, const QByteArray &data, bool json)
 
 void SignPacks::remove(const QString &id)
 {
-    if (!m_installed.contains(id))
-        return;
-    m_installed.remove(id);
-    if (!m_dir.isEmpty())
-        QFile::remove(m_dir + QLatin1Char('/') + id + QStringLiteral(".drsp"));
+    if (!safeId(id) || m_progress.contains(id) || !m_installed.contains(id)) return;
     if (!m_dir.isEmpty()) {
-        QFile::remove(m_dir + QLatin1Char('/') + id + QStringLiteral(".drsl"));
-        m_limits.load(m_dir);
+        const QDir root(m_dir);
+        // Remove legacy files first so deleting the pointer cannot resurrect them.
+        for (const QString &suffix : {QStringLiteral(".drsp"),QStringLiteral(".drsl")}) {
+            const QString path=root.filePath(id+suffix);
+            if (QFile::exists(path) && !QFile::remove(path)) { emit error(tr("Couldn't remove road data.")); return; }
+        }
+        const QString pointer=root.filePath(id+QStringLiteral(".active"));
+        if (QFile::exists(pointer) && !QFile::remove(pointer)) { emit error(tr("Couldn't remove road data.")); return; }
     }
+    m_installed.remove(id);
+    m_limitPaths.remove(id);
+    m_limits.loadFiles(m_limitPaths.values());
+    if (!m_dir.isEmpty()) QDir(QDir(m_dir).filePath(QStringLiteral("generations/")+id)).removeRecursively();
     rebuildGrid();
     emit changed();
     emit dataChanged();
@@ -372,7 +440,7 @@ void SignPacks::refreshIndex()
             const QJsonObject o = v.toObject();
             IndexEntry e;
             e.id = o.value(QStringLiteral("id")).toString();
-            if (e.id.isEmpty() || e.id.contains(QLatin1Char('/')) || e.id.contains(QLatin1Char('.')))
+            if (!safeId(e.id))
                 continue;
             e.name = o.value(QStringLiteral("name")).toString(e.id);
             e.continent = o.value(QStringLiteral("continent")).toString();
@@ -382,6 +450,7 @@ void SignPacks::refreshIndex()
             e.sha256 = o.value(QStringLiteral("sha256")).toString();
             e.limitsBytes = qint64(o.value(QStringLiteral("limitsBytes")).toDouble());
             e.limitsSha256 = o.value(QStringLiteral("limitsSha256")).toString();
+            if (!fixtureMode() && (e.bytes<kHeaderSize || e.bytes>2147483647LL || !validHash(e.sha256) || !validDate(e.date) || e.bytes!=kHeaderSize+qint64(e.count)*kRecordSize || e.limitsBytes<0 || e.limitsBytes>4294967295LL || (e.limitsBytes>0 && (e.limitsBytes<32 || !validHash(e.limitsSha256))))) continue;
             m_index.append(e);
         }
         m_status = m_index.isEmpty() ? tr("No sign data has been published yet") : QString();
@@ -451,118 +520,104 @@ void SignPacks::download(const QString &id)
 
     if (m_dir.isEmpty())
         return;
+    Download d;
+    d.entry=*entry;
+    d.generation=QUuid::createUuid().toString().remove(QLatin1Char('{')).remove(QLatin1Char('}'));
+    m_downloads.insert(id,d);
     m_progress[id] = 0.0;
     emit changed();
     startFile(id, QStringLiteral(".drsp"));
 }
 
-void SignPacks::startFile(const QString &id, const QString &suffix)
+void SignPacks::failDownload(const QString &id,const QString &message)
 {
-    QDir().mkpath(m_dir);
-    QSaveFile *file = new QSaveFile(m_dir + QLatin1Char('/') + id + suffix, this);
-    if (!file->open(QIODevice::WriteOnly)) {
-        file->deleteLater();
-        m_progress.remove(id);
-        emit changed();
-        emit error(tr("Couldn't save the file."));
-        return;
-    }
-    bool second = suffix == QLatin1String(".drsl");
-    bool twoParts = second;
-    for (const IndexEntry &e : m_index) {
-        if (e.id == id && e.limitsBytes > 0)
-            twoParts = true;
-    }
-    QNetworkReply *reply = m_nam.get(request(id + suffix));
-    m_replies[id] = reply;
+    const auto d=m_downloads.take(id);
+    if (!d.generation.isEmpty()) QDir(generationPath(m_dir,id,d.generation)).removeRecursively();
+    m_replies.remove(id);
+    m_progress.remove(id);
+    m_status=message;
+    emit changed();
+    emit error(message);
+}
 
-    // Large files are fine, a stalled connection is not.
-    QTimer *idle = new QTimer(reply);
-    idle->setSingleShot(true);
-    idle->setInterval(30000);
-    connect(idle, &QTimer::timeout, reply, &QNetworkReply::abort);
+void SignPacks::startFile(const QString &id,const QString &suffix)
+{
+    auto &d=m_downloads[id];
+    const QString stage=generationPath(m_dir,id,d.generation);
+    if (!QDir().mkpath(stage)) { failDownload(id,tr("Couldn't save the file.")); return; }
+    auto *file=new QSaveFile(QDir(stage).filePath(id+suffix),this);
+    file->setDirectWriteFallback(false);
+    if (!file->open(QIODevice::WriteOnly)) { file->deleteLater(); failDownload(id,tr("Couldn't save the file.")); return; }
+    const bool second=suffix==QLatin1String(".drsl"), twoParts=d.entry.limitsBytes>0;
+    const qint64 expected=second?d.entry.limitsBytes:d.entry.bytes;
+    d.written=0; d.writeFailed=false;
+    auto *reply=m_nam.get(request(id+suffix));
+    m_replies[id]=reply;
+    auto *idle=new QTimer(reply);
+    idle->setSingleShot(true); idle->setInterval(30000);
+    connect(idle,&QTimer::timeout,reply,&QNetworkReply::abort);
     idle->start();
-
-    connect(reply, &QNetworkReply::readyRead, this, [file, reply, idle]() {
-        file->write(reply->readAll());
-        idle->start();
-    });
-    connect(reply, &QNetworkReply::downloadProgress, this, [this, id, idle, second, twoParts](qint64 got, qint64 total) {
-        idle->start();
-        double p = total > 0 ? double(got) / double(total) : 0.0;
-        if (twoParts)
-            p = second ? 0.5 + p / 2 : p / 2;
-        if (p - m_progress.value(id) >= 0.01) {
-            m_progress[id] = p;
-            emit changed();
+    auto drain=[this,id,file,reply,expected]() {
+        auto &d=m_downloads[id];
+        const QByteArray chunk=reply->readAll();
+        if (d.writeFailed || chunk.size()>expected-d.written || file->write(chunk)!=chunk.size()) {
+            d.writeFailed=true;
+            return false;
         }
+        d.written+=chunk.size();
+        return true;
+    };
+    connect(reply,&QNetworkReply::readyRead,this,[drain,reply,idle]() {
+        if (!drain()) { reply->abort(); return; }
+        idle->start();
     });
-    connect(reply, &QNetworkReply::finished, this, [this, id, suffix, reply, file]() {
-        finishDownload(id, suffix, reply, file);
+    connect(reply,&QNetworkReply::downloadProgress,this,[this,id,idle,second,twoParts,expected](qint64 got,qint64) {
+        idle->start();
+        double p=qBound(0.0,double(got)/double(expected),1.0);
+        if (twoParts) p=second?0.5+p/2:p/2;
+        if (p-m_progress.value(id)>=0.01) { m_progress[id]=p; emit changed(); }
+    });
+    connect(reply,&QNetworkReply::finished,this,[this,id,suffix,reply,file,drain]() {
+        drain();
+        finishDownload(id,suffix,reply,file);
     });
 }
 
-void SignPacks::finishDownload(const QString &id, const QString &suffix, QNetworkReply *reply, QSaveFile *file)
+void SignPacks::finishDownload(const QString &id,const QString &suffix,QNetworkReply *reply,QSaveFile *file)
 {
     reply->deleteLater();
     m_replies.remove(id);
-    const bool limitsFile = suffix == QLatin1String(".drsl");
-    auto fail = [this](const QString &msg) {
-        m_status = msg;
-        emit changed();
-        emit error(msg);
-    };
-    const int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    if (reply->error() != QNetworkReply::NoError || code < 200 || code >= 300) {
-        file->cancelWriting();
-        file->deleteLater();
-        m_progress.remove(id);
-        fail(tr("Download failed. Check your connection."));
-        return;
+    const auto d=m_downloads.value(id);
+    const bool limits=suffix==QLatin1String(".drsl");
+    const qint64 expected=limits?d.entry.limitsBytes:d.entry.bytes;
+    const QString sha=limits?d.entry.limitsSha256:d.entry.sha256;
+    const int code=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (reply->error()!=QNetworkReply::NoError || code!=200 || d.writeFailed || d.written!=expected) {
+        file->cancelWriting(); file->deleteLater();
+        failDownload(id,tr("Download incomplete or could not be saved. Existing data kept.")); return;
     }
-    file->write(reply->readAll());
-    const bool saved = file->commit();
-    const QString path = file->fileName();
+    const QString path=file->fileName();
+    const bool committed=file->commit();
     file->deleteLater();
-
-    QByteArray data;
-    if (saved) {
-        QFile f(path);
-        if (f.open(QIODevice::ReadOnly))
-            data = f.readAll();
+    QFile input(path);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    bool ok=committed && input.open(QIODevice::ReadOnly) && input.size()==expected && hash.addData(&input) && hash.result().toHex()==sha.toLatin1().toLower();
+    input.close();
+    if (ok && limits) {
+        quint32 date=0;
+        ok=SpeedLimitStore::validateFile(path,&date) && date==d.entry.date;
+    } else if (ok) {
+        Header h;
+        ok=input.open(QIODevice::ReadOnly) && parsePack(input.readAll(),&h,nullptr) && h.date==d.entry.date && h.count==d.entry.count;
+        input.close();
     }
-    QString sha;
-    bool wantsLimits = false;
-    for (const IndexEntry &e : m_index) {
-        if (e.id != id)
-            continue;
-        sha = limitsFile ? e.limitsSha256 : e.sha256;
-        wantsLimits = e.limitsBytes > 0;
+    if (!ok) { failDownload(id,tr("Road data failed validation. Existing data kept.")); return; }
+    if (!limits && d.entry.limitsBytes>0) { startFile(id,QStringLiteral(".drsl")); return; }
+    if (!activatePair(id,d.generation,d.entry.date,d.entry.limitsBytes>0)) {
+        failDownload(id,tr("Couldn't activate road data. Existing data kept.")); return;
     }
-    const bool hashOk = sha.isEmpty()
-        || QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() == sha.toLatin1();
-    Installed inst;
-    const bool valid = limitsFile ? data.startsWith("DRSL") : parsePack(data, &inst.header, &inst.signs);
-    if (!saved || !hashOk || !valid) {
-        QFile::remove(path);
-        m_progress.remove(id);
-        fail(tr("The downloaded file was damaged. Try again."));
-        return;
-    }
-    if (limitsFile) {
-        m_progress.remove(id);
-        m_limits.load(m_dir);
-        emit changed();
-        emit dataChanged();
-        return;
-    }
-    m_installed.insert(id, inst);
-    rebuildGrid();
-    emit dataChanged();
-    if (wantsLimits) {
-        startFile(id, QStringLiteral(".drsl"));
-        return;
-    }
+    m_downloads.remove(id);
     m_progress.remove(id);
+    m_status.clear();
     emit changed();
 }

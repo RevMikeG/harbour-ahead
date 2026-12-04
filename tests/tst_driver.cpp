@@ -20,6 +20,7 @@
 #include "SignPacks.h"
 #include "SpeedLimitStore.h"
 #include <QTemporaryDir>
+#include <QDir>
 #include <QStandardPaths>
 #include <QSettings>
 
@@ -107,6 +108,8 @@ private slots:
     void navgeo_bearingDegreesCardinals();
     void signpacks_roundTripKeepsRecords();
     void signpacks_rejectsDamagedFiles();
+    void signpacks_atomicPair();
+    void speedlimit_rejectsMalformedFiles();
     void signpacks_nearAndCovers();
     void roadalerts_routeAlertFiresOnceAndClearsAfterPassing();
     void roadalerts_routeIgnoresOppositeDirectionAndSideStreets();
@@ -1720,6 +1723,54 @@ void TstDriver::signpacks_rejectsDamagedFiles()
     QVERIFY(!SignPacks::parsePack(badMagic, nullptr, nullptr));
     QVERIFY(!SignPacks::parsePack(QByteArray("DRSP"), nullptr, nullptr));
     QVERIFY(!SignPacks::parsePack(QByteArray(), nullptr, nullptr));
+}
+
+void TstDriver::signpacks_atomicPair()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QString id=QStringLiteral("gb"), generation=QStringLiteral("12345678-1234-1234-1234-123456789abc");
+    SignPacks packs(temp.path());
+    QVector<Sign> signs;
+    signs << mkSign(QGeoCoordinate(52.5,13.4),Sign::Camera,90);
+    QVERIFY(packs.install(id,SignPacks::buildPack(signs,20250101)));
+    const QString stage=temp.path()+QStringLiteral("/generations/gb/")+generation;
+    QVERIFY(QDir().mkpath(stage));
+    auto write=[](const QString &path,const QByteArray &bytes) {
+        QFile f(path); return f.open(QIODevice::WriteOnly) && f.write(bytes)==bytes.size();
+    };
+    QVERIFY(write(stage+QStringLiteral("/gb.drsp"),SignPacks::buildPack(signs,20250201)));
+    QVERIFY(write(stage+QStringLiteral("/gb.drsl"),QByteArray("DRSL")));
+    QVERIFY(!packs.activatePair(id,generation,20250201,true));
+    QCOMPARE(packs.installedCount(),1);
+    QVERIFY(!QFile::exists(temp.path()+QStringLiteral("/gb.active")));
+    SpeedLimitStore::LimitWay w;
+    w.limit=50; w.lat<<52.5<<52.5; w.lng<<13.401<<13.410;
+    QVERIFY(write(stage+QStringLiteral("/gb.drsl"),SpeedLimitStore::encode({w},20250101)));
+    QVERIFY(!packs.activatePair(id,generation,20250201,true));
+    QVERIFY(write(stage+QStringLiteral("/gb.drsl"),SpeedLimitStore::encode({w},20250201)));
+    QVERIFY(packs.activatePair(id,generation,20250201,true));
+    QCOMPARE(packs.speedLimitAt(52.5,13.405,90),50);
+    SignPacks reopened(temp.path());
+    QCOMPARE(reopened.installedCount(),1);
+    QCOMPARE(reopened.speedLimitAt(52.5,13.405,90),50);
+    reopened.remove(id);
+    SignPacks removed(temp.path());
+    QCOMPARE(removed.installedCount(),0);
+}
+
+void TstDriver::speedlimit_rejectsMalformedFiles()
+{
+    SpeedLimitStore::LimitWay w;
+    w.limit=50; w.lat<<52.5<<52.5; w.lng<<13.401<<13.410;
+    const QByteArray good=SpeedLimitStore::encode({w},20250101);
+    auto valid=[](const QByteArray &b) {return SpeedLimitStore::validate(reinterpret_cast<const uchar*>(b.constData()),b.size());};
+    QVERIFY(valid(good));
+    QVERIFY(!valid(good.left(good.size()-1)));
+    QVERIFY(!valid(good+QByteArray("x")));
+    QByteArray bad=good; bad[40]=0; QVERIFY(!valid(bad));
+    bad=good; bad[49]=3; QVERIFY(!valid(bad));
+    bad=good; bad[50]=char(0xff); QVERIFY(!valid(bad));
 }
 
 void TstDriver::signpacks_nearAndCovers()

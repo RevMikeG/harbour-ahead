@@ -92,8 +92,9 @@ jobs:
         env:
           COUNTRY: ${{ matrix.id }}
         run: |
-          python tools/signpacks/build_pack.py extract.osm.pbf "$COUNTRY.drsp"
-          python tools/signpacks/build_limits.py extract.osm.pbf "$COUNTRY.drsl"
+          PACK_DATE=$(date -u +%Y%m%d)
+          python tools/signpacks/build_pack.py extract.osm.pbf "$COUNTRY.drsp" --date "$PACK_DATE"
+          python tools/signpacks/build_limits.py extract.osm.pbf "$COUNTRY.drsl" --date "$PACK_DATE"
       - uses: actions/upload-artifact@v4
         with:
           name: pack-${{ matrix.id }}

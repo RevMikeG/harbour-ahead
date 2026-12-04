@@ -94,6 +94,8 @@ public:
 
     // Installs pack bytes under `id` (writing the file when a directory is set).
     bool install(const QString &id, const QByteArray &data, bool json = false);
+    // Validated generation activation; both files become visible via one atomic pointer.
+    bool activatePair(const QString &id, const QString &generation, quint32 date, bool wantsLimits);
 
 signals:
     void changed();
@@ -115,6 +117,11 @@ private:
     };
 
     void loadInstalled();
+    QString activeDirectory(const QString &id) const;
+    void failDownload(const QString &id, const QString &message);
+    struct Download { IndexEntry entry; QString generation; qint64 written = 0; bool writeFailed = false; };
+    QHash<QString, Download> m_downloads;
+    QHash<QString, QString> m_limitPaths;
     void rebuildGrid();
     void setStatus(const QString &s);
     void startFile(const QString &id, const QString &suffix);

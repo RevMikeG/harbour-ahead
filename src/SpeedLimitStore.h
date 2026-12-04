@@ -4,6 +4,7 @@
 #include <QByteArray>
 #include <QHash>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 
 class QFile;
@@ -34,6 +35,9 @@ public:
 
     // Loads every .drsl file in the folder (replacing what was loaded).
     void load(const QString &dir);
+    void loadFiles(const QStringList &paths);
+    static bool validateFile(const QString &path, quint32 *date = nullptr);
+    static bool validate(const uchar *data, qint64 size, quint32 *date = nullptr);
     // Dev/test data: {"ways":[{"limit":50,"flags":0,"points":[[lat,lng],...]}]}
     bool loadJson(const QByteArray &json);
     bool isEmpty() const { return m_files.isEmpty() && m_loose.ways.isEmpty(); }

@@ -11,8 +11,10 @@ Item {
     property string keyStatus: ""
     property bool keyOk: false
     property string voiceError: ""
+    // BEGIN AHEAD PERSONAL
     property string privateStatus: ""
     Connections { target: TrafficIncidents; onPrivateConnectionTested: root.privateStatus = message }
+    // END AHEAD PERSONAL
 
     Connections {
         target: SearchController
@@ -289,6 +291,7 @@ Item {
                 checked: AppSettings.traffic
                 onClicked: AppSettings.traffic = checked
             }
+            // BEGIN AHEAD PERSONAL
             Silica.SectionHeader { text: qsTr("Private traffic provider") }
             Silica.TextField {
                 id: privateUrl; width: parent.width; label: qsTr("Server URL")
@@ -338,6 +341,7 @@ Item {
                 checked: AppSettings.openIncidentsOnly
                 onClicked: AppSettings.openIncidentsOnly = checked
             }
+            // END AHEAD PERSONAL
             Silica.ComboBox {
                 width: parent.width
                 label: qsTr("Map theme (day or night)")

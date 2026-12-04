@@ -1,6 +1,8 @@
 # Ahead
 
-**Open mapping. Flexible routing. Clear guidance.**
+Get **Ahead.**
+
+*Plan your journey. Explore your route. Find your way.*
 
 Ahead is an independent, native navigation and multimodal journey planner for Sailfish OS, combining OpenStreetMap-based maps, commercial routing services and turn-by-turn guidance.
 
@@ -48,7 +50,7 @@ The map background and driving route provider can be selected independently.
 | Place and address search | HERE |
 | Walking and cycling | HERE |
 | Public transport | HERE |
-| Downloadable road alerts | OpenStreetMap-derived data |
+| Downloadable speed limits and camera data | Ahead road-data packs, derived from OpenStreetMap via Geofabrik |
 
 ### API keys
 
@@ -69,7 +71,11 @@ The language selection controls the interface, routing requests and bundled Pico
 
 Ahead supports traffic-aware driving routes, automatic recalculation, and optional proactive traffic checks. Faster-route suggestions can be disabled, offered for confirmation or accepted automatically. When enabled, proactive checks may generate up to 12 additional routing requests per hour.
 
-Download speed-limit and camera data for supported areas through **Settings → Speed limits & camera data**. Route-provided speed limits are preferred where available, with downloaded data as a fallback. Speed-camera warnings are disabled by default.
+Download speed-limit and camera data for supported areas through **Settings → Speed limits & camera data**. Ahead publishes its own [European road-data packs](https://github.com/RevMikeG/harbour-ahead/releases/tag/signpacks), currently covering 47 European regions. The packs are derived from Geofabrik OpenStreetMap extracts, with automated rebuilds scheduled for the first day of each month. Once downloaded, the data is available offline.
+
+Opening the road-data settings checks the published country index and displays available updates where detected. Existing users upgrading to 0.9.5 should re-download their road-data packs to ensure they have the latest data.
+
+Route-provided speed limits are preferred where available, with downloaded data as a fallback. Speed-camera warnings are disabled by default.
 
 Always follow road signs, traffic regulations and local restrictions on camera warnings. Navigation instructions and road-alert data may be inaccurate or incomplete. Configure the app and review routes while safely parked.
 
@@ -107,7 +113,7 @@ Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver
 - TomTom services: © TomTom, subject to [developer terms](https://developer.tomtom.com/terms-and-conditions).
 - Map rendering: [Mapbox GL QML](https://github.com/rinigus/mapbox-gl-qml) and QMapLibre (MapLibre GL Native). Corresponding mapping source archives accompany the ARM64 release RPMs.
 - Offline speech: PicoTTS, Apache 2.0; upstream notices are in `third_party/picotts/`.
-- Road-alert packs: [Driver signpacks](https://github.com/defecador/harbour-driver/releases/tag/signpacks).
+- Road-data packs: [Ahead European Road Data](https://github.com/RevMikeG/harbour-ahead/releases/tag/signpacks), built from [Geofabrik](https://download.geofabrik.de/) extracts of [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. The pack format and original tooling originate from Driver.
 - Font and interface icon assets retain their respective licences in `assets/fonts/`.
 
 Ahead is licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [COPYRIGHT](COPYRIGHT). Third-party components, services and data remain subject to their respective licences and terms.

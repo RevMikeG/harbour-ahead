@@ -47,6 +47,7 @@ class AppSettings : public QObject
     Q_PROPERTY(QString trafficReroute READ trafficReroute WRITE setTrafficReroute NOTIFY trafficRerouteChanged)
     Q_PROPERTY(QVariantMap apiUsage READ apiUsage NOTIFY apiUsageChanged)
     Q_PROPERTY(QString apiUsageMonth READ apiUsageMonth NOTIFY apiUsageChanged)
+    Q_PROPERTY(QVariantMap trafficBudget READ trafficBudget NOTIFY apiUsageChanged)
 
 public:
     explicit AppSettings(QObject *parent = nullptr);
@@ -115,6 +116,8 @@ public:
     void setTrafficReroute(const QString &value);
     QVariantMap apiUsage() const;
     QString apiUsageMonth() const;
+    QVariantMap trafficBudget() const;
+    Q_INVOKABLE bool saveTrafficBudget(const QString &provider, int limit, int reportedUsage);
     void countApiRequest(const QUrl &url);
     static QString apiRequestCategory(const QUrl &url);
 

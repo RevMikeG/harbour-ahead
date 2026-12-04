@@ -57,6 +57,7 @@ private slots:
     void urls_trafficFollowsDrivingProvider();
     void usage_classifiesRequests();
     void usage_trafficBudget();
+    void usage_trafficThreshold();
     void incidents_requestAndParse();
     void incidents_directionalMatch();
     void incidents_significantAhead();
@@ -194,6 +195,16 @@ void TstDriver::usage_classifiesRequests()
     QCOMPARE(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://valhalla1.openstreetmap.de/route"))), QStringLiteral("valhallaRouting"));
     QVERIFY(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://example.org/"))).isEmpty());
     QVERIFY(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://router.hereapi.com.example.org/"))).isEmpty());
+}
+
+void TstDriver::usage_trafficThreshold()
+{
+    QVERIFY(AppSettings::trafficBudgetAvailable(189999, 200000));
+    QVERIFY(!AppSettings::trafficBudgetAvailable(190000, 200000));
+    QVERIFY(AppSettings::trafficBudgetAvailable(19999, 30000));
+    QVERIFY(!AppSettings::trafficBudgetAvailable(20000, 30000));
+    QVERIFY(!AppSettings::trafficBudgetAvailable(0, 10000));
+    QVERIFY(!AppSettings::trafficBudgetAvailable(-1, 200000));
 }
 
 void TstDriver::usage_trafficBudget()

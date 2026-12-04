@@ -50,10 +50,12 @@ QVariantMap AppSettings::trafficBudget() const
         const int defaultLimit = provider == QLatin1String("here") ? 30000 : 200000;
         const QString usageKey = prefix + apiUsageMonth();
         const bool reported = m_s.contains(usageKey);
+        const qint64 attempted = m_s.value(usageKey + QStringLiteral("/attempted"), 0).toLongLong();
         budgets[provider] = QVariantMap{
             {QStringLiteral("limit"), m_s.value(prefix + QStringLiteral("limit"), defaultLimit).toInt()},
             {QStringLiteral("reported"), reported},
-            {QStringLiteral("used"), reported ? m_s.value(usageKey).toInt() : 0}
+            {QStringLiteral("used"), (reported ? m_s.value(usageKey).toLongLong() : 0) + attempted},
+            {QStringLiteral("attempted"), attempted}
         };
     }
     return budgets;
@@ -67,10 +69,60 @@ bool AppSettings::saveTrafficBudget(const QString &provider, int limit, int repo
         return false;
     const QString prefix = QStringLiteral("trafficBudget/") + provider + QLatin1Char('/');
     m_s.setValue(prefix + QStringLiteral("limit"), limit);
-    m_s.setValue(prefix + apiUsageMonth(), reportedUsage);
+    const QString usageKey = prefix + apiUsageMonth();
+    // Never lower the conservative estimate when importing a delayed dashboard total.
+    const qint64 previous = trafficBudget().value(provider).toMap().value(QStringLiteral("used")).toLongLong();
+    m_s.setValue(usageKey, qMax(previous, qint64(reportedUsage)));
+    m_s.setValue(usageKey + QStringLiteral("/attempted"), 0);
     m_s.sync();
     emit apiUsageChanged();
     return true;
+}
+
+bool AppSettings::automaticTrafficSwitch() const
+{
+    return m_s.value(QStringLiteral("trafficBudget/automatic"), true).toBool();
+}
+
+void AppSettings::setAutomaticTrafficSwitch(bool enabled)
+{
+    if (enabled == automaticTrafficSwitch()) return;
+    m_s.setValue(QStringLiteral("trafficBudget/automatic"), enabled);
+    m_s.sync();
+    emit apiUsageChanged();
+}
+
+bool AppSettings::trafficBudgetAvailable(qint64 used, qint64 limit)
+{
+    return used >= 0 && limit > 10000 && used < limit - 10000;
+}
+
+QString AppSettings::trafficOverlayProvider() const
+{
+    const auto budgets = trafficBudget();
+    const auto available = [&](const QString &provider) {
+        const auto b = budgets.value(provider).toMap();
+        const bool key = provider == QLatin1String("tomtom") ? !tomtomApiKey().isEmpty() : hasHereKey();
+        return key && trafficBudgetAvailable(b.value(QStringLiteral("used")).toLongLong(),
+                                            b.value(QStringLiteral("limit")).toLongLong());
+    };
+    const QString preferred = automaticTrafficSwitch() ? QStringLiteral("tomtom") : drivingProvider();
+    if (available(preferred)) return preferred;
+    if (!automaticTrafficSwitch()) return {};
+    const QString fallback = preferred == QLatin1String("tomtom") ? QStringLiteral("here") : QStringLiteral("tomtom");
+    return available(fallback) ? fallback : QString();
+}
+
+bool AppSettings::reserveTrafficTile(const QString &provider)
+{
+    if (provider.isEmpty() || provider != trafficOverlayProvider()) return false;
+    const QString key = QStringLiteral("trafficBudget/") + provider + QLatin1Char('/')
+                        + apiUsageMonth() + QStringLiteral("/attempted");
+    m_s.setValue(key, m_s.value(key, 0).toLongLong() + 1);
+    m_s.sync();
+    emit apiUsageChanged();
+    // Fail closed if persistent accounting fails.
+    return m_s.status() == QSettings::NoError;
 }
 
 QString AppSettings::apiRequestCategory(const QUrl &url)

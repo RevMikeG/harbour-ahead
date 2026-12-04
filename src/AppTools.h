@@ -23,6 +23,7 @@
 
 #include "AppSettings.h"
 #include "HereUrls.h"
+#include "TrafficTileManager.h"
 
 #include "AppVersion.h"
 
@@ -86,6 +87,7 @@ static inline QJsonValue invertColors(const QJsonValue &v)
 class AppTools : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QString trafficOverlayProvider READ trafficOverlayProvider NOTIFY trafficOverlayProviderChanged)
     Q_PROPERTY(bool fixtures READ fixtures CONSTANT)
     Q_PROPERTY(QString devScreen READ devScreen CONSTANT)
     Q_PROPERTY(bool devDark READ devDark CONSTANT)
@@ -101,9 +103,12 @@ class AppTools : public QObject
 
 public:
     explicit AppTools(AppSettings *settings, bool fixtures, const QString &devScreen, bool devDark, bool devLight, qreal dp, QObject *parent = nullptr)
-        : QObject(parent), m_settings(settings), m_fixtures(fixtures), m_devScreen(devScreen), m_devDark(devDark), m_devLight(devLight), m_dp(dp)
+        : QObject(parent), m_settings(settings), m_fixtures(fixtures), m_devScreen(devScreen), m_devDark(devDark), m_devLight(devLight), m_dp(dp), m_trafficTiles(settings, !fixtures)
     {
+        connect(&m_trafficTiles, &TrafficTileManager::providerChanged, this, &AppTools::trafficOverlayProviderChanged);
     }
+
+    QString trafficOverlayProvider() const { return m_trafficTiles.provider(); }
 
     bool fixtures() const { return m_fixtures; }
     QString devScreen() const { return m_devScreen; }
@@ -295,13 +300,13 @@ public:
 
 signals:
     void style3dReady(const QString &json);
+    void trafficOverlayProviderChanged();
     void insetsChanged();
 
 private:
     QString trafficTileUrl(bool night) const
     {
-        return HereUrls::selectedTrafficTiles(m_settings->drivingProvider(),
-                    m_settings->hereApiKey(), m_settings->tomtomApiKey(), night);
+        return m_trafficTiles.tileUrl(night);
     }
 
     QString build3dStyle(bool traffic, bool night, bool extrude) const
@@ -446,6 +451,7 @@ private:
     QNetworkAccessManager m_nam;
     QJsonObject m_ofmStyle;
     int m_styleGeneration = 0;
+    TrafficTileManager m_trafficTiles;
     AppSettings *m_settings;
     bool m_fixtures;
     QString m_devScreen;

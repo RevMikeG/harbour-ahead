@@ -655,6 +655,7 @@ Item {
 
     Connections {
         target: AppTools
+        onTrafficOverlayProviderChanged: root.applyStyle()
         onStyle3dReady: {
             if (!root.vectorMap || !mapLoader.item)
                 return
@@ -698,12 +699,14 @@ Item {
         height: attribution.implicitHeight + 4 * M.dp
         color: M.surface
         opacity: 0.9
-        visible: root.vectorMap && mapLoader.status === Loader.Ready
+        visible: mapLoader.status === Loader.Ready
         MText {
             id: attribution
             anchors.centerIn: parent
             font.pixelSize: 10 * M.dp
-            text: "© OpenMapTiles · © OpenStreetMap" + (AppSettings.traffic && AppSettings.drivingProvider === "tomtom" && AppSettings.tomtomApiKey.length > 0 ? " · © TomTom" : "") + (!root.vectorMap || (AppSettings.traffic && AppSettings.drivingProvider !== "tomtom" && AppSettings.hasHereKey) ? " · HERE" : "")
+            text: (root.vectorMap ? "© OpenMapTiles · © OpenStreetMap" : "© HERE")
+                + (root.showTrafficOverlay && AppTools.trafficOverlayProvider === "tomtom" ? " · © TomTom" : "")
+                + (root.vectorMap && root.showTrafficOverlay && AppTools.trafficOverlayProvider === "here" ? " · © HERE" : "")
         }
         MouseArea {
             anchors.fill: parent

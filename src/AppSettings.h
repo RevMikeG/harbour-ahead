@@ -117,6 +117,12 @@ public:
     QVariantMap apiUsage() const;
     QString apiUsageMonth() const;
     QVariantMap trafficBudget() const;
+    QString trafficOverlayProvider() const;
+    bool reserveTrafficTile(const QString &provider);
+    static bool trafficBudgetAvailable(qint64 used, qint64 limit);
+    Q_PROPERTY(bool automaticTrafficSwitch READ automaticTrafficSwitch WRITE setAutomaticTrafficSwitch NOTIFY apiUsageChanged)
+    bool automaticTrafficSwitch() const;
+    void setAutomaticTrafficSwitch(bool enabled);
     Q_INVOKABLE bool saveTrafficBudget(const QString &provider, int limit, int reportedUsage);
     void countApiRequest(const QUrl &url);
     static QString apiRequestCategory(const QUrl &url);

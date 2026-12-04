@@ -181,17 +181,29 @@ Item {
             Silica.Label {
                 x: Silica.Theme.horizontalPageMargin
                 width: parent.width - 2 * x
-                text: qsTr("Counts requests attempted by Ahead on this device, including failures and retries. Map and traffic tiles are not counted. Provider billing totals and quotas may differ; check your provider dashboard.")
+                text: qsTr("Counts service requests attempted by Ahead on this device, including failures and retries. Traffic tiles are shown separately below. Base map tiles are not counted. Provider billing totals may differ.")
                 wrapMode: Text.WordWrap
                 color: Silica.Theme.secondaryColor
                 font.pixelSize: Silica.Theme.fontSizeExtraSmall
             }
 
             Silica.SectionHeader { text: qsTr("Traffic tile allowances") }
+            Silica.TextSwitch {
+                width: parent.width
+                text: qsTr("Automatic traffic provider switching")
+                description: qsTr("Prefer TomTom, switch to HERE near the allowance, and stop when neither has room. Routing is unchanged.")
+                checked: AppSettings.automaticTrafficSwitch
+                onClicked: AppSettings.automaticTrafficSwitch = checked
+            }
+            Silica.DetailItem {
+                width: parent.width
+                label: qsTr("Available traffic overlay provider")
+                value: AppTools.trafficOverlayProvider === "tomtom" ? "TomTom" : AppTools.trafficOverlayProvider === "here" ? "HERE" : qsTr("Unavailable")
+            }
             Silica.Label {
                 x: Silica.Theme.horizontalPageMargin
                 width: parent.width - 2 * x
-                text: qsTr("Enter monthly usage from your provider dashboard. These are manually reported totals, not live tile counters. Automatic switching is not yet available.")
+                text: qsTr("Tile estimates count outgoing requests on this device plus a manually reported starting total. Import dashboard usage before use; other devices and provider billing may differ. A 10,000 reserve is kept for each provider.")
                 wrapMode: Text.WordWrap
                 color: Silica.Theme.secondaryColor
                 font.pixelSize: Silica.Theme.fontSizeExtraSmall
@@ -206,7 +218,7 @@ Item {
                     Silica.DetailItem {
                         width: parent.width
                         label: budgetRow.provider === "tomtom" ? qsTr("TomTom traffic tiles") : qsTr("HERE traffic tiles")
-                        value: (budgetRow.budget.reported ? Number(budgetRow.budget.used).toLocaleString(Qt.locale(), "f", 0) : qsTr("Not reported"))
+                        value: Number(budgetRow.budget.used || 0).toLocaleString(Qt.locale(), "f", 0)
                             + " / " + Number(budgetRow.budget.limit || 0).toLocaleString(Qt.locale(), "f", 0)
                     }
                     Silica.TextField {

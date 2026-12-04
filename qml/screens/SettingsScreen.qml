@@ -150,7 +150,7 @@ Item {
                 font.pixelSize: Silica.Theme.fontSizeExtraSmall
                 color: Silica.Theme.secondaryColor
                 wrapMode: Text.WordWrap
-                text: qsTr("TomTom is experimental: driving routes only. HERE remains in use for search and public transport. Country-specific toll avoidance is not available with TomTom.")
+                text: qsTr("TomTom supports driving routes and traffic. Lane guidance is experimental. HERE remains in use for search and public transport. Country-specific toll avoidance is not available with TomTom.")
             }
 
             Silica.SectionHeader { text: qsTr("API usage") }
@@ -164,17 +164,18 @@ Item {
                 model: [
                     {key: "hereSearch", label: qsTr("HERE search")},
                     {key: "hereRouting", label: qsTr("HERE road routing")},
-                    {key: "hereTransit", label: qsTr("HERE public transport")},
-                    {key: "hereIncidents", label: qsTr("HERE incidents")},
+                    {key: "hereTransit", label: qsTr("HERE public transport"), limit: 5000},
+                    {key: "hereIncidents", label: qsTr("HERE incidents"), limit: 5000},
                     {key: "hereOther", label: qsTr("HERE other")},
-                    {key: "tomtomRouting", label: qsTr("TomTom routing")},
-                    {key: "tomtomIncidents", label: qsTr("TomTom incidents")},
+                    {key: "tomtomRouting", label: qsTr("TomTom routing"), limit: 20000},
+                    {key: "tomtomIncidents", label: qsTr("TomTom incidents"), limit: 2500},
                     {key: "tomtomOther", label: qsTr("TomTom other")}
                 ]
                 delegate: Silica.DetailItem {
                     width: content.width
                     label: modelData.label
-                    value: String(AppSettings.apiUsage[modelData.key] || 0)
+                    value: Number(AppSettings.apiUsage[modelData.key] || 0).toLocaleString(Qt.locale(), "f", 0)
+                        + (modelData.limit ? " / " + Number(modelData.limit).toLocaleString(Qt.locale(), "f", 0) : "")
                 }
             }
             Silica.Label {
@@ -184,6 +185,60 @@ Item {
                 wrapMode: Text.WordWrap
                 color: Silica.Theme.secondaryColor
                 font.pixelSize: Silica.Theme.fontSizeExtraSmall
+            }
+
+            Silica.SectionHeader { text: qsTr("Traffic tile allowances") }
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                text: qsTr("Enter monthly usage from your provider dashboard. These are manually reported totals, not live tile counters. Automatic switching is not yet available.")
+                wrapMode: Text.WordWrap
+                color: Silica.Theme.secondaryColor
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+            }
+            Repeater {
+                model: ["tomtom", "here"]
+                delegate: Column {
+                    id: budgetRow
+                    width: content.width
+                    property string provider: modelData
+                    property var budget: AppSettings.trafficBudget[provider] || ({})
+                    Silica.DetailItem {
+                        width: parent.width
+                        label: budgetRow.provider === "tomtom" ? qsTr("TomTom traffic tiles") : qsTr("HERE traffic tiles")
+                        value: (budgetRow.budget.reported ? Number(budgetRow.budget.used).toLocaleString(Qt.locale(), "f", 0) : qsTr("Not reported"))
+                            + " / " + Number(budgetRow.budget.limit || 0).toLocaleString(Qt.locale(), "f", 0)
+                    }
+                    Silica.TextField {
+                        id: budgetLimit
+                        width: parent.width
+                        label: qsTr("Monthly allowance")
+                        inputMethodHints: Qt.ImhDigitsOnly
+                        validator: IntValidator { bottom: 1; top: 2147483647 }
+                        text: String(budgetRow.budget.limit || "")
+                    }
+                    Silica.TextField {
+                        id: reportedUsage
+                        width: parent.width
+                        label: qsTr("Dashboard usage this month")
+                        inputMethodHints: Qt.ImhDigitsOnly
+                        validator: IntValidator { bottom: 0; top: 2147483647 }
+                        text: budgetRow.budget.reported ? String(budgetRow.budget.used) : ""
+                    }
+                    Silica.Button {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: qsTr("Save reported usage")
+                        enabled: budgetLimit.acceptableInput && reportedUsage.acceptableInput
+                        onClicked: {
+                            if (AppSettings.saveTrafficBudget(budgetRow.provider, Number(budgetLimit.text), Number(reportedUsage.text))) {
+                                budgetLimit.focus = false
+                                reportedUsage.focus = false
+                                budgetLimit.text = Qt.binding(function() { return String(budgetRow.budget.limit || "") })
+                                reportedUsage.text = Qt.binding(function() { return budgetRow.budget.reported ? String(budgetRow.budget.used) : "" })
+                            }
+                        }
+                    }
+                }
             }
 
             Silica.SectionHeader { text: qsTr("Maps and appearance") }

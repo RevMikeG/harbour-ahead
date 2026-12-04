@@ -231,7 +231,9 @@ public:
             QJsonObject trafficSource;
             trafficSource[QStringLiteral("type")] = QStringLiteral("raster");
             trafficSource[QStringLiteral("tiles")] = QJsonArray{trafficUrl};
-            trafficSource[QStringLiteral("tileSize")] = 256;
+            trafficSource[QStringLiteral("tileSize")] = 512;
+            trafficSource[QStringLiteral("minzoom")] = 8;
+            trafficSource[QStringLiteral("maxzoom")] = 14;
             sources[QStringLiteral("provider-traffic")] = trafficSource;
 
             QJsonObject trafficLayer;
@@ -416,7 +418,9 @@ private:
             QJsonObject src;
             src[QStringLiteral("type")] = QStringLiteral("raster");
             src[QStringLiteral("tiles")] = QJsonArray{trafficUrl};
-            src[QStringLiteral("tileSize")] = 256;
+            src[QStringLiteral("tileSize")] = 512;
+            src[QStringLiteral("minzoom")] = 8;
+            src[QStringLiteral("maxzoom")] = 14;
             QJsonObject sources = style.value(QStringLiteral("sources")).toObject();
             sources[QStringLiteral("provider-traffic")] = src;
             style[QStringLiteral("sources")] = sources;

@@ -20,6 +20,8 @@
 #include "SignPacks.h"
 #include "SpeedLimitStore.h"
 #include <QTemporaryDir>
+#include <QStandardPaths>
+#include <QSettings>
 
 class TstDriver : public QObject
 {
@@ -54,6 +56,7 @@ private slots:
     void urls_redactHidesApiKeyValue();
     void urls_trafficFollowsDrivingProvider();
     void usage_classifiesRequests();
+    void usage_trafficBudget();
     void incidents_requestAndParse();
     void incidents_directionalMatch();
     void incidents_significantAhead();
@@ -173,11 +176,13 @@ void TstDriver::urls_trafficFollowsDrivingProvider()
     QVERIFY(day.contains(QStringLiteral("/relative0/{z}/{x}/{y}.png")));
     QVERIFY(night.contains(QStringLiteral("/relative0-dark/{z}/{x}/{y}.png")));
     QVERIFY(day.contains(QStringLiteral("key=tomtom-test")));
+    QVERIFY(day.contains(QStringLiteral("tileSize=512")));
     QVERIFY(!day.contains(here));
     QVERIFY(HereUrls::selectedTrafficTiles(provider, here, QString(), false).isEmpty());
     const QString hereTile = HereUrls::selectedTrafficTiles(QStringLiteral("here"), here, tomtom, false);
     QVERIFY(hereTile.contains(QStringLiteral("traffic.maps.hereapi.com")));
     QVERIFY(!hereTile.contains(tomtom));
+    QVERIFY(hereTile.contains(QStringLiteral("size=512")));
 }
 
 void TstDriver::usage_classifiesRequests()
@@ -189,6 +194,44 @@ void TstDriver::usage_classifiesRequests()
     QCOMPARE(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://valhalla1.openstreetmap.de/route"))), QStringLiteral("valhallaRouting"));
     QVERIFY(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://example.org/"))).isEmpty());
     QVERIFY(AppSettings::apiRequestCategory(QUrl(QStringLiteral("https://router.hereapi.com.example.org/"))).isEmpty());
+}
+
+void TstDriver::usage_trafficBudget()
+{
+    // Isolate this test from the user's actual application settings.
+    QStandardPaths::setTestModeEnabled(true);
+    const QString originalName = QCoreApplication::applicationName();
+    QCoreApplication::setApplicationName(QStringLiteral("ahead-traffic-budget-test"));
+    const QString file = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
+                         + QStringLiteral("/settings.conf");
+    {
+        QSettings isolated(file, QSettings::IniFormat);
+        isolated.clear();
+        isolated.sync();
+        AppSettings settings;
+        const auto defaults = settings.trafficBudget();
+        QCOMPARE(defaults.value(QStringLiteral("here")).toMap().value(QStringLiteral("limit")).toInt(), 30000);
+        QCOMPARE(defaults.value(QStringLiteral("tomtom")).toMap().value(QStringLiteral("limit")).toInt(), 200000);
+        QVERIFY(!defaults.value(QStringLiteral("tomtom")).toMap().value(QStringLiteral("reported")).toBool());
+        QVERIFY(!settings.saveTrafficBudget(QStringLiteral("unknown"), 200000, 1));
+        QVERIFY(!settings.saveTrafficBudget(QStringLiteral("tomtom"), 0, 1));
+        QVERIFY(!settings.saveTrafficBudget(QStringLiteral("tomtom"), 200000, -1));
+        QVERIFY(settings.saveTrafficBudget(QStringLiteral("tomtom"), 210000, 57946));
+        const auto saved = settings.trafficBudget().value(QStringLiteral("tomtom")).toMap();
+        QCOMPARE(saved.value(QStringLiteral("limit")).toInt(), 210000);
+        QCOMPARE(saved.value(QStringLiteral("used")).toInt(), 57946);
+        QVERIFY(saved.value(QStringLiteral("reported")).toBool());
+        AppSettings reopened;
+        QCOMPARE(reopened.trafficBudget().value(QStringLiteral("tomtom")).toMap(), saved);
+        QVERIFY(settings.apiUsage().isEmpty());
+    }
+    {
+        QSettings isolated(file, QSettings::IniFormat);
+        isolated.clear();
+        isolated.sync();
+    }
+    QCoreApplication::setApplicationName(originalName);
+    QStandardPaths::setTestModeEnabled(false);
 }
 
 void TstDriver::incidents_requestAndParse()

@@ -116,6 +116,8 @@ Item {
     // Raster traffic tiles become excessively wide in the pitched view.
     // Route-specific congestion segments are independent of this setting.
     readonly property bool showTrafficOverlay: AppSettings.traffic && !root.view3d
+        && !root.navigating && root.visible && Qt.application.active
+    onShowTrafficOverlayChanged: root.applyStyle()
 
     function applyStyle() {
         if (!mapLoader.item) return
@@ -641,7 +643,6 @@ Item {
         onMapStyleChanged: root.applyStyle()
         onMapProviderChanged: root.applyStyle()
         onMapLabelsChanged: root.applyStyle()
-        onTrafficChanged: root.applyStyle()
         onHereApiKeyChanged: root.applyStyle()
         onTomtomApiKeyChanged: root.applyStyle()
         onDrivingProviderChanged: root.applyStyle()

@@ -46,7 +46,7 @@ The map background and driving route provider can be selected independently.
 | --- | --- |
 | Default vector maps | OpenFreeMap / OpenMapTiles / OpenStreetMap |
 | Optional raster maps | HERE |
-| Driving and traffic | HERE (default) or experimental TomTom |
+| Driving and traffic | HERE (default) or TomTom |
 | Place and address search | HERE |
 | Walking and cycling | HERE |
 | Public transport | HERE |

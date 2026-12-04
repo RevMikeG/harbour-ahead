@@ -451,13 +451,13 @@ private:
     QNetworkAccessManager m_nam;
     QJsonObject m_ofmStyle;
     int m_styleGeneration = 0;
-    TrafficTileManager m_trafficTiles;
     AppSettings *m_settings;
     bool m_fixtures;
     QString m_devScreen;
     bool m_devDark;
     bool m_devLight;
     qreal m_dp;
+    TrafficTileManager m_trafficTiles;
     qreal m_insets[4] = {0, 0, 0, 0}; // top, bottom, left, right
 };
 

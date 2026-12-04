@@ -181,7 +181,7 @@ QString HereUrls::baseTiles(const QString &key, const QString &style, const QStr
 
 QString HereUrls::tomtomTrafficTiles(const QString &key, bool night)
 {
-    return QStringLiteral("https://api.tomtom.com/traffic/map/4/tile/flow/%1/{z}/{x}/{y}.png?tileSize=256&key=%2")
+    return QStringLiteral("https://api.tomtom.com/traffic/map/4/tile/flow/%1/{z}/{x}/{y}.png?tileSize=512&key=%2")
             .arg(night ? QStringLiteral("relative0-dark") : QStringLiteral("relative0"),
                  QString::fromLatin1(QUrl::toPercentEncoding(key)));
 }

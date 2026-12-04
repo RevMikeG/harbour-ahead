@@ -42,6 +42,37 @@ QVariantMap AppSettings::apiUsage() const
     return m_s.value(QStringLiteral("usage/") + apiUsageMonth()).toMap();
 }
 
+QVariantMap AppSettings::trafficBudget() const
+{
+    QVariantMap budgets;
+    for (const QString &provider : {QStringLiteral("here"), QStringLiteral("tomtom")}) {
+        const QString prefix = QStringLiteral("trafficBudget/") + provider + QLatin1Char('/');
+        const int defaultLimit = provider == QLatin1String("here") ? 30000 : 200000;
+        const QString usageKey = prefix + apiUsageMonth();
+        const bool reported = m_s.contains(usageKey);
+        budgets[provider] = QVariantMap{
+            {QStringLiteral("limit"), m_s.value(prefix + QStringLiteral("limit"), defaultLimit).toInt()},
+            {QStringLiteral("reported"), reported},
+            {QStringLiteral("used"), reported ? m_s.value(usageKey).toInt() : 0}
+        };
+    }
+    return budgets;
+}
+
+bool AppSettings::saveTrafficBudget(const QString &provider, int limit, int reportedUsage)
+{
+    if (provider != QLatin1String("here") && provider != QLatin1String("tomtom"))
+        return false;
+    if (limit < 1 || reportedUsage < 0)
+        return false;
+    const QString prefix = QStringLiteral("trafficBudget/") + provider + QLatin1Char('/');
+    m_s.setValue(prefix + QStringLiteral("limit"), limit);
+    m_s.setValue(prefix + apiUsageMonth(), reportedUsage);
+    m_s.sync();
+    emit apiUsageChanged();
+    return true;
+}
+
 QString AppSettings::apiRequestCategory(const QUrl &url)
 {
     const QString host = url.host().toLower();

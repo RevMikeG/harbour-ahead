@@ -442,9 +442,10 @@ void TstDriver::parser_structuredJunctionGuidance()
                                      {QStringLiteral("roundaboutEnter"), 2}, {QStringLiteral("roundaboutExit"), 3}});
     QJsonObject s = makeSection(QStringLiteral("vehicle"), 52, 13, 52.1, 13.1, 300, 1000, actions);
     s[QStringLiteral("turnByTurnActions")] = QJsonDocument::fromJson(R"json([
-        {"action":"exit","offset":1,"currentRoad":{"type":"highway"},"exitSign":{"number":[{"value":"17"}]},
+        {"action":"exit","offset":1,"direction":"left","currentRoad":{"type":"highway"},"exitSign":{"number":[{"value":"17"}]},
          "signpost":{"labels":[{"routeNumber":{"value":"A56"}},{"name":{"value":"Whitefield"}},{"name":{"value":"Prestwich"}}]}},
         {"action":"roundaboutEnter","offset":2},
+        {"action":"roundaboutPass","offset":2},
         {"action":"roundaboutExit","offset":3,"exit":3,"roundaboutAngle":-244}
     ])json").array();
     QJsonObject route;
@@ -461,6 +462,7 @@ void TstDriver::parser_structuredJunctionGuidance()
     QCOMPARE(exit.value(QStringLiteral("ref")).toString(), QStringLiteral("A56"));
     QCOMPARE(exit.value(QStringLiteral("destinations")).toString(), QStringLiteral("Whitefield · Prestwich"));
     QVERIFY(exit.value(QStringLiteral("highway")).toBool());
+    QCOMPARE(parsed.at(1).toMap().value(QStringLiteral("direction")).toString(), QStringLiteral("left"));
     const auto entry = parsed.at(2).toMap().value(QStringLiteral("junctionGuidance")).toMap();
     QCOMPARE(entry.value(QStringLiteral("roundaboutExit")).toInt(), 3);
     QCOMPARE(entry.value(QStringLiteral("roundaboutAngle")).toDouble(), -244.0);
@@ -536,6 +538,8 @@ void TstDriver::parser_tomtomMotorwayExits()
         auto instructions = guidance.value(QStringLiteral("instructions")).toArray();
         auto exit = instructions.at(1).toObject();
         exit[QStringLiteral("maneuver")] = codes.at(i);
+        exit[QStringLiteral("exitNumber")] = QStringLiteral("5");
+        exit[QStringLiteral("signpostText")] = QStringLiteral("M180 · Scunthorpe");
         instructions[1] = exit;
         guidance[QStringLiteral("instructions")] = instructions;
         route[QStringLiteral("guidance")] = guidance;
@@ -547,6 +551,9 @@ void TstDriver::parser_tomtomMotorwayExits()
         QCOMPARE(actions.size(), 3);
         QCOMPARE(actions.at(1).toMap().value(QStringLiteral("action")).toString(), expected.at(i));
         QCOMPARE(actions.at(1).toMap().value(QStringLiteral("direction")).toString(), directions.at(i));
+        const auto g = actions.at(1).toMap().value(QStringLiteral("junctionGuidance")).toMap();
+        QCOMPARE(g.value(QStringLiteral("exitNo")).toString(), QStringLiteral("5"));
+        QCOMPARE(g.value(QStringLiteral("destinations")).toString(), QStringLiteral("M180 · Scunthorpe"));
     }
 }
 

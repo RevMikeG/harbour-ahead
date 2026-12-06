@@ -556,6 +556,17 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
                 if (v.isString()) refs.append(v.toString());
             g[QStringLiteral("ref")] = refs.join(QStringLiteral(" / "));
             g[QStringLiteral("roadName")] = in.value(QStringLiteral("street")).toString();
+            g[QStringLiteral("exitNo")] = in.value(QStringLiteral("exitNumber")).toString();
+            g[QStringLiteral("destinations")] = in.value(QStringLiteral("signpostText")).toString();
+            if (maneuver.startsWith(QLatin1String("MOTORWAY_EXIT"))
+                || maneuver == QLatin1String("ENTER_MOTORWAY"))
+                g[QStringLiteral("highway")] = true;
+            if (action == QLatin1String("exit") && direction.isEmpty()
+                && in.value(QStringLiteral("turnAngleInDecimalDegrees")).isDouble()) {
+                const double angle = in.value(QStringLiteral("turnAngleInDecimalDegrees")).toDouble();
+                if (angle < -5) direction = QStringLiteral("left");
+                else if (angle > 5) direction = QStringLiteral("right");
+            }
             if (in.value(QStringLiteral("turnAngleInDecimalDegrees")).isDouble())
                 g[QStringLiteral("turnAngle")] = in.value(QStringLiteral("turnAngleInDecimalDegrees")).toDouble();
             if (in.value(QStringLiteral("roundaboutExitNumber")).toInt() > 0)

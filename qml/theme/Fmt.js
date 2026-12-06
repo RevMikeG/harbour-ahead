@@ -109,9 +109,15 @@ function turnIcon(action, direction) {
     case "roundaboutEnter":
     case "roundaboutExit": return "roundabout_right";
     case "rampProceed": return "ramp_right";
-    case "turn":
-    case "ramp":
     case "exit":
+        if (direction === "left" || direction === "slightLeft" || direction === "sharpLeft") return "fork_left";
+        if (direction === "right" || direction === "slightRight" || direction === "sharpRight") return "fork_right";
+        return "straight";
+    case "ramp":
+        if (direction === "left" || direction === "slightLeft") return "fork_left";
+        if (direction === "right" || direction === "slightRight") return "fork_right";
+        return "straight";
+    case "turn":
         switch (direction) {
         case "left": return "turn_left";
         case "right": return "turn_right";
@@ -141,7 +147,7 @@ function roadSign(action, instruction, guidance) {
     if (m && action === "exit")
         exitNo = m[1]
     var toward = ""
-    m = /\btoward\s+(.+?)(?:\s+onto\s|$)/.exec(text)
+    m = /\btowards?\s+(.+?)(?:\s+onto\s|$)/i.exec(text)
     if (m)
         toward = m[1].split("/").slice(0, 2).join(" · ")
     if (guidance) {

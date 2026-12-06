@@ -544,7 +544,8 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
             else if (maneuver.contains(QLatin1String("ROUNDABOUT"))) action = QStringLiteral("roundaboutEnter");
             else if (maneuver.contains(QLatin1String("UTURN")) || maneuver.contains(QLatin1String("U_TURN"))) action = QStringLiteral("uTurn");
             else if (maneuver.startsWith(QLatin1String("KEEP_"))) action = QStringLiteral("fork");
-            else if (maneuver.startsWith(QLatin1String("EXIT"))) action = QStringLiteral("exit");
+            else if (maneuver.startsWith(QLatin1String("EXIT")) || maneuver == QLatin1String("TAKE_EXIT")
+                     || maneuver.startsWith(QLatin1String("MOTORWAY_EXIT"))) action = QStringLiteral("exit");
             else if (maneuver.contains(QLatin1String("MOTORWAY"))) action = QStringLiteral("ramp");
             else if (maneuver == QLatin1String("STRAIGHT") || maneuver == QLatin1String("FOLLOW")) action = QStringLiteral("continue");
             if (maneuver.contains(QLatin1String("LEFT"))) direction = QStringLiteral("left");

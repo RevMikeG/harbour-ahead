@@ -174,10 +174,22 @@ void enrichActions(QVariantList &actions, const QJsonArray &rich, int baseOffset
                 || a.value(QStringLiteral("offset")).toInt() != offset
                 || a.value(QStringLiteral("action")).toString() != kind) continue;
             QVariantMap g = junctionGuidance(a);
+            // Detailed actions may provide a direction missing in basic actions.
+            if (action.value(QStringLiteral("direction")).toString().isEmpty()) {
+                const QString direction = a.value(QStringLiteral("direction")).toString();
+                if (direction == QLatin1String("left") || direction == QLatin1String("right")
+                    || direction == QLatin1String("slightLeft") || direction == QLatin1String("slightRight")
+                    || direction == QLatin1String("sharpLeft") || direction == QLatin1String("sharpRight"))
+                    action[QStringLiteral("direction")] = direction;
+            }
             if (kind == QLatin1String("roundaboutEnter")) {
-                // Only pair an entry with its immediately following exit.
-                if (j + 1 < rich.size()) {
-                    const auto exit = rich.at(j + 1).toObject();
+                // Roundabout pass actions can occur between entry and exit.
+                int exitIndex = j + 1;
+                while (exitIndex < rich.size() &&
+                       rich.at(exitIndex).toObject().value(QStringLiteral("action")).toString() == QLatin1String("roundaboutPass"))
+                    ++exitIndex;
+                if (exitIndex < rich.size()) {
+                    const auto exit = rich.at(exitIndex).toObject();
                     if (exit.value(QStringLiteral("action")).toString() == QLatin1String("roundaboutExit")) {
                         const auto eg = junctionGuidance(exit);
                         const auto geometry = roundaboutGeometry(coords, offset, exit.value(QStringLiteral("offset")).toInt(-1));

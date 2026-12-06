@@ -18,7 +18,7 @@ contains(CONFIG, ahead_personal) {
 }
 QT += network positioning multimedia concurrent
 
-VERSION = 0.9.5
+VERSION = 0.9.6
 
 SOURCES += \
     src/TrafficTileManager.cpp \

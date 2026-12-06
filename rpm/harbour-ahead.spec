@@ -1,11 +1,11 @@
 Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
-Version:    0.9.5
+Version:    0.9.6
 %if 0%{?ahead_personal}
-Release:    16.1
+Release:    1
 %else
-Release:    18
+Release:    1
 %endif
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
@@ -40,7 +40,7 @@ BuildRequires:  desktop-file-utils
 
 %description
 Ahead provides navigation and multimodal trip planning for Sailfish OS.
-Version 0.9.5 is under beta development.
+Version 0.9.6 is under beta development.
 It is a fork of Driver.
 
 %package fixtures

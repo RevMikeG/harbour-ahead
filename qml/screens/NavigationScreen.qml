@@ -287,7 +287,8 @@ Item {
     readonly property real drivingCardWidth: Math.min(width - 2 * M.spacingS, Math.max(cardSide, width - 72 * M.dp))
     readonly property var roadSign: Fmt.roadSign(Navigator.maneuverAction, Navigator.instruction, Navigator.junctionGuidance)
     readonly property bool motorway: turnCard && driving && roadSign.highway
-        && !/^A\d+(?![0-9])$/.test(roadSign.ref || "")
+        && (Navigator.junctionGuidance.highway === true
+            || !/^A\d+(?![0-9])$/.test(roadSign.ref || ""))
     readonly property bool distantManeuver: turnCard && Navigator.mode === "car"
         && Navigator.distanceToManeuver > 3218.688 && !Navigator.offRoute
     readonly property var laneData: Navigator.upcomingLanes

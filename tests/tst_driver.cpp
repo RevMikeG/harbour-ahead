@@ -38,6 +38,7 @@ private slots:
     void parser_routeActionOffsetsAreFlattenedAcrossSections();
     void parser_legActionOffsetsStayLocal();
     void parser_tomtomRoute();
+    void parser_tomtomMotorwayExits();
     void navigator_tomtomLanePreview();
     void parser_structuredJunctionGuidance();
     void parser_timeTextExtractsHHMM();
@@ -512,6 +513,41 @@ void TstDriver::parser_tomtomRoute()
     QCOMPARE(roundabout.value(QStringLiteral("roundaboutExit")).toInt(), 1);
     QVERIFY(roundabout.value(QStringLiteral("roundaboutClockwise")).toBool());
     QCOMPARE(roundabout.value(QStringLiteral("roundaboutExitBearing")).toDouble(), -90.0);
+}
+
+void TstDriver::parser_tomtomMotorwayExits()
+{
+    const auto fixture = QJsonDocument::fromJson(R"json({"routes":[{
+      "summary":{"lengthInMeters":200,"travelTimeInSeconds":40},
+      "legs":[{"points":[{"latitude":53.8,"longitude":-1.55},{"latitude":53.801,"longitude":-1.55},{"latitude":53.802,"longitude":-1.55}]}],
+      "guidance":{"instructions":[{"maneuver":"DEPART","pointIndex":0,"routeOffsetInMeters":0},
+      {"maneuver":"MOTORWAY_EXIT_LEFT","pointIndex":1,"routeOffsetInMeters":100},
+      {"maneuver":"ARRIVE","pointIndex":2,"routeOffsetInMeters":200}]}
+    }]})json").object();
+    const QStringList codes{QStringLiteral("MOTORWAY_EXIT_LEFT"), QStringLiteral("MOTORWAY_EXIT_RIGHT"),
+                            QStringLiteral("TAKE_EXIT"), QStringLiteral("ENTER_MOTORWAY")};
+    const QStringList expected{QStringLiteral("exit"), QStringLiteral("exit"), QStringLiteral("exit"), QStringLiteral("ramp")};
+    const QStringList directions{QStringLiteral("left"), QStringLiteral("right"), QString(), QString()};
+    for (int i = 0; i < codes.size(); ++i) {
+        QJsonObject root = fixture;
+        auto routes = root.value(QStringLiteral("routes")).toArray();
+        auto route = routes.at(0).toObject();
+        auto guidance = route.value(QStringLiteral("guidance")).toObject();
+        auto instructions = guidance.value(QStringLiteral("instructions")).toArray();
+        auto exit = instructions.at(1).toObject();
+        exit[QStringLiteral("maneuver")] = codes.at(i);
+        instructions[1] = exit;
+        guidance[QStringLiteral("instructions")] = instructions;
+        route[QStringLiteral("guidance")] = guidance;
+        routes[0] = route;
+        root[QStringLiteral("routes")] = routes;
+        const auto parsed = ItineraryParser::parseTomtom(root);
+        QCOMPARE(parsed.size(), 1);
+        const auto actions = parsed.first().toMap().value(QStringLiteral("actions")).toList();
+        QCOMPARE(actions.size(), 3);
+        QCOMPARE(actions.at(1).toMap().value(QStringLiteral("action")).toString(), expected.at(i));
+        QCOMPARE(actions.at(1).toMap().value(QStringLiteral("direction")).toString(), directions.at(i));
+    }
 }
 
 void TstDriver::navigator_tomtomLanePreview()

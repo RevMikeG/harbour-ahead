@@ -141,8 +141,12 @@ void SearchController::updateCurrentRoad(double lat, double lng)
     const qreal moved = m_roadRequested.isValid() ? m_roadRequested.distanceTo(pos) : 10000;
     if (moved > 250) setCurrentRoad(QString());
     if (m_roadPending) return;
-    if (m_roadTimer.isValid() && (m_roadTimer.elapsed() < 5000
-            || (m_roadRequested.isValid() && moved < 80 && m_roadTimer.elapsed() < 30000))) return;
+    // Route-supplied road names take precedence in AppRoot. For the
+    // remaining reverse-geocode fallback, bound requests even at motorway
+    // speeds and never poll a stationary position just to refresh its name.
+    if (m_roadTimer.isValid() && m_roadTimer.elapsed() < 30000) return;
+    if (m_roadRequested.isValid() && moved < 250
+            && (!m_currentRoad.isEmpty() || m_roadTimer.elapsed() < 120000)) return;
     m_roadTimer.restart();
     m_roadRequested = pos;
     m_roadPending = true;

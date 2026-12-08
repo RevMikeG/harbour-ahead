@@ -3,9 +3,9 @@ Name:       harbour-ahead
 Summary:    Ahead navigation and trip planner
 Version:    0.9.6
 %if 0%{?ahead_personal}
-Release:    1
+Release:    2
 %else
-Release:    1
+Release:    2
 %endif
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
@@ -69,7 +69,7 @@ fi
 
 %build
 # Reject stale application version metadata before compiling.
-grep -Fx '#define APP_VERSION "%{version}"' src/AppVersion.h
+grep -Fx '#define APP_VERSION "%{version}-%{release}"' src/AppVersion.h
 grep -Fx 'VERSION = %{version}' harbour-ahead.pro
 
 %if 0%{?ahead_personal}
@@ -204,6 +204,9 @@ rm -f tst_driver
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 8 2026 RevMikeG - 0.9.6-2
+- Recover independent incident retrieval and diagnostics, bound repetitive rerouting and reverse geocoding, and enforce traffic packaging checks.
+
 * Thu Dec 3 2026 RevMikeG - 0.9.5-13
 - Use Ahead road-data release and generate camera-only sign packs.
 

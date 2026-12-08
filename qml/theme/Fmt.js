@@ -112,7 +112,8 @@ function turnIcon(action, direction) {
     case "exit":
         if (direction === "left" || direction === "slightLeft" || direction === "sharpLeft") return "fork_left";
         if (direction === "right" || direction === "slightRight" || direction === "sharpRight") return "fork_right";
-        return "straight";
+        // Unknown exit side: do not display a misleading straight-ahead instruction.
+        return "warning";
     case "ramp":
         if (direction === "left" || direction === "slightLeft") return "fork_left";
         if (direction === "right" || direction === "slightRight") return "fork_right";

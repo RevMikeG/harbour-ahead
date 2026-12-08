@@ -249,9 +249,11 @@ void TrafficIncidents::requestProvider(const QUrl &url,const QUrl &fallback,bool
         const auto field=here?QStringLiteral("results"):QStringLiteral("incidents");
         if (ok && json.value(field).isArray()) {
             self->m_items=here?parseHere(json):parse(json);
+            qInfo("Traffic incidents: %s HTTP %d, raw=%d parsed=%d", here?"HERE":"TomTom", status, json.value(field).toArray().size(), self->m_items.size());
             self->m_status=QStringLiteral("ready");
             self->m_expiry.start(600000);
         } else {
+            qInfo("Traffic incidents: %s request failed HTTP %d, valid array=%d", here?"HERE":"TomTom", status, int(json.value(field).isArray()));
             // A rejected credential or rate limit should not cause a request
             // every five minutes. Recheck after a bounded cooldown.
             int seconds=(status==401 || status==403)?86400:(status==429?3600:900);
@@ -281,6 +283,9 @@ void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &di
     const auto tomtom=providerAvailable(false)?requestUrl(m_settings->tomtomApiKey(),coords,distances,progress):QUrl();
     const auto here=providerAvailable(true)?hereRequestUrl(m_settings->hereApiKey(),coords,distances,progress):QUrl();
     m_lastRequest.start();
+    qInfo("Traffic incidents: request eligibility TomTom=%d HERE=%d, bounded URLs TomTom=%d HERE=%d, NTIS=%d, open-only=%d",
+          int(providerAvailable(false)), int(providerAvailable(true)), int(!tomtom.isEmpty()),
+          int(!here.isEmpty()), int(countries.contains(QStringLiteral("GB"))), int(m_settings->openIncidentsOnly()));
     if (!tomtom.isEmpty()) requestProvider(tomtom,here,false);
     else if (!here.isEmpty()) requestProvider(here,QUrl(),true);
     else if (!m_openCountries.isEmpty()) requestOpen(m_openCountries);
@@ -308,7 +313,9 @@ void TrafficIncidents::refreshNtis(bool wanted)
         if(generation!=m_ntisGeneration) return;
         m_ntisReply.clear();
         QVariantList parsed; QDateTime expiry;
-        if(ok && parseOpen(json,QStringLiteral("GB"),parsed,expiry)) {
+        const bool accepted=ok && parseOpen(json,QStringLiteral("GB"),parsed,expiry);
+        qInfo("Traffic incidents: NTIS response accepted=%d, %d records", int(accepted), parsed.size());
+        if(accepted) {
             m_ntisItems=parsed;
             m_ntisExpiry.start(int(qBound(qint64(1),QDateTime::currentDateTimeUtc().msecsTo(expiry),qint64(120000))));
         } else { m_ntisItems.clear(); m_ntisExpiry.stop(); }

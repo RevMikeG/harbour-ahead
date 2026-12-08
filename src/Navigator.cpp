@@ -313,6 +313,9 @@ void Navigator::start(const QVariantMap &itinerary, const QVariantMap &destinati
             ? QStringLiteral("error") : QStringLiteral("waitingForGps");
     emit stateChanged();
     emit maneuverChanged();
+    // Fetch incidents for the calculated route even before GPS snaps to it.
+    if (m_incidents && m_mode == QLatin1String("car") && m_state != QLatin1String("error"))
+        m_incidents->update(m_coords, m_cumDist, m_traveled);
 }
 
 void Navigator::stop()
@@ -729,7 +732,7 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
     if (m_offRoute && m_trafficPending) invalidateTraffic();
     maybeCheckTraffic(ts);
     if (m_incidents) emit incidentsChanged();
-    if (m_incidents && m_mode == QLatin1String("car") && m_snapped && !m_offRoute && !m_rerouting)
+    if (m_incidents && m_mode == QLatin1String("car") && !m_rerouting)
         m_incidents->update(m_coords, m_cumDist, m_traveled);
 }
 
@@ -1083,6 +1086,8 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
                       addedStop ? QStringLiteral("stopAdded") : QStringLiteral("rerouted"));
         emit rerouted(newItinerary);
         emit maneuverChanged();
+        if (m_incidents && m_mode == QLatin1String("car"))
+            m_incidents->update(m_coords, m_cumDist, m_traveled);
     }
     emit stateChanged();
 }
@@ -1097,6 +1102,8 @@ void Navigator::setTrafficIncidents(TrafficIncidents *incidents)
 void Navigator::refreshIncidentMatches()
 {
     m_matchedIncidents=m_incidents ? TrafficIncidents::matchRoute(m_incidents->incidents(),m_coords,m_cumDist,m_traveled) : QVariantList();
+    qInfo("Traffic incidents: route matching received=%d matched=%d",
+          m_incidents ? m_incidents->incidents().size() : 0, m_matchedIncidents.size());
     emit incidentsChanged();
 }
 QVariantList Navigator::journeyBarIncidents() const

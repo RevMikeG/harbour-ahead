@@ -97,6 +97,18 @@ for f in qml/theme/Icons.js qml/theme/Fmt.js qml/theme/qmldir qml/harbour-ahead.
     test -s "%{buildroot}%{_datadir}/%{name}/$f" || exit 1
 done
 
+# Both profiles must retain the complete traffic accounting UI and backend.
+grep -Fq 'Traffic tile allowances' "%{buildroot}%{_datadir}/%{name}/qml/screens/SettingsScreen.qml"
+grep -Fq 'AppSettings.trafficBudget' "%{buildroot}%{_datadir}/%{name}/qml/screens/SettingsScreen.qml"
+grep -Fq 'AppSettings.saveTrafficBudget' "%{buildroot}%{_datadir}/%{name}/qml/screens/SettingsScreen.qml"
+grep -Fq 'AppSettings.automaticTrafficSwitch' "%{buildroot}%{_datadir}/%{name}/qml/screens/SettingsScreen.qml"
+grep -Fq 'Navigator.journeyBarIncidents' "%{buildroot}%{_datadir}/%{name}/qml/screens/NavigationScreen.qml"
+grep -aFq 'request eligibility' "%{buildroot}%{_bindir}/%{name}"
+%if 0%{?ahead_personal}
+grep -Fq 'privateTrafficEnabled' "%{buildroot}%{_datadir}/%{name}/qml/screens/SettingsScreen.qml"
+%endif
+echo "Ahead recovery package feature checks: PASS"
+
 for lang in de fr es it; do
     test -s "%{buildroot}%{_datadir}/%{name}/translations/harbour-ahead_$lang.qm" || exit 1
 done

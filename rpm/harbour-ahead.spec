@@ -128,6 +128,19 @@ fi
 install -Dm 0644 docs/MAPPING-LICENSES.md %{buildroot}%{_datadir}/%{name}/licenses/MAPPING-LICENSES.md
 %endif
 
+# Recovery regression guard: accounting must survive both package profiles.
+settings_qml="%{buildroot}%{_datadir}/%{name}/qml/screens/SettingsScreen.qml"
+for token in trafficBudget saveTrafficBudget automaticTrafficSwitch trafficOverlayProvider; do
+    grep -Fq "$token" "$settings_qml" || { echo "ERROR: missing traffic settings: $token"; exit 1; }
+done
+strings "%{buildroot}%{_bindir}/%{name}" > ahead-recovery-audit.txt
+grep -Fq 'Traffic incidents: request eligibility' ahead-recovery-audit.txt || exit 1
+grep -Fq 'Traffic incidents: route matching received=' ahead-recovery-audit.txt || exit 1
+%if 0%{?ahead_personal}
+grep -Fq 'AppSettings.privateTrafficEnabled' "$settings_qml" || exit 1
+%endif
+rm -f ahead-recovery-audit.txt
+
 # Enforce public profile on the actual packaged files.
 %if 0%{?ahead_personal} == 0
 for f in SettingsScreen.qml NavigationScreen.qml; do

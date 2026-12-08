@@ -745,7 +745,9 @@ Item {
                     }
                 }
                 Repeater {
+                    id: incidentMarkers
                     model: journeyBar.visible ? root.clusterIncidents(Navigator.journeyBarIncidents, track.height) : []
+                    onCountChanged: console.info("Traffic incidents: journey bar clusters=" + count)
                     delegate: Rectangle {
                         width: 32 * M.dp
                         height: width

@@ -740,6 +740,10 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
 {
     if (m_rerouting || m_state != QLatin1String("guiding")) return;
     if (!manual) {
+        // A stationary car marginally outside the road geometry should not
+        // consume the entire reroute allowance without moving.
+        if (m_mode == QLatin1String("car") && m_rerouteCount > 0
+                && m_lastSpeed >= 0 && m_lastSpeed < 1.0) return;
         if (m_retryAfterMs >= 0 && tsMs < m_retryAfterMs) return;
         if (m_rerouteCount >= kRerouteMaxCount)
             return;
@@ -1081,6 +1085,20 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
         const bool addedStop = m_addingStop;
         m_addingStop = false;
         rebuildFromItinerary(newItinerary);
+        // If a successful reroute still leaves the car outside the same
+        // matching corridor, avoid repeatedly buying equivalent routes.
+        // Do not change the snap threshold or mark the vehicle on-route.
+        if (m_mode == QLatin1String("car") && m_lastRerouteMs >= 0
+                && m_coords.size() >= 2) {
+            const qreal deviation = matchPositionToRoute(m_lastLat, m_lastLng);
+            if (deviation > offRouteThreshold(m_lastAccuracy)) {
+                m_retryAfterMs = now() + 30000;
+                m_routeRetryPending = true;
+                qInfo("Navigation: replacement route still outside snap corridor; delaying automatic retry");
+            }
+            m_traveled = 0;
+            m_lastMatchPoint = 0;
+        }
         m_state = QStringLiteral("guiding");
         emit announce(addedStop ? tr("Stop added") : tr("Route updated"),
                       addedStop ? QStringLiteral("stopAdded") : QStringLiteral("rerouted"));

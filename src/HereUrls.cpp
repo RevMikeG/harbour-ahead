@@ -48,23 +48,29 @@ QUrl HereUrls::tomtomRoute(const QString &key, LatLng from, LatLng to, const QSt
     return url;
 }
 
-QUrl HereUrls::autosuggest(const QString &key, const QString &text, LatLng at, const QString &lang, int limit)
+QUrl HereUrls::autosuggest(const QString &key, const QString &text, LatLng at, const QString &lang, int limit, const QString &country)
 {
     QUrlQuery q;
     q.addQueryItem(QStringLiteral("q"), text);
     q.addQueryItem(QStringLiteral("at"), coord(at));
     q.addQueryItem(QStringLiteral("limit"), QString::number(limit));
     q.addQueryItem(QStringLiteral("lang"), lang);
+    const QString code = country.trimmed().toUpper();
+    if (QRegularExpression(QStringLiteral("^[A-Z]{3}$")).match(code).hasMatch())
+        q.addQueryItem(QStringLiteral("in"), QStringLiteral("countryCode:") + code);
     return make(QStringLiteral("https://autosuggest.search.hereapi.com/v1/autosuggest"), q, key);
 }
 
-QUrl HereUrls::discover(const QString &key, const QString &text, LatLng at, const QString &lang, int limit)
+QUrl HereUrls::discover(const QString &key, const QString &text, LatLng at, const QString &lang, int limit, const QString &country)
 {
     QUrlQuery q;
     q.addQueryItem(QStringLiteral("q"), text);
     q.addQueryItem(QStringLiteral("at"), coord(at));
     q.addQueryItem(QStringLiteral("limit"), QString::number(limit));
     q.addQueryItem(QStringLiteral("lang"), lang);
+    const QString code = country.trimmed().toUpper();
+    if (QRegularExpression(QStringLiteral("^[A-Z]{3}$")).match(code).hasMatch())
+        q.addQueryItem(QStringLiteral("in"), QStringLiteral("countryCode:") + code);
     return make(QStringLiteral("https://discover.search.hereapi.com/v1/discover"), q, key);
 }
 

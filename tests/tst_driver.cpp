@@ -44,6 +44,7 @@ private slots:
     void parser_tomtomMotorwayExits();
     void navigator_tomtomLanePreview();
     void parser_structuredJunctionGuidance();
+    void parser_hereCombinedRoundaboutAngles();
     void parser_timeTextExtractsHHMM();
     void parser_carTrafficDelayIsDurationMinusBase();
 
@@ -488,6 +489,47 @@ void TstDriver::parser_structuredJunctionGuidance()
     const auto fallbackExit = fallback.first().toMap().value(QStringLiteral("actions")).toList().at(3).toMap().value(QStringLiteral("junctionGuidance")).toMap();
     QCOMPARE(fallbackExit.value(QStringLiteral("roundaboutExit")).toInt(), 1);
     QVERIFY(!fallbackExit.contains(QStringLiteral("roundaboutExitBearing")));
+}
+
+void TstDriver::parser_hereCombinedRoundaboutAngles()
+{
+    // Synthetic action pairs exercising the angle values observed in a UK
+    // route, plus a mirrored right-hand-traffic case. No provider geometry
+    // is required for the schematic fallback.
+    const QList<double> angles{-87, -214, -52, -236, -93, -180, -182, -144, 87, 214};
+    const QList<double> bearings{-93, 34, -128, 56, -87, 0, 2, -36, 93, -34};
+    for (int i = 0; i < angles.size(); ++i) {
+        auto actions = makeActions({{QStringLiteral("depart"), 0},
+                                    {QStringLiteral("roundaboutExit"), 1},
+                                    {QStringLiteral("arrive"), 4}});
+        auto basic = actions.at(1).toObject();
+        basic[QStringLiteral("exit")] = 2;
+        actions[1] = basic;
+        auto s = makeSection(QStringLiteral("vehicle"), 52, 13, 52.1, 13.1, 300, 1000, actions);
+        QJsonObject entry, exit;
+        entry[QStringLiteral("action")] = QStringLiteral("roundaboutEnter");
+        entry[QStringLiteral("offset")] = 1;
+        exit[QStringLiteral("action")] = QStringLiteral("roundaboutExit");
+        exit[QStringLiteral("offset")] = 2;
+        exit[QStringLiteral("exit")] = 2;
+        exit[QStringLiteral("roundaboutAngle")] = angles.at(i);
+        s[QStringLiteral("turnByTurnActions")] = QJsonArray{entry, exit};
+        QJsonObject route, root;
+        route[QStringLiteral("sections")] = QJsonArray{s};
+        root[QStringLiteral("routes")] = QJsonArray{route};
+        const auto parsed = ItineraryParser::parseRoutes(root, QStringLiteral("car"));
+        QCOMPARE(parsed.size(), 1);
+        const auto result = parsed.first().toMap().value(QStringLiteral("actions")).toList();
+        QCOMPARE(result.size(), 3);
+        const auto maneuver = result.at(1).toMap();
+        QCOMPARE(maneuver.value(QStringLiteral("offset")).toInt(), 1);
+        const auto g = maneuver.value(QStringLiteral("junctionGuidance")).toMap();
+        QCOMPARE(g.value(QStringLiteral("roundaboutExit")).toInt(), 2);
+        QVERIFY(g.contains(QStringLiteral("roundaboutClockwise")));
+        QCOMPARE(g.value(QStringLiteral("roundaboutClockwise")).toBool(), angles.at(i) < 0);
+        QVERIFY(g.contains(QStringLiteral("roundaboutExitBearing")));
+        QCOMPARE(g.value(QStringLiteral("roundaboutExitBearing")).toDouble(), bearings.at(i));
+    }
 }
 
 void TstDriver::parser_tomtomRoute()

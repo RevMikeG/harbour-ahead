@@ -136,12 +136,14 @@ double signedBearingChange(double from, double to)
 QVariantMap roundaboutGeometry(const QVariantList &coords, int entry, int exit)
 {
     QVariantMap result;
-    if (entry < 1 || exit <= entry || exit + 1 >= coords.size()) return result;
+    if (entry < 1 || exit <= entry || exit >= coords.size() - 1) return result;
     const auto at = [&coords](int i) { return coords.at(i).value<QGeoCoordinate>(); };
     const auto bearing = [&at](int i, int j) {
         const auto a = at(i), b = at(j);
         return NavGeo::bearingDegrees(a.latitude(), a.longitude(), b.latitude(), b.longitude());
     };
+    for (int i = entry - 1; i <= exit + 1; ++i)
+        if (!at(i).isValid()) return result;
     const auto distance = [&at](int i, int j) { return at(i).distanceTo(at(j)); };
     int before = entry - 1, after = exit + 1;
     while (before > 0 && distance(before, entry) < 8) --before;
@@ -259,6 +261,28 @@ void enrichActions(QVariantList &actions, const QJsonArray &rich, int baseOffset
             action[QStringLiteral("junctionGuidance")] = g;
         }
         actions[i] = action;
+    }
+    // Preserve the same confirmed exit number and circulation on the paired
+    // exit action. Do not reuse the entry-relative exit bearing at the exit.
+    for (int i = 0; i < actions.size(); ++i) {
+        const auto entry = actions.at(i).toMap();
+        if (entry.value(QStringLiteral("action")).toString() != QLatin1String("roundaboutEnter")) continue;
+        const auto eg = entry.value(QStringLiteral("junctionGuidance")).toMap();
+        for (int j = i + 1; j < actions.size(); ++j) {
+            auto exit = actions.at(j).toMap();
+            const auto kind = exit.value(QStringLiteral("action")).toString();
+            if (kind == QLatin1String("roundaboutPass")) continue;
+            if (kind != QLatin1String("roundaboutExit")) break;
+            auto g = exit.value(QStringLiteral("junctionGuidance")).toMap();
+            if (g.value(QStringLiteral("roundaboutExit")).toInt() <= 0
+                    && eg.value(QStringLiteral("roundaboutExit")).toInt() > 0)
+                g[QStringLiteral("roundaboutExit")] = eg.value(QStringLiteral("roundaboutExit"));
+            if (!g.contains(QStringLiteral("roundaboutClockwise")) && eg.contains(QStringLiteral("roundaboutClockwise")))
+                g[QStringLiteral("roundaboutClockwise")] = eg.value(QStringLiteral("roundaboutClockwise"));
+            exit[QStringLiteral("junctionGuidance")] = g;
+            actions[j] = exit;
+            break;
+        }
     }
 }
 

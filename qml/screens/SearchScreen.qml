@@ -156,7 +156,7 @@ Item {
             }
             MouseArea {
                 anchors.fill: parent
-                onClicked: root.choosingCountry = true
+                onClicked: { pill.focus = false; Qt.inputMethod.hide(); root.choosingCountry = true }
             }
         }
 
@@ -171,10 +171,29 @@ Item {
             wrapMode: Text.WordWrap
         }
 
+        Item {
+            id: searchStatus
+            width: parent.width
+            height: visible ? 44 * M.dp : 0
+            visible: SearchController.query.trim().length >= 3
+                     && SearchController.results.length === 0
+                     && SearchController.error.length === 0
+                     && !SearchController.busy
+                     && SearchController.countryScope !== "all"
+            TextButton {
+                anchors.centerIn: parent
+                text: qsTr("Search worldwide")
+                onClicked: {
+                    SearchController.countryScope = "all"
+                    SearchController.submit()
+                }
+            }
+        }
+
         ListView {
             id: list
             width: parent.width
-            height: Math.max(0, parent.height - 56 * M.dp - countryRow.height - root.topGap - (errorLabel.visible ? errorLabel.height : 0))
+            height: Math.max(0, parent.height - 56 * M.dp - countryRow.height - searchStatus.height - root.topGap - (errorLabel.visible ? errorLabel.height : 0))
             clip: true
             model: SearchController.query.length === 0
                    ? root.destinationRows(AppSettings.home, AppSettings.work, AppSettings.savedPlaces, AppSettings.recents, root.showSavedPlaces)

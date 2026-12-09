@@ -17,8 +17,8 @@ struct LatLng {
 
 QUrl tomtomRoute(const QString &key, LatLng from, LatLng to, const QString &lang,
                  int alternatives = 0, int courseDegrees = -1);
-QUrl autosuggest(const QString &key, const QString &q, LatLng at, const QString &lang, int limit = 8);
-QUrl discover(const QString &key, const QString &q, LatLng at, const QString &lang, int limit = 20);
+QUrl autosuggest(const QString &key, const QString &q, LatLng at, const QString &lang, int limit = 8, const QString &country = QString());
+QUrl discover(const QString &key, const QString &q, LatLng at, const QString &lang, int limit = 20, const QString &country = QString());
 QUrl revgeocode(const QString &key, LatLng at, const QString &lang);
 
 // mode: car | pedestrian | bicycle. Car omits departureTime so live traffic is used;

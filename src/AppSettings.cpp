@@ -512,13 +512,12 @@ QUrl AppSettings::privateTrafficOrigin(const QString &input)
     u.setPath(QString());
     return u;
 }
-#ifdef AHEAD_PERSONAL_BUILD
 bool AppSettings::privateTrafficEnabled() const { return m_s.value(QStringLiteral("privateTraffic/enabled"),false).toBool(); }
 QString AppSettings::privateTrafficUrl() const { return m_s.value(QStringLiteral("privateTraffic/url")).toString(); }
 QString AppSettings::privateTrafficId() const { return m_s.value(QStringLiteral("privateTraffic/id")).toString(); }
 QString AppSettings::privateTrafficPassword() const { return m_s.value(QStringLiteral("privateTraffic/password")).toString(); }
 bool AppSettings::privateTrafficConfigured() const {
-    return !privateTrafficOrigin(privateTrafficUrl()).isEmpty() && !privateTrafficId().isEmpty() && !privateTrafficPassword().isEmpty();
+    return !privateTrafficOrigin(privateTrafficUrl()).isEmpty() && (privateTrafficId().isEmpty() == privateTrafficPassword().isEmpty());
 }
 void AppSettings::setPrivateTrafficEnabled(bool on) {
     if (on && !privateTrafficConfigured()) return;
@@ -537,7 +536,8 @@ bool AppSettings::savePrivateTraffic(const QString &url,const QString &id,const 
         m_s.remove(QStringLiteral("privateTraffic")); m_s.remove(QStringLiteral("nav/openIncidentsOnly"));
         m_s.sync(); emit privateTrafficChanged(); emit openIncidentsOnlyChanged(); return true;
     }
-    if (origin.isEmpty() || !safe(id.trimmed()) || !safe(password.trimmed())) return false;
+    if (origin.isEmpty() || (id.trimmed().isEmpty() != password.trimmed().isEmpty()) ||
+        (!id.trimmed().isEmpty() && (!safe(id.trimmed()) || !safe(password.trimmed())))) return false;
     // Never reuse an enabled configuration after changing its origin.
     if (origin.toString()!=privateTrafficUrl()) m_s.setValue(QStringLiteral("privateTraffic/enabled"),false);
     m_s.setValue(QStringLiteral("privateTraffic/url"),origin.toString());
@@ -550,19 +550,4 @@ bool AppSettings::savePrivateTraffic(const QString &url,const QString &id,const 
     }
     emit privateTrafficChanged(); return true;
 }
-#else
-// Public packages must never read or activate a previously saved personal provider.
-bool AppSettings::privateTrafficEnabled() const { return false; }
-QString AppSettings::privateTrafficUrl() const { return {}; }
-QString AppSettings::privateTrafficId() const { return {}; }
-QString AppSettings::privateTrafficPassword() const { return {}; }
-bool AppSettings::privateTrafficConfigured() const { return false; }
-void AppSettings::setPrivateTrafficEnabled(bool on) { Q_UNUSED(on); }
-bool AppSettings::savePrivateTraffic(const QString &url,const QString &id,const QString &password)
-{
-    Q_UNUSED(url);
-    Q_UNUSED(id);
-    Q_UNUSED(password);
-    return false;
-}
-#endif
+

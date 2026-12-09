@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.6
-Release:    3
+Release:    4
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -146,6 +146,32 @@ make clean
 rm -f tst_driver
 %make_build
 ./tst_driver
+
+
+# Normalise installed application resource permissions.
+# Restored source trees may contain restrictive 0700/0600 modes.
+appdir="%{buildroot}%{_datadir}/%{name}"
+
+find "$appdir" -type d -exec chmod 0755 {} + || exit 1
+find "$appdir" -type f -exec chmod a+r {} + || exit 1
+
+# Validate permissions independently of the build user's access.
+bad_dirs=$(find "$appdir" -type d ! -perm -0055 -print)
+bad_files=$(find "$appdir" -type f ! -perm -0044 -print)
+
+if [ -n "$bad_dirs" ] || [ -n "$bad_files" ]; then
+    echo "ERROR: inaccessible application resources"
+    echo "$bad_dirs"
+    echo "$bad_files"
+    exit 1
+fi
+
+test -s "$appdir/qml/harbour-ahead.qml" || exit 1
+test -s "$appdir/qml/AppRoot.qml" || exit 1
+test -s "$appdir/assets/picotts/voices/en-GB_kh0_sg.bin" || exit 1
+test -s "$appdir/assets/picotts/voices/en-GB_ta.bin" || exit 1
+
+echo "PASS: application resource permissions"
 
 %files
 %defattr(-,root,root,-)

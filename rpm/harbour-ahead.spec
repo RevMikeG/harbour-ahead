@@ -2,11 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.6
-%if 0%{?ahead_personal}
-Release:    2
-%else
-Release:    2
-%endif
+Release:    3
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -54,31 +50,14 @@ via the --fixtures command-line flag. Not needed for normal use.
 %prep
 %setup -q -n %{name}-%{version}
 
-# Remove private traffic UI from public packages.
-%if 0%{?ahead_personal} == 0
-for f in qml/screens/SettingsScreen.qml qml/screens/NavigationScreen.qml; do
-    sed -i '/BEGIN AHEAD PERSONAL/,/END AHEAD PERSONAL/d' "$f"
-done
-
-# Fail the public build if private UI references remain.
-if grep -nE 'privateTraffic|privateConnection|privateStatus|openIncidentsOnly|ukDetailsOpen|ukSummary|ukRoadInfo|updateUkRoad|clearUkRoad|ukSignals|ukFused|ukStatus' qml/screens/SettingsScreen.qml qml/screens/NavigationScreen.qml; then
-    echo "ERROR: Private traffic UI remains in public build"
-    exit 1
-fi
-%endif
-
 %build
 # Reject stale application version metadata before compiling.
 grep -Fx '#define APP_VERSION "%{version}-%{release}"' src/AppVersion.h
 grep -Fx 'VERSION = %{version}' harbour-ahead.pro
 
-%if 0%{?ahead_personal}
-%qmake5 CONFIG+=ahead_personal
-%else
-%qmake5 CONFIG+=ahead_public CONFIG-=ahead_personal
-%endif
+%qmake5
 
-# Never reuse objects compiled for another build profile.
+# Rebuild cleanly.
 make clean
 rm -f harbour-ahead
 
@@ -97,16 +76,14 @@ for f in qml/theme/Icons.js qml/theme/Fmt.js qml/theme/qmldir qml/harbour-ahead.
     test -s "%{buildroot}%{_datadir}/%{name}/$f" || exit 1
 done
 
-# Both profiles must retain the complete traffic accounting UI and backend.
+# The standard package must retain the complete traffic accounting UI and backend.
 grep -Fq 'Traffic tile allowances' "%{buildroot}%{_datadir}/%{name}/qml/screens/SettingsScreen.qml"
 grep -Fq 'AppSettings.trafficBudget' "%{buildroot}%{_datadir}/%{name}/qml/screens/SettingsScreen.qml"
 grep -Fq 'AppSettings.saveTrafficBudget' "%{buildroot}%{_datadir}/%{name}/qml/screens/SettingsScreen.qml"
 grep -Fq 'AppSettings.automaticTrafficSwitch' "%{buildroot}%{_datadir}/%{name}/qml/screens/SettingsScreen.qml"
 grep -Fq 'Navigator.journeyBarIncidents' "%{buildroot}%{_datadir}/%{name}/qml/screens/NavigationScreen.qml"
 grep -aFq 'request eligibility' "%{buildroot}%{_bindir}/%{name}"
-%if 0%{?ahead_personal}
 grep -Fq 'privateTrafficEnabled' "%{buildroot}%{_datadir}/%{name}/qml/screens/SettingsScreen.qml"
-%endif
 echo "Ahead recovery package feature checks: PASS"
 
 for lang in de fr es it; do
@@ -128,7 +105,7 @@ fi
 install -Dm 0644 docs/MAPPING-LICENSES.md %{buildroot}%{_datadir}/%{name}/licenses/MAPPING-LICENSES.md
 %endif
 
-# Recovery regression guard: accounting must survive both package profiles.
+# Recovery regression guard: accounting must survive packaging.
 settings_qml="%{buildroot}%{_datadir}/%{name}/qml/screens/SettingsScreen.qml"
 for token in trafficBudget saveTrafficBudget automaticTrafficSwitch trafficOverlayProvider; do
     grep -Fq "$token" "$settings_qml" || { echo "ERROR: missing traffic settings: $token"; exit 1; }
@@ -136,33 +113,16 @@ done
 strings "%{buildroot}%{_bindir}/%{name}" > ahead-recovery-audit.txt
 grep -Fq 'Traffic incidents: request eligibility' ahead-recovery-audit.txt || exit 1
 grep -Fq 'Traffic incidents: route matching received=' ahead-recovery-audit.txt || exit 1
-%if 0%{?ahead_personal}
 grep -Fq 'AppSettings.privateTrafficEnabled' "$settings_qml" || exit 1
-%endif
 rm -f ahead-recovery-audit.txt
 
-# Enforce public profile on the actual packaged files.
-%if 0%{?ahead_personal} == 0
-for f in SettingsScreen.qml NavigationScreen.qml; do
-    sed -i '/BEGIN AHEAD PERSONAL/,/END AHEAD PERSONAL/d' "%{buildroot}%{_datadir}/%{name}/qml/screens/$f"
-done
-
-if grep -RniE 'privateTraffic|privateConnection|privateStatus|openIncidentsOnly|AHEAD PERSONAL|reportedDelaySeconds|ukDetailsOpen|ukSummary|ukRoadInfo|updateUkRoad|clearUkRoad|ukSignals|ukFused|ukStatus' "%{buildroot}%{_datadir}/%{name}/qml" --include='*.qml'; then
-    echo "ERROR: Private QML remains in public package"
-    exit 1
-fi
-
+# Runtime authentication support is allowed; personal deployment details are not.
 strings "%{buildroot}%{_bindir}/%{name}" > ahead-binary-audit.txt || exit 1
-
-if grep -Ei 'CF-Access-Client|German traffic:|traffic.thegreens.uk|refreshGermany' ahead-binary-audit.txt; then
-    rm -f ahead-binary-audit.txt
-    echo "ERROR: Private binary functionality remains"
+if grep -Fi 'traffic.thegreens.uk' ahead-binary-audit.txt; then
+    echo "ERROR: Personal server hostname embedded"
     exit 1
 fi
-
 rm -f ahead-binary-audit.txt
-echo "Ahead public package privacy audit: PASS"
-%endif
 
 # Strip only the packaged executable; retain the local build for debugging.
 %{__strip} --strip-unneeded %{buildroot}%{_bindir}/%{name}
@@ -181,11 +141,7 @@ desktop-file-install --delete-original       \
    %{buildroot}%{_datadir}/applications/*.desktop
 
 %check
-%if 0%{?ahead_personal}
-%qmake5 tests/tests.pro CONFIG+=ahead_personal
-%else
-%qmake5 tests/tests.pro CONFIG+=ahead_public CONFIG-=ahead_personal
-%endif
+%qmake5 tests/tests.pro
 make clean
 rm -f tst_driver
 %make_build
@@ -204,6 +160,9 @@ rm -f tst_driver
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Wed Dec 9 2026 RevMikeG - 0.9.6-3
+- Use a single standard build with opt-in configurable traffic servers and optional authentication.
+
 * Tue Dec 8 2026 RevMikeG - 0.9.6-2
 - Recover independent incident retrieval and diagnostics, bound repetitive rerouting and reverse geocoding, and enforce traffic packaging checks.
 

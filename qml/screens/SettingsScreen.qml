@@ -11,10 +11,8 @@ Item {
     property string keyStatus: ""
     property bool keyOk: false
     property string voiceError: ""
-    // BEGIN AHEAD PERSONAL
     property string privateStatus: ""
     Connections { target: TrafficIncidents; onPrivateConnectionTested: root.privateStatus = message }
-    // END AHEAD PERSONAL
 
     Connections {
         target: SearchController
@@ -291,20 +289,19 @@ Item {
                 checked: AppSettings.traffic
                 onClicked: AppSettings.traffic = checked
             }
-            // BEGIN AHEAD PERSONAL
-            Silica.SectionHeader { text: qsTr("Private traffic provider") }
+            Silica.SectionHeader { text: qsTr("Custom traffic server") }
             Silica.TextField {
                 id: privateUrl; width: parent.width; label: qsTr("Server URL")
                 Component.onCompleted: text = AppSettings.privateTrafficUrl
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhUrlCharactersOnly
             }
             Silica.TextField {
-                id: privateId; width: parent.width; label: qsTr("ID")
+                id: privateId; width: parent.width; label: qsTr("Access ID (optional)")
                 Component.onCompleted: text = AppSettings.privateTrafficId
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhSensitiveData
             }
             Silica.TextField {
-                id: privatePassword; width: parent.width; label: qsTr("Password")
+                id: privatePassword; width: parent.width; label: qsTr("Access secret (optional)")
                 echoMode: revealPrivate.checked ? TextInput.Normal : TextInput.Password
                 Component.onCompleted: text = AppSettings.privateTrafficPassword
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhSensitiveData
@@ -312,7 +309,7 @@ Item {
             Silica.TextSwitch { id: revealPrivate; text: qsTr("Show password"); checked: false }
             Silica.Button {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("Save private provider")
+                text: qsTr("Save traffic server")
                 onClicked: root.privateStatus = AppSettings.savePrivateTraffic(privateUrl.text, privateId.text, privatePassword.text) ? qsTr("Saved") : qsTr("Invalid settings")
             }
             Silica.Button {
@@ -330,7 +327,7 @@ Item {
                 text: root.privateStatus; wrapMode: Text.WordWrap
             }
             Silica.TextSwitch {
-                text: qsTr("Enable private traffic provider")
+                text: qsTr("Enable custom traffic server")
                 checked: AppSettings.privateTrafficEnabled
                 onClicked: { AppSettings.privateTrafficEnabled = checked; checked = Qt.binding(function(){ return AppSettings.privateTrafficEnabled }) }
             }
@@ -341,7 +338,6 @@ Item {
                 checked: AppSettings.openIncidentsOnly
                 onClicked: AppSettings.openIncidentsOnly = checked
             }
-            // END AHEAD PERSONAL
             Silica.ComboBox {
                 width: parent.width
                 label: qsTr("Map theme (day or night)")

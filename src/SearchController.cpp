@@ -5,6 +5,7 @@
 #include "ItineraryParser.h"
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QRegularExpression>
 
 SearchController::SearchController(AppSettings *settings, HereClient *client, QObject *parent)
     : QObject(parent), m_settings(settings), m_client(client)
@@ -14,13 +15,74 @@ SearchController::SearchController(AppSettings *settings, HereClient *client, QO
     connect(&m_debounce, &QTimer::timeout, this, [this]() { run(false); });
 }
 
+void SearchController::invalidateSearch()
+{
+    ++m_generation; // abort may synchronously deliver finished
+    if (m_reply) m_reply->abort();
+    m_reply.clear();
+    setBusy(false);
+}
+
+void SearchController::setCountryScope(const QString &value)
+{
+    const QString code = value == QLatin1String("auto") || value == QLatin1String("all")
+            ? value : value.trimmed().toUpper();
+    if (code != QLatin1String("auto") && code != QLatin1String("all")
+            && !QRegularExpression(QStringLiteral("^[A-Z]{3}$")).match(code).hasMatch()) return;
+    if (code == m_countryScope) return;
+    m_countryScope = code;
+    invalidateSearch();
+    m_results.clear();
+    m_error.clear();
+    emit countryScopeChanged();
+    emit resultsChanged();
+    if (m_query.trimmed().size() >= 3) m_debounce.start();
+}
+
+void SearchController::refreshSearchCountry()
+{
+    if (m_client->fixtureMode() || !m_settings->hasHereKey()) return;
+    const auto saved = m_settings->lastLocation();
+    if (!saved.contains(QStringLiteral("lat")) || !saved.contains(QStringLiteral("lng"))) return;
+    const QGeoCoordinate pos(saved.value(QStringLiteral("lat")).toDouble(),
+                             saved.value(QStringLiteral("lng")).toDouble());
+    if (!pos.isValid()) return;
+    setCenter(pos.latitude(), pos.longitude());
+    if (m_countryPending) return;
+    if (m_countryTimer.isValid() && m_countryTimer.elapsed() < 30000) return;
+    if (m_countryRequested.isValid() && m_countryRequested.distanceTo(pos) < 1000
+            && !m_detectedCountry.isEmpty() && m_countryTimer.elapsed() < 600000) return;
+    m_countryRequested = pos;
+    m_countryTimer.start();
+    m_countryPending = true;
+    const auto url = HereUrls::revgeocode(m_settings->hereApiKey(),
+                                         {pos.latitude(), pos.longitude()}, m_settings->lang());
+    m_client->get(url, QStringLiteral("revgeocode"), [this](bool ok, const QJsonObject &json, const QString &) {
+        m_countryPending = false;
+        if (!ok) return;
+        const auto items = json.value(QStringLiteral("items")).toArray();
+        if (items.isEmpty()) return;
+        const QString code = items.first().toObject().value(QStringLiteral("address")).toObject()
+                .value(QStringLiteral("countryCode")).toString().toUpper();
+        if (!QRegularExpression(QStringLiteral("^[A-Z]{3}$")).match(code).hasMatch()
+                || code == m_detectedCountry) return;
+        m_detectedCountry = code;
+        emit countryScopeChanged();
+        if (m_countryScope != QLatin1String("auto")) return;
+        invalidateSearch();
+        m_results.clear();
+        m_error.clear();
+        emit resultsChanged();
+        if (m_query.trimmed().size() >= 3) m_debounce.start();
+    });
+}
+
 void SearchController::setQuery(const QString &q)
 {
     if (q == m_query) return;
     m_query = q;
     emit queryChanged();
-    if (m_reply) m_reply->abort();
-    ++m_generation;
+    invalidateSearch();
     if (m_query.trimmed().size() < 3) {
         m_debounce.stop();
         if (!m_results.isEmpty()) {
@@ -37,8 +99,7 @@ void SearchController::setQuery(const QString &q)
 void SearchController::submit()
 {
     m_debounce.stop();
-    if (m_reply) m_reply->abort();
-    ++m_generation;
+    invalidateSearch();
     if (m_query.trimmed().isEmpty())
         return;
     run(true);
@@ -53,10 +114,12 @@ void SearchController::run(bool discover)
         return;
     }
     const int gen = m_generation;
+    const QString country = m_countryScope == QLatin1String("auto")
+            ? m_detectedCountry : m_countryScope == QLatin1String("all") ? QString() : m_countryScope;
     const HereUrls::LatLng at{m_lat, m_lng};
     const QUrl url = discover
-            ? HereUrls::discover(m_settings->hereApiKey(), m_query, at, m_settings->lang())
-            : HereUrls::autosuggest(m_settings->hereApiKey(), m_query, at, m_settings->lang());
+            ? HereUrls::discover(m_settings->hereApiKey(), m_query, at, m_settings->lang(), 20, country)
+            : HereUrls::autosuggest(m_settings->hereApiKey(), m_query, at, m_settings->lang(), 8, country);
     const QString fixture = discover ? QStringLiteral("discover") : QStringLiteral("autosuggest");
 
     setBusy(true);

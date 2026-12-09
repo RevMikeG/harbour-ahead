@@ -558,9 +558,16 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
             else if (maneuver.startsWith(QLatin1String("KEEP_"))) action = QStringLiteral("fork");
             else if (maneuver.startsWith(QLatin1String("EXIT")) || maneuver == QLatin1String("TAKE_EXIT")
                      || maneuver.startsWith(QLatin1String("MOTORWAY_EXIT"))) action = QStringLiteral("exit");
-            else if (maneuver.contains(QLatin1String("MOTORWAY"))) action = QStringLiteral("ramp");
+            else if (maneuver.contains(QLatin1String("MOTORWAY"))
+                     || maneuver == QLatin1String("ENTER_FREEWAY")
+                     || maneuver == QLatin1String("ENTER_HIGHWAY")
+                     || maneuver == QLatin1String("ENTRANCE_RAMP")) action = QStringLiteral("ramp");
             else if (maneuver == QLatin1String("STRAIGHT") || maneuver == QLatin1String("FOLLOW")) action = QStringLiteral("continue");
-            if (maneuver.contains(QLatin1String("LEFT"))) direction = QStringLiteral("left");
+            if (maneuver == QLatin1String("BEAR_LEFT")) direction = QStringLiteral("slightLeft");
+            else if (maneuver == QLatin1String("BEAR_RIGHT")) direction = QStringLiteral("slightRight");
+            else if (maneuver == QLatin1String("SHARP_LEFT")) direction = QStringLiteral("sharpLeft");
+            else if (maneuver == QLatin1String("SHARP_RIGHT")) direction = QStringLiteral("sharpRight");
+            else if (maneuver.contains(QLatin1String("LEFT"))) direction = QStringLiteral("left");
             else if (maneuver.contains(QLatin1String("RIGHT"))) direction = QStringLiteral("right");
             QVariantMap g;
             QStringList refs;
@@ -571,7 +578,9 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
             g[QStringLiteral("exitNo")] = in.value(QStringLiteral("exitNumber")).toString();
             g[QStringLiteral("destinations")] = in.value(QStringLiteral("signpostText")).toString();
             if (maneuver.startsWith(QLatin1String("MOTORWAY_EXIT"))
-                || maneuver == QLatin1String("ENTER_MOTORWAY"))
+                || maneuver == QLatin1String("ENTER_MOTORWAY")
+                || maneuver == QLatin1String("ENTER_FREEWAY")
+                || maneuver == QLatin1String("ENTER_HIGHWAY"))
                 g[QStringLiteral("highway")] = true;
             if (action == QLatin1String("exit") && direction.isEmpty()
                 && in.value(QStringLiteral("turnAngleInDecimalDegrees")).isDouble()) {
@@ -583,6 +592,14 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
                 g[QStringLiteral("turnAngle")] = in.value(QStringLiteral("turnAngleInDecimalDegrees")).toDouble();
             if (in.value(QStringLiteral("roundaboutExitNumber")).toInt() > 0)
                 g[QStringLiteral("roundaboutExit")] = in.value(QStringLiteral("roundaboutExitNumber")).toInt();
+            const QString drivingSide = in.value(QStringLiteral("drivingSide")).toString();
+            if ((action == QLatin1String("roundaboutEnter") || action == QLatin1String("roundaboutExit"))
+                    && (drivingSide == QLatin1String("LEFT") || drivingSide == QLatin1String("RIGHT")))
+                g[QStringLiteral("roundaboutClockwise")] = drivingSide == QLatin1String("LEFT");
+            if (action == QLatin1String("uTurn") && direction.isEmpty()) {
+                if (drivingSide == QLatin1String("LEFT")) direction = QStringLiteral("right");
+                else if (drivingSide == QLatin1String("RIGHT")) direction = QStringLiteral("left");
+            }
             QVariantMap a;
             a[QStringLiteral("action")] = action;
             a[QStringLiteral("direction")] = direction;

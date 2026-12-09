@@ -88,9 +88,7 @@ Item {
     onMutedChanged: if (muted) NavigationSpeech.stop()
     Component.onDestruction: {
         NavigationSpeech.stop()
-        // BEGIN AHEAD PERSONAL
         TrafficIncidents.clearUkRoad()
-        // END AHEAD PERSONAL
     }
     function speakInstruction(text, kind) {
         if (root.muted || !AppSettings.voiceGuidance || !text) return
@@ -114,7 +112,6 @@ Item {
     property real gpsAccuracy: -1
     property bool gpsStale: false
     property string currentRoadText: ""
-    // BEGIN AHEAD PERSONAL
     property bool ukDetailsOpen: false
     Timer {
         interval: 5000; repeat: true
@@ -146,7 +143,6 @@ Item {
         if (links.length) rows.push(qsTr("Observed speeds: %1–%2 mph; slower links: %3/%4").arg(Math.round(min)).arg(Math.round(max)).arg(slower).arg(links.length))
         return rows.join("\n")
     }
-    // END AHEAD PERSONAL
     onGpsStaleChanged: if (gpsStale && root.onFootOrWheels) NavigationSpeech.stop()
 
     Rectangle {
@@ -935,7 +931,6 @@ Item {
         }
     }
 
-    // BEGIN AHEAD PERSONAL
     Card {
         id: ukRoadInfo
         z: 8
@@ -980,7 +975,6 @@ Item {
         MouseArea { anchors.fill: parent; onClicked: root.ukDetailsOpen = !root.ukDetailsOpen }
     }
 
-    // END AHEAD PERSONAL
     Card {
         id: incidentDetails
         z: 9

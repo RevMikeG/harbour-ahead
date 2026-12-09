@@ -15,6 +15,8 @@ class HereClient;
 class SearchController : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QString countryScope READ countryScope WRITE setCountryScope NOTIFY countryScopeChanged)
+    Q_PROPERTY(QString detectedCountry READ detectedCountry NOTIFY countryScopeChanged)
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     Q_PROPERTY(QVariantList results READ results NOTIFY resultsChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
@@ -24,6 +26,10 @@ class SearchController : public QObject
 public:
     SearchController(AppSettings *settings, HereClient *client, QObject *parent = nullptr);
 
+    QString countryScope() const { return m_countryScope; }
+    QString detectedCountry() const { return m_detectedCountry; }
+    void setCountryScope(const QString &country);
+    Q_INVOKABLE void refreshSearchCountry();
     QString query() const { return m_query; }
     void setQuery(const QString &q);
     QVariantList results() const { return m_results; }
@@ -39,6 +45,7 @@ public:
     Q_INVOKABLE void clearCurrentRoad();
 
 signals:
+    void countryScopeChanged();
     void currentRoadChanged();
     void queryChanged();
     void resultsChanged();
@@ -48,6 +55,12 @@ signals:
 
 private:
     void run(bool discover);
+    void invalidateSearch();
+    QString m_countryScope = QStringLiteral("auto");
+    QString m_detectedCountry;
+    QGeoCoordinate m_countryRequested;
+    QElapsedTimer m_countryTimer;
+    bool m_countryPending = false;
     void setBusy(bool b) { if (b != m_busy) { m_busy = b; emit busyChanged(); } }
 
     AppSettings *m_settings;

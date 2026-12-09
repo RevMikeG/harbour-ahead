@@ -2,6 +2,8 @@
 #define SEARCHCONTROLLER_H
 
 #include <QNetworkReply>
+#include <QHash>
+#include <QByteArray>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -56,6 +58,12 @@ signals:
 private:
     void run(bool discover);
     void invalidateSearch();
+    struct SearchCacheEntry {
+        QVariantList results;
+        qint64 savedMs;
+    };
+    QHash<QByteArray, SearchCacheEntry> m_searchCache;
+    QElapsedTimer m_searchCacheClock;
     QString m_countryScope = QStringLiteral("auto");
     QString m_detectedCountry;
     QGeoCoordinate m_countryRequested;

@@ -485,6 +485,9 @@ void TstDriver::parser_structuredJunctionGuidance()
     const auto fallback = ItineraryParser::parseRoutes(root, QStringLiteral("car"));
     const auto fallbackEntry = fallback.first().toMap().value(QStringLiteral("actions")).toList().at(2).toMap().value(QStringLiteral("junctionGuidance")).toMap();
     QCOMPARE(fallbackEntry.value(QStringLiteral("roundaboutExit")).toInt(), 1);
+    const auto fallbackExit = fallback.first().toMap().value(QStringLiteral("actions")).toList().at(3).toMap().value(QStringLiteral("junctionGuidance")).toMap();
+    QCOMPARE(fallbackExit.value(QStringLiteral("roundaboutExit")).toInt(), 1);
+    QVERIFY(!fallbackExit.contains(QStringLiteral("roundaboutExitBearing")));
 }
 
 void TstDriver::parser_tomtomRoute()
@@ -532,9 +535,14 @@ void TstDriver::parser_tomtomMotorwayExits()
       {"maneuver":"ARRIVE","pointIndex":2,"routeOffsetInMeters":200}]}
     }]})json").object();
     const QStringList codes{QStringLiteral("MOTORWAY_EXIT_LEFT"), QStringLiteral("MOTORWAY_EXIT_RIGHT"),
-                            QStringLiteral("TAKE_EXIT"), QStringLiteral("ENTER_MOTORWAY")};
-    const QStringList expected{QStringLiteral("exit"), QStringLiteral("exit"), QStringLiteral("exit"), QStringLiteral("ramp")};
-    const QStringList directions{QStringLiteral("left"), QStringLiteral("right"), QString(), QString()};
+                            QStringLiteral("TAKE_EXIT"), QStringLiteral("ENTER_MOTORWAY"),
+                            QStringLiteral("BEAR_LEFT"), QStringLiteral("BEAR_RIGHT"),
+                            QStringLiteral("SHARP_LEFT"), QStringLiteral("SHARP_RIGHT")};
+    const QStringList expected{QStringLiteral("exit"), QStringLiteral("exit"), QStringLiteral("exit"), QStringLiteral("ramp"),
+                               QStringLiteral("turn"), QStringLiteral("turn"), QStringLiteral("turn"), QStringLiteral("turn")};
+    const QStringList directions{QStringLiteral("left"), QStringLiteral("right"), QString(), QString(),
+                                 QStringLiteral("slightLeft"), QStringLiteral("slightRight"),
+                                 QStringLiteral("sharpLeft"), QStringLiteral("sharpRight")};
     for (int i = 0; i < codes.size(); ++i) {
         QJsonObject root = fixture;
         auto routes = root.value(QStringLiteral("routes")).toArray();

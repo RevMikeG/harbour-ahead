@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.6
-Release:    5
+Release:    6
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -186,6 +186,15 @@ echo "PASS: application resource permissions"
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Wed Dec 9 2026 RevMikeG - 0.9.6-6
+- Improve reroute recovery and GPS heading validation for HERE and TomTom.
+- Add country-scoped place search, automatic country detection and temporary search caching.
+- Unify directional manoeuvre symbols and improve roundabout exit guidance.
+- Retain TomTom lane assistance; HERE lane assistance remains pending verified data.
+
+* Wed Dec 9 2026 RevMikeG - 0.9.6-5
+- Integrate opt-in private National Highways information overlays.
+
 * Wed Dec 9 2026 RevMikeG - 0.9.6-3
 - Use a single standard build with opt-in configurable traffic servers and optional authentication.
 

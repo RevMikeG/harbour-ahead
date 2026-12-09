@@ -92,6 +92,7 @@ private slots:
     void navigator_completedRightTurn();
     void navigator_offRouteCannotArrive();
     void navigator_rerouteRespectsCooldownAndPerTripLimit();
+    void navigator_emptyRerouteRetries();
     void navigator_slightlyOffRouteWaitsLonger();
     void navigator_snapsFixesOntoTheRoute();
 
@@ -1216,6 +1217,39 @@ void TstDriver::navigator_snapsFixesOntoTheRoute()
     const auto off = northOfRouteStart(60);
     nav.updatePosition(off.latitude(), off.longitude(), 5.0, 14.0, 80.0, 1000);
     QVERIFY(!nav.snapped());
+}
+
+void TstDriver::navigator_emptyRerouteRetries()
+{
+    const auto itinerary = makeItinerary(QStringLiteral("car"),
+            {onTestRoute(0), onTestRoute(1000)},
+            {makeAction(QStringLiteral("depart"), QString(), QString(), 60, 0),
+             makeAction(QStringLiteral("arrive"), QString(), QString(), 0, 1)});
+    Navigator nav(nullptr, nullptr);
+    qint64 fakeNow = 1000;
+    nav.setClockForTesting([&]() { return fakeNow; });
+    nav.start(itinerary, destOf(onTestRoute(1000)));
+    nav.m_rerouting = true;
+    nav.m_rerouteCount = 1;
+    nav.applyRerouteResult(true, QVariantList());
+    QVERIFY(!nav.rerouting());
+    QVERIFY(nav.routeRetryPending());
+    QCOMPARE(nav.rerouteCount(), 0);
+    QCOMPARE(nav.m_retryAfterMs, qint64(11000));
+
+    nav.m_rerouting = true;
+    nav.m_rerouteCount = 1;
+    fakeNow = 11000;
+    nav.applyRerouteResult(false, QVariantList());
+    QVERIFY(nav.routeRetryPending());
+    QCOMPARE(nav.rerouteCount(), 0);
+    QCOMPARE(nav.m_retryAfterMs, qint64(31000));
+
+    nav.m_rerouting = true;
+    nav.applyRerouteResult(true, QVariantList{itinerary});
+    QVERIFY(!nav.rerouting());
+    QVERIFY(!nav.routeRetryPending());
+    QCOMPARE(nav.m_failedReroutes, 0);
 }
 
 void TstDriver::navigator_rerouteRespectsCooldownAndPerTripLimit()

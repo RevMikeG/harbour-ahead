@@ -244,6 +244,270 @@ Item {
         }
     }
 
+
+    // --- Private National Highways overlays ------------------------
+
+    property var _nhLineIds: []
+    property var _nhMarkers: ({})
+
+    function clearNhOverlays() {
+        for (var i = 0; i < _nhLineIds.length; i++) {
+            map.removeLayer(_nhLineIds[i])
+            map.removeSource(_nhLineIds[i])
+        }
+
+        _nhLineIds = []
+
+        for (var id in _nhMarkers) {
+            map.removeLocationTracking("nh-marker-" + id)
+            _nhMarkers[id].destroy()
+        }
+
+        _nhMarkers = ({})
+        nhMessageCard.visible = false
+        nhMessageCard.signData = null
+    }
+
+    function addNhRestriction(id, item, color) {
+        if (!item.geometry ||
+                item.geometry.type !== "LineString")
+            return
+
+        var line = item.geometry.coordinates
+        var coordinates = []
+
+        for (var i = 0; i < line.length; i++) {
+            var xy = line[i]
+
+            if (!xy || xy.length !== 2 ||
+                    !isFinite(xy[0]) || !isFinite(xy[1]))
+                return
+
+            coordinates.push(
+                QtPositioning.coordinate(xy[1], xy[0]))
+        }
+
+        if (coordinates.length < 2)
+            return
+
+        map.addSourceLine(id, coordinates)
+
+        var paint = {
+            "line-color": color,
+            "line-width": 3.5,
+            "line-opacity": item.planned ? 0.55 : 0.85
+        }
+
+        if (item.planned)
+            paint["line-dasharray"] = [2, 2]
+
+        map.addLayer(id, {
+            "type": "line",
+            "source": id,
+            "layout": {
+                "line-cap": "round",
+                "line-join": "round"
+            },
+            "paint": paint
+        })
+
+        _nhLineIds.push(id)
+    }
+
+    function addNhMarker(id, item) {
+        var xy = item.coordinates
+
+        if (!xy || xy.length !== 2 ||
+                !isFinite(xy[0]) || !isFinite(xy[1]))
+            return
+
+        var marker = nhMarkerComponent.createObject(root, {
+            "signData": item
+        })
+
+        if (!marker)
+            return
+
+        _nhMarkers[id] = marker
+
+        map.trackLocation(
+            "nh-marker-" + id,
+            QtPositioning.coordinate(xy[1], xy[0]))
+    }
+
+    function setNhOverlays(signs, speeds, closures) {
+        clearNhOverlays()
+
+        // Bound rendering work on mobile hardware.
+        var i
+
+        for (i = 0; i < Math.min(speeds.length, 200); i++)
+            addNhRestriction("nh-speed-" + i,
+                             speeds[i], "#e99b20")
+
+        for (i = 0; i < Math.min(closures.length, 200); i++)
+            addNhRestriction("nh-closure-" + i,
+                             closures[i], "#d93636")
+
+        for (i = 0; i < Math.min(signs.length, 100); i++)
+            addNhMarker("vms-" + i, signs[i])
+    }
+
+    Component {
+        id: nhMarkerComponent
+
+        Rectangle {
+            id: nhSignMarker
+            property var signData
+            width: 30 * M.dp
+            height: 22 * M.dp
+            radius: 3 * M.dp
+            color: "#202020"
+            border.color: "#ffb52e"
+            border.width: 1.5 * M.dp
+            visible: false
+            z: 5
+
+            Text {
+                anchors.centerIn: parent
+                text: "VMS"
+                color: "#ffb52e"
+                font.bold: true
+                font.pixelSize: 10 * M.dp
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: {
+                    nhMessageCard.signData = nhSignMarker.signData
+                    nhMessageCard.visible = true
+                }
+            }
+        }
+    }
+
+
+
+    function nhMessageText(sign) {
+        if (!sign || !sign.messages)
+            return ""
+
+        var pages = []
+
+        for (var i = 0; i < sign.messages.length; i++) {
+            var message = sign.messages[i]
+
+            if (!message.pages)
+                continue
+
+            for (var j = 0; j < message.pages.length; j++) {
+                var lines = message.pages[j]
+
+                if (lines && lines.join)
+                    pages.push(lines.join("\n"))
+            }
+        }
+
+        return pages.join("\n\n")
+    }
+
+    Rectangle {
+        id: nhMessageCard
+
+        property var signData: null
+
+        visible: false
+        z: 30
+
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 32 * M.dp, 340 * M.dp)
+        height: nhMessageContent.height + 24 * M.dp
+
+        radius: 8 * M.dp
+        color: M.surface
+        border.color: "#888888"
+        border.width: 1
+
+        Column {
+            id: nhMessageContent
+            anchors.centerIn: parent
+            width: parent.width - 24 * M.dp
+            spacing: 10 * M.dp
+
+            Text {
+                width: parent.width
+                text: qsTr("National Highways message sign")
+                color: M.ink
+                font.bold: true
+                font.pixelSize: 15 * M.dp
+                wrapMode: Text.WordWrap
+            }
+
+            Text {
+                width: parent.width
+                color: M.inkMuted
+                font.pixelSize: 13 * M.dp
+                wrapMode: Text.WordWrap
+
+                text: nhMessageCard.signData
+                    ? (nhMessageCard.signData.roads || []).join(", ")
+                      + " · "
+                      + (nhMessageCard.signData.direction || "")
+                    : ""
+            }
+
+            Rectangle {
+                width: parent.width
+                height: nhSignText.implicitHeight + 24 * M.dp
+                color: "#202020"
+                radius: 5 * M.dp
+                border.color: "#ffb52e"
+
+                Text {
+                    id: nhSignText
+                    width: parent.width - 20 * M.dp
+                    anchors.centerIn: parent
+                    horizontalAlignment: Text.AlignHCenter
+                    color: "#ffb52e"
+                    font.bold: true
+                    font.family: "monospace"
+                    font.pixelSize: 17 * M.dp
+                    wrapMode: Text.WordWrap
+
+                    text: root.nhMessageText(
+                        nhMessageCard.signData)
+                    textFormat: Text.PlainText
+                }
+            }
+
+            Text {
+                width: parent.width
+                color: M.inkMuted
+                font.pixelSize: 11 * M.dp
+                wrapMode: Text.WordWrap
+                text: qsTr("Reported message. Not confirmed for your carriageway.")
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 40 * M.dp
+                radius: 5 * M.dp
+                color: "#555555"
+
+                Text {
+                    anchors.centerIn: parent
+                    color: "white"
+                    text: qsTr("Close")
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: nhMessageCard.visible = false
+                }
+            }
+        }
+    }
+
     // --- Pins --------------------------------------------------------
     property var _pinItems: ({})
 
@@ -293,6 +557,16 @@ Item {
                 meDot.visible = visible
                 meDot.x = pixel.x - meDot.width / 2
                 meDot.y = pixel.y - meDot.height / 2
+
+            } else if (id.indexOf("nh-marker-") === 0) {
+                var nhId = id.substring(10)
+                var nhItem = root._nhMarkers[nhId]
+
+                if (nhItem) {
+                    nhItem.visible = visible
+                    nhItem.x = pixel.x - nhItem.width / 2
+                    nhItem.y = pixel.y - nhItem.height / 2
+                }
             } else if (id.indexOf("pin-") === 0) {
                 var pinId = id.substring(4)
                 var item = root._pinItems[pinId]

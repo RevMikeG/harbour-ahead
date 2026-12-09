@@ -35,6 +35,27 @@ bool validPoint(const QJsonValue &v) {
 }
 TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QObject *parent)
     : QObject(parent), m_settings(settings), m_client(client) {
+
+
+    for (auto *feed : {&m_nhSpeeds, &m_nhClosures}) {
+        feed->expiry.setSingleShot(true);
+
+        connect(&feed->expiry, &QTimer::timeout,
+                this, [this, feed] {
+            feed->items.clear();
+            feed->status = QStringLiteral("expired");
+            emit nhRestrictionsChanged();
+        });
+    }
+
+    m_nhVmsExpiry.setSingleShot(true);
+
+    connect(&m_nhVmsExpiry, &QTimer::timeout, this, [this] {
+        m_nhVmsItems.clear();
+        m_nhVmsStatus = QStringLiteral("expired");
+        emit nhVmsChanged();
+    });
+
     m_ukExpiry.setSingleShot(true);
     connect(&m_ukExpiry,&QTimer::timeout,this,[this] {
         m_ukSignals.clear(); m_ukFused.clear(); m_ukStatus=QStringLiteral("expired"); emit ukTrafficChanged();
@@ -59,6 +80,10 @@ TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QO
 void TrafficIncidents::clear() {
     clearUkRoad();
     clearNtis();
+    clearNhVms();
+    clearNhRestriction(m_nhSpeeds);
+    clearNhRestriction(m_nhClosures);
+
     ++m_generation;
     m_pending = false;
     if (m_reply) m_reply->abort();
@@ -272,10 +297,26 @@ void TrafficIncidents::requestProvider(const QUrl &url,const QUrl &fallback,bool
 
 void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &distances,qreal progress)
 {
-    if (!m_settings->traffic() || m_client->fixtureMode()) return;
+    if (!m_settings->traffic() || m_client->fixtureMode()) {
+        clearNhVms();
+        clearNhRestriction(m_nhSpeeds);
+        clearNhRestriction(m_nhClosures);
+        return;
+    }
     const bool privateEnabled=m_settings->privateTrafficEnabled() && m_settings->privateTrafficConfigured();
     const auto countries=privateEnabled?candidateCountries(coords,distances,progress):QStringList();
     refreshNtis(countries.contains(QStringLiteral("GB")));
+    refreshNhVms(countries.contains(QStringLiteral("GB")),
+                 coords, distances, progress);
+    refreshNhRestriction(true,
+                         countries.contains(QStringLiteral("GB")),
+                         coords, distances, progress);
+
+    refreshNhRestriction(false,
+                         countries.contains(QStringLiteral("GB")),
+                         coords, distances, progress);
+
+
     if (m_pending) return;
     if (m_lastRequest.isValid() && m_lastRequest.elapsed()<intervalMs) return;
     m_openCountries=countries;
@@ -434,6 +475,13 @@ void TrafficIncidents::updateFreeDrive(double lat,double lon,double heading,doub
         !qIsFinite(accuracy) || !qIsFinite(speed) || qAbs(lat)>85 ||
         qAbs(lon)>180 || heading<0 || heading>=360 || accuracy<0 || accuracy>20 || speed<4) {
         if (!m_freeItems.isEmpty()) { m_freeItems.clear(); emit freeDriveChanged(); }
+
+        if (m_freeDriving) {
+            clearNhVms();
+            clearNhRestriction(m_nhSpeeds);
+            clearNhRestriction(m_nhClosures);
+        }
+
         return;
     }
     if (!m_freeDriving) { clear(); m_freeDriving=true; }
@@ -564,13 +612,44 @@ QPointer<QNetworkReply> TrafficIncidents::privateGetEndpoint(const QString &coun
 {
     QUrl url=AppSettings::privateTrafficOrigin(m_settings->privateTrafficUrl());
     const bool auxiliary=country==QLatin1String("GB.signals") || country==QLatin1String("GB.fused");
+    const bool mobile=QStringList{
+        QStringLiteral("GB.mobile.vms"),
+        QStringLiteral("GB.mobile.speeds"),
+        QStringLiteral("GB.mobile.closures"),
+        QStringLiteral("GB.mobile.infrastructure")
+    }.contains(country);
+
+    bool validBbox=false;
+    if (mobile) {
+        const auto parts=road.split(QLatin1Char(','));
+        if (parts.size()==4) {
+            bool ok[4]={false,false,false,false};
+            double b[4];
+            for (int i=0;i<4;++i)
+                b[i]=parts[i].toDouble(&ok[i]);
+
+            validBbox=ok[0] && ok[1] && ok[2] && ok[3]
+                && qIsFinite(b[0]) && qIsFinite(b[1])
+                && qIsFinite(b[2]) && qIsFinite(b[3])
+                && b[0]>=-180 && b[2]<=180
+                && b[1]>=-90 && b[3]<=90
+                && b[0]<b[2] && b[1]<b[3]
+                && b[2]-b[0]<=4 && b[3]-b[1]<=4;
+        }
+    }
     if (url.isEmpty() || !m_settings->privateTrafficConfigured() ||
-        (auxiliary ? (road.isEmpty() || ukRoadNumber(road)!=road) :
+        (mobile ? !validBbox :
+         auxiliary ? (road.isEmpty() || ukRoadNumber(road)!=road) :
         !QStringList{QStringLiteral("FI"),QStringLiteral("FR"),QStringLiteral("GB"),QStringLiteral("NL")}.contains(country))) {
         QTimer::singleShot(0,this,[cb]{cb(false,QJsonObject(),0);}); return {};
     }
     url.setPath(QStringLiteral("/v1/countries/")+country+QStringLiteral(".json"));
     if (auxiliary) { QUrlQuery query; query.addQueryItem(QStringLiteral("road"),road); url.setQuery(query); }
+    if (mobile) {
+        QUrlQuery query;
+        query.addQueryItem(QStringLiteral("bbox"),road);
+        url.setQuery(query);
+    }
     QNetworkRequest request(url);
     request.setAttribute(QNetworkRequest::FollowRedirectsAttribute,false);
     request.setAttribute(QNetworkRequest::CookieLoadControlAttribute,QNetworkRequest::Manual);
@@ -735,4 +814,872 @@ void TrafficIncidents::updateUkRoad(const QString &text)
     };
     m_ukSignalReply=privateGetEndpoint(QStringLiteral("GB.signals"),road,[finish](bool ok,const QJsonObject &j,int status){finish(true,ok,j,status);});
     m_ukFusedReply=privateGetEndpoint(QStringLiteral("GB.fused"),road,[finish](bool ok,const QJsonObject &j,int status){finish(false,ok,j,status);});
+}
+
+
+bool TrafficIncidents::parseNhVms(
+    const QJsonObject &json,
+    qint64 now,
+    QVariantList &items,
+    QDateTime &expiry)
+{
+    items.clear();
+    expiry = QDateTime();
+
+    const auto attr =
+        json.value(QStringLiteral("attribution")).toString();
+
+    if (json.value(QStringLiteral("schema_version")).toInt() != 1 ||
+        json.value(QStringLiteral("private")) != QJsonValue(true) ||
+        json.value(QStringLiteral("navigation_eligible")) != QJsonValue(false) ||
+        json.value(QStringLiteral("redistribution_allowed")) != QJsonValue(false) ||
+        json.value(QStringLiteral("complete")) != QJsonValue(true) ||
+        json.value(QStringLiteral("mode")).toString() !=
+            QLatin1String("compact-authoritative-development") ||
+        attr.isEmpty())
+        return false;
+
+    const auto dataset = json.value(QStringLiteral("datasets"))
+        .toObject().value(QStringLiteral("dvms")).toObject();
+
+    if (dataset.value(QStringLiteral("status")).toString() !=
+            QLatin1String("fresh"))
+        return false;
+
+    const auto publication =
+        dataset.value(QStringLiteral("publication"));
+    const auto finished =
+        dataset.value(QStringLiteral("last_success"));
+    const auto ttl =
+        dataset.value(QStringLiteral("max_age_seconds"));
+
+    if (!publication.isDouble() ||
+        !finished.isDouble() ||
+        !ttl.isDouble())
+        return false;
+
+    const double pub = publication.toDouble();
+    const double receipt = finished.toDouble();
+    const double ageLimit = ttl.toDouble();
+
+    if (!qIsFinite(pub) || !qIsFinite(receipt) ||
+        !qIsFinite(ageLimit) ||
+        pub <= 0 || receipt <= 0 ||
+        pub > now + 120 || receipt > now + 120 ||
+        ageLimit <= 0 || ageLimit > 180)
+        return false;
+
+    const double until =
+        qMin(double(now) + ageLimit,
+             qMin(pub, receipt) + ageLimit);
+
+    if (until <= now)
+        return false;
+
+    const auto values = dataset.value(QStringLiteral("items"));
+
+    if (!values.isArray())
+        return false;
+
+    const auto array = values.toArray();
+
+    if (dataset.value(QStringLiteral("records")).toInt(-1)
+            != array.size())
+        return false;
+
+    QSet<QString> seen;
+    QVariantList parsed;
+
+    for (const auto &value : array) {
+        if (!value.isObject())
+            continue;
+
+        const auto o = value.toObject();
+        const auto id = o.value(QStringLiteral("id")).toString();
+        const auto coordinates =
+            o.value(QStringLiteral("coordinates"));
+
+        if (id.isEmpty() || seen.contains(id) ||
+            !validPoint(coordinates) ||
+            coordinates.toArray().size() != 2)
+            continue;
+
+        const auto xy = coordinates.toArray();
+
+        if (xy.at(0).toDouble() < -7 ||
+            xy.at(0).toDouble() > 2.5 ||
+            xy.at(1).toDouble() < 49 ||
+            xy.at(1).toDouble() > 56.5)
+            continue;
+
+        const auto messages =
+            o.value(QStringLiteral("messages"));
+
+        if (!messages.isArray() ||
+            messages.toArray().isEmpty())
+            continue;
+
+        QVariantMap item = o.toVariantMap();
+
+        item.insert(QStringLiteral("id"),
+                    QStringLiteral("nh:dvms:") + id);
+        item.insert(QStringLiteral("source"),
+                    QStringLiteral("national-highways-dvms"));
+        item.insert(QStringLiteral("attribution"), attr);
+        item.insert(QStringLiteral("approximate"), true);
+        item.insert(QStringLiteral("directionVerified"), false);
+        item.insert(QStringLiteral("navigation_eligible"), false);
+        item.insert(QStringLiteral("redistribution_allowed"), false);
+
+        item.insert(
+            QStringLiteral("geometry"),
+            QVariantMap{
+                {QStringLiteral("type"), QStringLiteral("Point")},
+                {QStringLiteral("coordinates"), coordinates.toVariant()}
+            });
+
+        seen.insert(id);
+        parsed.append(item);
+    }
+
+    expiry = QDateTime::fromMSecsSinceEpoch(
+        qint64(until * 1000), Qt::UTC);
+
+    items = parsed;
+    return true;
+}
+
+
+void TrafficIncidents::clearNhVms()
+{
+    if (!m_nhVmsReply && m_nhVmsItems.isEmpty() &&
+        m_nhVmsBbox.isEmpty() && !m_nhVmsRequest.isValid() &&
+        !m_nhVmsExpiry.isActive() &&
+        m_nhVmsStatus == QLatin1String("idle"))
+        return;
+
+    ++m_nhVmsGeneration;
+
+    if (m_nhVmsReply)
+        m_nhVmsReply->abort();
+
+    m_nhVmsReply.clear();
+    m_nhVmsExpiry.stop();
+    m_nhVmsRequest.invalidate();
+
+    m_nhVmsItems.clear();
+    m_nhVmsBbox.clear();
+    m_nhVmsStatus = QStringLiteral("idle");
+
+    emit nhVmsChanged();
+}
+
+void TrafficIncidents::refreshNhVms(
+    bool wanted,
+    const Coordinates &coords,
+    const QVector<qreal> &distances,
+    qreal progress)
+{
+    if (!wanted ||
+        !m_settings->traffic() ||
+        !m_settings->privateTrafficEnabled() ||
+        !m_settings->privateTrafficConfigured() ||
+        m_client->fixtureMode()) {
+
+        if (m_nhVmsReply || !m_nhVmsItems.isEmpty() ||
+            !m_nhVmsBbox.isEmpty())
+            clearNhVms();
+
+        return;
+    }
+
+    const auto bounded =
+        requestUrl(QStringLiteral("unused"),
+                   coords, distances, progress);
+
+    if (bounded.isEmpty()) {
+        if (m_nhVmsReply || !m_nhVmsBbox.isEmpty())
+            clearNhVms();
+        return;
+    }
+
+    const auto box =
+        QUrlQuery(bounded).queryItemValue(
+            QStringLiteral("bbox"));
+
+    if (box.isEmpty())
+        return;
+
+    if (m_nhVmsReply ||
+        (m_nhVmsRequest.isValid() &&
+         m_nhVmsRequest.elapsed() < 60000))
+        return;
+
+    m_nhVmsRequest.start();
+
+    if (box != m_nhVmsBbox) {
+        m_nhVmsItems.clear();
+        m_nhVmsExpiry.stop();
+    }
+
+    m_nhVmsBbox = box;
+    m_nhVmsStatus = QStringLiteral("loading");
+
+    emit nhVmsChanged();
+
+    const auto generation = ++m_nhVmsGeneration;
+
+    m_nhVmsReply = privateGetEndpoint(
+        QStringLiteral("GB.mobile.vms"),
+        box,
+        [this, generation, coords, distances, progress](bool ok,
+                           const QJsonObject &json,
+                           int status) {
+
+        if (generation != m_nhVmsGeneration)
+            return;
+
+        m_nhVmsReply.clear();
+
+        QVariantList items;
+        QDateTime expiry;
+
+        const auto now = QDateTime::currentDateTimeUtc();
+
+        const bool accepted =
+            ok && parseNhVms(
+                json,
+                now.toMSecsSinceEpoch() / 1000,
+                items,
+                expiry);
+
+        if (accepted) {
+            m_nhVmsItems = matchNhRoute(
+                items, coords, distances, progress);
+            m_nhVmsStatus = QStringLiteral("ready");
+
+            m_nhVmsExpiry.start(int(qBound(
+                qint64(1),
+                now.msecsTo(expiry),
+                qint64(180000))));
+        } else {
+            m_nhVmsItems.clear();
+            m_nhVmsExpiry.stop();
+            m_nhVmsStatus = QStringLiteral("unavailable");
+        }
+
+        qInfo("National Highways DVMS: HTTP %d, accepted=%d, records=%d",
+              status, int(accepted), m_nhVmsItems.size());
+
+        emit nhVmsChanged();
+    });
+}
+
+
+bool TrafficIncidents::parseNhRestrictions(
+    const QJsonObject &json,
+    bool speeds,
+    qint64 now,
+    QVariantList &items,
+    QDateTime &expiry)
+{
+    items.clear();
+    expiry = QDateTime();
+
+    const auto attribution =
+        json.value(QStringLiteral("attribution")).toString();
+
+    if (json.value(QStringLiteral("schema_version")).toInt() != 1 ||
+        json.value(QStringLiteral("private")) != QJsonValue(true) ||
+        json.value(QStringLiteral("navigation_eligible")) != QJsonValue(false) ||
+        json.value(QStringLiteral("redistribution_allowed")) != QJsonValue(false) ||
+        json.value(QStringLiteral("complete")) != QJsonValue(true) ||
+        json.value(QStringLiteral("mode")).toString() !=
+            QLatin1String("compact-authoritative-development") ||
+        attribution.isEmpty())
+        return false;
+
+    const QString prefix = speeds
+        ? QStringLiteral("speed")
+        : QStringLiteral("closures");
+
+    const auto datasets =
+        json.value(QStringLiteral("datasets")).toObject();
+
+    QVariantList parsed;
+    QSet<QString> seen;
+    double earliest = double(now) + 1200;
+
+    for (bool planned : {false, true}) {
+        const QString name = prefix + (
+            planned ? QStringLiteral("-planned")
+                    : QStringLiteral("-unplanned"));
+
+        const auto dataset = datasets.value(name).toObject();
+
+        if (dataset.value(QStringLiteral("status")).toString()
+                != QLatin1String("fresh"))
+            return false;
+
+        const auto publication =
+            dataset.value(QStringLiteral("publication"));
+        const auto finished =
+            dataset.value(QStringLiteral("last_success"));
+        const auto ttl =
+            dataset.value(QStringLiteral("max_age_seconds"));
+
+        if (!publication.isDouble() ||
+            !finished.isDouble() ||
+            !ttl.isDouble())
+            return false;
+
+        const double pub = publication.toDouble();
+        const double receipt = finished.toDouble();
+        const double ageLimit = ttl.toDouble();
+
+        const double maxTtl = planned
+            ? 1200.0 : (speeds ? 180.0 : 300.0);
+
+        if (!qIsFinite(pub) || !qIsFinite(receipt) ||
+            !qIsFinite(ageLimit) ||
+            pub <= 0 || receipt <= 0 ||
+            pub > now + 120 || receipt > now + 120 ||
+            ageLimit <= 0 || ageLimit > maxTtl)
+            return false;
+
+        const double until = qMin(
+            double(now) + ageLimit,
+            qMin(pub, receipt) + ageLimit);
+
+        if (until <= now)
+            return false;
+
+        earliest = qMin(earliest, until);
+
+        const auto values =
+            dataset.value(QStringLiteral("items"));
+
+        if (!values.isArray())
+            return false;
+
+        const auto array = values.toArray();
+
+        if (dataset.value(QStringLiteral("records")).toInt(-1)
+                != array.size())
+            return false;
+
+        for (const auto &value : array) {
+            const auto o = value.toObject();
+
+            const QString id =
+                o.value(QStringLiteral("id")).toString();
+
+            const QString status =
+                o.value(QStringLiteral("status")).toString();
+
+            if (id.isEmpty() ||
+                (status != QLatin1String("active") &&
+                 status != QLatin1String("planned")))
+                continue;
+
+            const auto startValue =
+                o.value(QStringLiteral("start"));
+            const auto endValue =
+                o.value(QStringLiteral("end"));
+
+            if (!startValue.isDouble())
+                continue;
+
+            const double start = startValue.toDouble();
+
+            if (!qIsFinite(start) || start <= 0)
+                continue;
+
+            if (!endValue.isNull() &&
+                !endValue.isUndefined() &&
+                !endValue.isDouble())
+                continue;
+
+            const double end = endValue.isDouble()
+                ? endValue.toDouble() : 0;
+
+            if (endValue.isDouble() &&
+                (!qIsFinite(end) ||
+                 end <= now || end <= start))
+                continue;
+
+            const bool future =
+                status == QLatin1String("planned");
+
+            if (!future && start > now)
+                continue;
+
+            if (future && start > now + 86400)
+                continue;
+
+            if (speeds) {
+                const auto speedValue =
+                    o.value(QStringLiteral("speed_mph"));
+
+                const double mph = speedValue.toDouble();
+
+                const QString compliance =
+                    o.value(QStringLiteral("compliance")).toString();
+
+                if (!speedValue.isDouble() ||
+                    !qIsFinite(mph) ||
+                    mph <= 0 || mph > 70 ||
+                    (compliance != QLatin1String("mandatory") &&
+                     compliance != QLatin1String("advisory")))
+                    continue;
+            }
+
+            int part = 0;
+
+            for (const auto &locValue :
+                 o.value(QStringLiteral("locations")).toArray()) {
+
+                const int index = part++;
+                const auto loc = locValue.toObject();
+                const auto geometry =
+                    loc.value(QStringLiteral("geometry")).toObject();
+
+                if (geometry.value(QStringLiteral("type")).toString()
+                        != QLatin1String("LineString"))
+                    continue;
+
+                const auto line =
+                    geometry.value(QStringLiteral("coordinates")).toArray();
+
+                if (line.size() < 2)
+                    continue;
+
+                bool valid = true;
+
+                for (const auto &point : line) {
+                    if (!validPoint(point) ||
+                        point.toArray().size() != 2) {
+                        valid = false;
+                        break;
+                    }
+
+                    const auto xy = point.toArray();
+
+                    if (xy.at(0).toDouble() < -7 ||
+                        xy.at(0).toDouble() > 2.5 ||
+                        xy.at(1).toDouble() < 49 ||
+                        xy.at(1).toDouble() > 56.5) {
+                        valid = false;
+                        break;
+                    }
+                }
+
+                if (!valid)
+                    continue;
+
+                const QString key =
+                    QStringLiteral("nh:") + name +
+                    QStringLiteral(":") + id +
+                    QStringLiteral(":") + QString::number(index);
+
+                if (seen.contains(key))
+                    continue;
+
+                QVariantMap item = o.toVariantMap();
+                item.remove(QStringLiteral("locations"));
+
+                item.insert(QStringLiteral("id"), key);
+                item.insert(QStringLiteral("source"),
+                            QStringLiteral("national-highways-rest"));
+
+                item.insert(QStringLiteral("dataset"), name);
+                item.insert(QStringLiteral("geometry"),
+                            geometry.toVariantMap());
+
+                item.insert(QStringLiteral("references"),
+                            loc.value(QStringLiteral("references")).toVariant());
+
+                item.insert(QStringLiteral("carriageways"),
+                            loc.value(QStringLiteral("carriageways")).toVariant());
+
+                item.insert(QStringLiteral("locationDescription"),
+                            loc.value(QStringLiteral("description")).toVariant());
+
+                item.insert(QStringLiteral("planned"), future);
+                item.insert(QStringLiteral("attribution"), attribution);
+                item.insert(QStringLiteral("approximate"), true);
+                item.insert(QStringLiteral("directionVerified"), false);
+                item.insert(QStringLiteral("navigation_eligible"), false);
+                item.insert(QStringLiteral("redistribution_allowed"), false);
+
+                const double itemExpiry = end > 0
+                    ? qMin(end, until) : until;
+
+                item.insert(
+                    QStringLiteral("endTime"),
+                    QDateTime::fromMSecsSinceEpoch(
+                        qint64(itemExpiry * 1000), Qt::UTC)
+                        .toString(Qt::ISODate));
+
+                seen.insert(key);
+                parsed.append(item);
+
+                earliest = qMin(earliest, itemExpiry);
+            }
+        }
+    }
+
+    if (earliest <= now)
+        return false;
+
+    expiry = QDateTime::fromMSecsSinceEpoch(
+        qint64(earliest * 1000), Qt::UTC);
+
+    items = parsed;
+    return true;
+}
+
+
+void TrafficIncidents::clearNhRestriction(
+    NhRestrictionFeed &feed)
+{
+    if (!feed.reply && feed.items.isEmpty() &&
+        feed.bbox.isEmpty() && !feed.request.isValid() &&
+        !feed.expiry.isActive() &&
+        feed.status == QLatin1String("idle"))
+        return;
+
+    ++feed.generation;
+
+    if (feed.reply)
+        feed.reply->abort();
+
+    feed.reply.clear();
+    feed.expiry.stop();
+    feed.request.invalidate();
+    feed.items.clear();
+    feed.bbox.clear();
+    feed.status = QStringLiteral("idle");
+
+    emit nhRestrictionsChanged();
+}
+
+void TrafficIncidents::refreshNhRestriction(
+    bool speeds,
+    bool wanted,
+    const Coordinates &coords,
+    const QVector<qreal> &distances,
+    qreal progress)
+{
+    auto *feed = speeds ? &m_nhSpeeds : &m_nhClosures;
+
+    if (!wanted ||
+        !m_settings->traffic() ||
+        !m_settings->privateTrafficEnabled() ||
+        !m_settings->privateTrafficConfigured() ||
+        m_client->fixtureMode()) {
+
+        if (feed->reply || !feed->bbox.isEmpty())
+            clearNhRestriction(*feed);
+
+        return;
+    }
+
+    const auto bounded = requestUrl(
+        QStringLiteral("unused"),
+        coords, distances, progress);
+
+    if (bounded.isEmpty()) {
+        if (feed->reply || !feed->bbox.isEmpty())
+            clearNhRestriction(*feed);
+
+        return;
+    }
+
+    const auto box = QUrlQuery(bounded)
+        .queryItemValue(QStringLiteral("bbox"));
+
+    if (box.isEmpty())
+        return;
+
+    const int interval = speeds ? 60000 : 90000;
+
+    if (feed->reply ||
+        (feed->request.isValid() &&
+         feed->request.elapsed() < interval))
+        return;
+
+    feed->request.start();
+
+    if (feed->bbox != box) {
+        feed->items.clear();
+        feed->expiry.stop();
+    }
+
+    feed->bbox = box;
+    feed->status = QStringLiteral("loading");
+
+    emit nhRestrictionsChanged();
+
+    const auto generation = ++feed->generation;
+
+    const auto endpoint = speeds
+        ? QStringLiteral("GB.mobile.speeds")
+        : QStringLiteral("GB.mobile.closures");
+
+    feed->reply = privateGetEndpoint(
+        endpoint, box,
+        [this, feed, generation, speeds, coords, distances, progress](
+            bool ok, const QJsonObject &json, int status) {
+
+        if (generation != feed->generation)
+            return;
+
+        feed->reply.clear();
+
+        QVariantList parsed;
+        QDateTime expiry;
+
+        const auto now = QDateTime::currentDateTimeUtc();
+
+        const bool accepted = ok &&
+            parseNhRestrictions(
+                json, speeds,
+                now.toMSecsSinceEpoch() / 1000,
+                parsed, expiry);
+
+        if (accepted) {
+            feed->items = matchNhRoute(
+                parsed, coords, distances, progress);
+            feed->status = QStringLiteral("ready");
+
+            feed->expiry.start(int(qBound(
+                qint64(1),
+                now.msecsTo(expiry),
+                qint64(speeds ? 180000 : 300000))));
+
+        } else {
+            feed->items.clear();
+            feed->expiry.stop();
+            feed->status = QStringLiteral("unavailable");
+        }
+
+        qInfo("National Highways %s: HTTP %d, accepted=%d, records=%d",
+              speeds ? "speeds" : "closures",
+              status, int(accepted), feed->items.size());
+
+        emit nhRestrictionsChanged();
+    });
+}
+
+
+QVariantList TrafficIncidents::matchNhRoute(
+    const QVariantList &items,
+    const Coordinates &coords,
+    const QVector<qreal> &distances,
+    qreal progress)
+{
+    QVariantList out;
+
+    if (coords.size() < 2 ||
+        coords.size() != distances.size() ||
+        !qIsFinite(progress))
+        return out;
+
+    const double limit = progress + 80467.2;
+
+    auto directionBearing = [](QString direction) -> double {
+        direction = direction.toLower();
+
+        if (direction == QLatin1String("northbound")) return 0;
+        if (direction == QLatin1String("northeastbound")) return 45;
+        if (direction == QLatin1String("eastbound")) return 90;
+        if (direction == QLatin1String("southeastbound")) return 135;
+        if (direction == QLatin1String("southbound")) return 180;
+        if (direction == QLatin1String("southwestbound")) return 225;
+        if (direction == QLatin1String("westbound")) return 270;
+        if (direction == QLatin1String("northwestbound")) return 315;
+
+        return -1;
+    };
+
+    for (const auto &value : items) {
+        auto item = value.toMap();
+
+        const auto geometry =
+            item.value(QStringLiteral("geometry")).toMap();
+
+        const auto kind =
+            geometry.value(QStringLiteral("type")).toString();
+
+        const bool point = kind == QLatin1String("Point");
+
+        QVariantList points;
+
+        if (point) {
+            points.append(QVariant(
+                geometry.value(QStringLiteral("coordinates"))));
+        } else if (kind == QLatin1String("LineString")) {
+            points = geometry.value(
+                QStringLiteral("coordinates")).toList();
+        } else {
+            continue;
+        }
+
+        QVector<double> directions;
+
+        const double signDirection = directionBearing(
+            item.value(QStringLiteral("direction")).toString());
+
+        if (signDirection >= 0)
+            directions.append(signDirection);
+
+        for (const auto &ref :
+             item.value(QStringLiteral("references")).toList()) {
+
+            const auto reference = ref.toMap();
+
+            const double bearing = directionBearing(
+                reference.value(QStringLiteral("direction")).toString());
+
+            if (bearing >= 0 && !directions.contains(bearing))
+                directions.append(bearing);
+        }
+
+        const double tolerance = point ? 100.0 : 30.0;
+
+        double bestAlong = -1;
+        double bestDistance = tolerance;
+        bool directionCompatible = false;
+
+        auto examine = [&](double lat, double lon) {
+            if (!qIsFinite(lat) || !qIsFinite(lon))
+                return;
+
+            for (int i = 0; i + 1 < coords.size(); ++i) {
+                if (distances[i+1] < progress)
+                    continue;
+
+                if (distances[i] > limit)
+                    break;
+
+                if (distances[i+1] - distances[i] < 1)
+                    continue;
+
+                const auto &a = coords[i];
+                const auto &b = coords[i+1];
+
+                // Cheap bounding-box rejection before projection.
+                if (lat < qMin(a.first,b.first) - 0.0015 ||
+                    lat > qMax(a.first,b.first) + 0.0015 ||
+                    lon < qMin(a.second,b.second) - 0.0025 ||
+                    lon > qMax(a.second,b.second) + 0.0025)
+                    continue;
+
+                const double heading = NavGeo::bearingDegrees(
+                    a.first, a.second, b.first, b.second);
+
+                bool compatible = directions.isEmpty();
+
+                for (double bearing : directions) {
+                    if (NavGeo::angleDiff(heading, bearing) <= 45) {
+                        compatible = true;
+                        break;
+                    }
+                }
+
+                if (!compatible)
+                    continue;
+
+                const auto projection = NavGeo::projectOntoSegment(
+                    lat, lon,
+                    a.first, a.second,
+                    b.first, b.second);
+
+                const double along = distances[i] +
+                    projection.t * (distances[i+1] - distances[i]);
+
+                if (along < progress || along > limit ||
+                    projection.perpDistance > tolerance)
+                    continue;
+
+                if (bestAlong < 0 ||
+                    along < bestAlong ||
+                    (along == bestAlong &&
+                     projection.perpDistance < bestDistance)) {
+
+                    bestAlong = along;
+                    bestDistance = projection.perpDistance;
+                    directionCompatible = !directions.isEmpty();
+                }
+            }
+        };
+
+        for (int j = 0; j < points.size(); ++j) {
+            const auto xy = points[j].toList();
+
+            if (xy.size() != 2)
+                continue;
+
+            const double lat = xy[1].toDouble();
+            const double lon = xy[0].toDouble();
+
+            examine(lat, lon);
+
+            if (point || j + 1 >= points.size())
+                continue;
+
+            const auto next = points[j+1].toList();
+
+            if (next.size() != 2)
+                continue;
+
+            const double nextLat = next[1].toDouble();
+            const double nextLon = next[0].toDouble();
+
+            const double length = NavGeo::metersBetween(
+                lat, lon, nextLat, nextLon);
+
+            if (!qIsFinite(length))
+                continue;
+
+            // Sample long sections as well as their vertices.
+            const int steps = qBound(
+                1, int(qMin(256.0, length / 25.0)) + 1, 256);
+
+            for (int k = 1; k < steps; ++k) {
+                const double t = double(k) / steps;
+
+                examine(lat + (nextLat-lat)*t,
+                        lon + (nextLon-lon)*t);
+            }
+        }
+
+        if (bestAlong < 0)
+            continue;
+
+        item.insert(QStringLiteral("along"), bestAlong);
+        item.insert(QStringLiteral("distance"), bestAlong-progress);
+        item.insert(QStringLiteral("routeOffset"), bestDistance);
+
+        item.insert(
+            QStringLiteral("directionCompatible"),
+            directionCompatible);
+
+        // Never promote geographic relevance to verified navigation data.
+        item.insert(QStringLiteral("approximate"), true);
+        item.insert(QStringLiteral("directionVerified"), false);
+        item.insert(QStringLiteral("navigation_eligible"), false);
+        item.insert(QStringLiteral("redistribution_allowed"), false);
+
+        out.append(item);
+    }
+
+    std::sort(out.begin(), out.end(),
+              [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value(QStringLiteral("distance")).toDouble()
+             < b.toMap().value(QStringLiteral("distance")).toDouble();
+    });
+
+    return out;
 }

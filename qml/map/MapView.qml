@@ -121,6 +121,8 @@ Item {
 
     function applyStyle() {
         if (!mapLoader.item) return
+        nhOverlayRefresh.restart()
+
         if (root.vectorMap) {
             AppTools.request3dStyle(root.showTrafficOverlay, M.dark, root.view3d)
             return
@@ -377,6 +379,47 @@ Item {
             root._leaveFreeDrive(false)
             if (mapLoader.item) mapLoader.item.setFollow(false, 0)
         }
+    }
+
+
+    readonly property bool showNhOverlays:
+        AppSettings.privateTrafficEnabled &&
+        AppSettings.traffic &&
+        !root.simulating &&
+        !root.gpsStale &&
+        !root.arrivalPaused &&
+        root.visible &&
+        (root.freeDriving ||
+         (root.navigating && Navigator.mode === "car"))
+
+    onShowNhOverlaysChanged: root.refreshNhOverlays()
+
+    function refreshNhOverlays() {
+        if (!mapLoader.item)
+            return
+
+        if (!root.showNhOverlays) {
+            mapLoader.item.clearNhOverlays()
+            return
+        }
+
+        mapLoader.item.setNhOverlays(
+            TrafficIncidents.nhVmsItems,
+            TrafficIncidents.nhSpeedItems,
+            TrafficIncidents.nhClosureItems)
+    }
+
+    Timer {
+        id: nhOverlayRefresh
+        interval: 500
+        repeat: false
+        onTriggered: root.refreshNhOverlays()
+    }
+
+    Connections {
+        target: TrafficIncidents
+        onNhVmsChanged: nhOverlayRefresh.restart()
+        onNhRestrictionsChanged: nhOverlayRefresh.restart()
     }
 
     function clearRoutes() {
@@ -674,6 +717,7 @@ Item {
         onStatusChanged: {
             if (status === Loader.Ready) {
                 root.applyStyle()
+                nhOverlayRefresh.restart()
                 if (root.hasFix && root.fixAccuracy >= 0 && root.fixAccuracy <= root.maxFixAccuracy)
                     root.centerOnMe()
                 else if (AppTools.devScreen === "" && root._startupLocation.lat !== undefined) {
@@ -707,6 +751,12 @@ Item {
             text: (root.vectorMap ? "© OpenMapTiles · © OpenStreetMap" : "© HERE")
                 + (root.showTrafficOverlay && AppTools.trafficOverlayProvider === "tomtom" ? " · © TomTom" : "")
                 + (root.vectorMap && root.showTrafficOverlay && AppTools.trafficOverlayProvider === "here" ? " · © HERE" : "")
+                + (root.showNhOverlays &&
+                   (TrafficIncidents.nhVmsItems.length > 0 ||
+                    TrafficIncidents.nhSpeedItems.length > 0 ||
+                    TrafficIncidents.nhClosureItems.length > 0)
+                   ? "\nPowered by National Highways’ Transport Data Feeds" : "")
+
         }
         MouseArea {
             anchors.fill: parent

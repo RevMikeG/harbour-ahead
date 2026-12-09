@@ -29,6 +29,9 @@ class TstDriver : public QObject
     Q_OBJECT
 
 private slots:
+    void nhVmsParser();
+    void nhRestrictionsParser();
+    void nhRouteMatching();
     // --- FlexiblePolyline --------------------------------------------
     void polyline_decodesKnownEncoding();
     void polyline_rejectsBadVersion();
@@ -2194,6 +2197,443 @@ void TstDriver::roadalerts_rejectsWrongDirectionRouteLimit()
     QCOMPARE(ra.speedLimit(), 0);
     ra.updatePosition(c.latitude(), c.longitude(), 14.0, 270.0, 1002000);
     QCOMPARE(ra.speedLimit(), 0);
+}
+
+
+void TstDriver::nhVmsParser()
+{
+    const qint64 now = 1800000000;
+
+    const auto fixture = QJsonDocument::fromJson(R"JSON(
+    {
+        "schema_version": 1,
+        "private": true,
+        "navigation_eligible": false,
+        "redistribution_allowed": false,
+        "complete": true,
+        "mode": "compact-authoritative-development",
+        "attribution": "National Highways",
+        "datasets": {
+            "dvms": {
+                "status": "fresh",
+                "publication": 1799999970,
+                "last_success": 1799999980,
+                "max_age_seconds": 180,
+                "records": 1,
+                "items": [
+                    {
+                        "id": "test-sign:1",
+                        "coordinates": [-1.8, 53.7],
+                        "direction": "eastBound",
+                        "roads": ["M62"],
+                        "messages": [
+                            {
+                                "pages": [["TEST MESSAGE"]]
+                            }
+                        ],
+                        "vms_type": "test"
+                    }
+                ]
+            }
+        }
+    }
+    )JSON").object();
+
+    QVariantList items;
+    QDateTime expiry;
+
+    // Valid snapshot.
+    QVERIFY(TrafficIncidents::parseNhVms(
+        fixture, now, items, expiry));
+
+    QCOMPARE(items.size(), 1);
+    QVERIFY(expiry.isValid());
+    QCOMPARE(expiry.toMSecsSinceEpoch() / 1000, now + 150);
+
+    const auto item = items.first().toMap();
+
+    QCOMPARE(item.value("id").toString(),
+             QStringLiteral("nh:dvms:test-sign:1"));
+
+    QCOMPARE(item.value("direction").toString(),
+             QStringLiteral("eastBound"));
+
+    QVERIFY(item.value("approximate").toBool());
+    QVERIFY(!item.value("directionVerified").toBool());
+    QVERIFY(!item.value("navigation_eligible").toBool());
+    QVERIFY(!item.value("redistribution_allowed").toBool());
+
+    // Expired snapshot.
+    QVERIFY(!TrafficIncidents::parseNhVms(
+        fixture, now + 181, items, expiry));
+
+    QVERIFY(items.isEmpty());
+    QVERIFY(!expiry.isValid());
+
+    // Missing or unsafe envelope flags.
+    for (const auto &key : {
+        QStringLiteral("private"),
+        QStringLiteral("navigation_eligible"),
+        QStringLiteral("redistribution_allowed"),
+        QStringLiteral("complete")
+    }) {
+        auto bad = fixture;
+        bad.remove(key);
+
+        QVERIFY(!TrafficIncidents::parseNhVms(
+            bad, now, items, expiry));
+    }
+
+    auto bad = fixture;
+    bad.insert("navigation_eligible", true);
+
+    QVERIFY(!TrafficIncidents::parseNhVms(
+        bad, now, items, expiry));
+
+    // Helpers for modifying dataset fixtures.
+    auto modified = [&](const QJsonObject &dataset) {
+        auto doc = fixture;
+        auto datasets = doc.value("datasets").toObject();
+        datasets.insert("dvms", dataset);
+        doc.insert("datasets", datasets);
+        return doc;
+    };
+
+    const auto original = fixture.value("datasets")
+        .toObject().value("dvms").toObject();
+
+    // Stale dataset.
+    auto dataset = original;
+    dataset.insert("status", "stale");
+
+    QVERIFY(!TrafficIncidents::parseNhVms(
+        modified(dataset), now, items, expiry));
+
+    // Incorrect record count.
+    dataset = original;
+    dataset.insert("records", 99);
+
+    QVERIFY(!TrafficIncidents::parseNhVms(
+        modified(dataset), now, items, expiry));
+
+    // Fresh empty snapshot is valid.
+    dataset = original;
+    dataset.insert("records", 0);
+    dataset.insert("items", QJsonArray());
+
+    QVERIFY(TrafficIncidents::parseNhVms(
+        modified(dataset), now, items, expiry));
+
+    QVERIFY(items.isEmpty());
+    QVERIFY(expiry.isValid());
+
+    // Invalid geographical coordinates.
+    dataset = original;
+    auto sign = original.value("items").toArray()
+        .first().toObject();
+
+    sign.insert("coordinates", QJsonArray{90.0, 120.0});
+    dataset.insert("items", QJsonArray{sign});
+
+    QVERIFY(TrafficIncidents::parseNhVms(
+        modified(dataset), now, items, expiry));
+
+    QVERIFY(items.isEmpty());
+
+    // Duplicate sign identifiers.
+    dataset = original;
+    sign = original.value("items").toArray()
+        .first().toObject();
+
+    dataset.insert("records", 2);
+    dataset.insert("items", QJsonArray{sign, sign});
+
+    QVERIFY(TrafficIncidents::parseNhVms(
+        modified(dataset), now, items, expiry));
+
+    QCOMPARE(items.size(), 1);
+
+    // Future publication timestamp.
+    dataset = original;
+    dataset.insert("publication", double(now + 300));
+
+    QVERIFY(!TrafficIncidents::parseNhVms(
+        modified(dataset), now, items, expiry));
+}
+
+
+
+void TstDriver::nhRestrictionsParser()
+{
+    const qint64 now = 1800000000;
+
+    for (bool speeds : {true, false}) {
+        const QString prefix = speeds
+            ? QStringLiteral("speed")
+            : QStringLiteral("closures");
+
+        const auto fixture = QJsonDocument::fromJson(R"JSON(
+        {
+            "schema_version": 1,
+            "private": true,
+            "navigation_eligible": false,
+            "redistribution_allowed": false,
+            "complete": true,
+            "mode": "compact-authoritative-development",
+            "attribution": "National Highways",
+            "datasets": {}
+        }
+        )JSON").object();
+
+        QJsonObject record{
+            {"id", "test-restriction"},
+            {"status", "active"},
+            {"start", double(now - 300)},
+            {"end", double(now + 600)},
+            {"speed_mph", 50},
+            {"compliance", "mandatory"},
+            {"management_type", "roadClosed"},
+            {"locations", QJsonArray{
+                QJsonObject{
+                    {"geometry", QJsonObject{
+                        {"type", "LineString"},
+                        {"coordinates", QJsonArray{
+                            QJsonArray{-1.8, 53.7},
+                            QJsonArray{-1.7, 53.7}
+                        }}
+                    }},
+                    {"references", QJsonArray{
+                        QJsonObject{
+                            {"road", "M62"},
+                            {"direction", "eastBound"}
+                        }
+                    }}
+                }
+            }}
+        };
+
+        QJsonObject unplanned{
+            {"status", "fresh"},
+            {"publication", double(now - 20)},
+            {"last_success", double(now - 10)},
+            {"max_age_seconds", speeds ? 180 : 300},
+            {"records", 1},
+            {"items", QJsonArray{record}}
+        };
+
+        QJsonObject planned{
+            {"status", "fresh"},
+            {"publication", double(now - 20)},
+            {"last_success", double(now - 10)},
+            {"max_age_seconds", 1200},
+            {"records", 0},
+            {"items", QJsonArray()}
+        };
+
+        auto makeDocument = [&]() {
+            auto d = fixture;
+            d.insert("datasets", QJsonObject{
+                {prefix + "-planned", planned},
+                {prefix + "-unplanned", unplanned}
+            });
+            return d;
+        };
+
+        QVariantList items;
+        QDateTime expiry;
+
+        // Valid active restriction.
+        QVERIFY(TrafficIncidents::parseNhRestrictions(
+            makeDocument(), speeds, now, items, expiry));
+
+        QCOMPARE(items.size(), 1);
+        QVERIFY(expiry.isValid());
+
+        auto item = items.first().toMap();
+
+        QVERIFY(!item.value("planned").toBool());
+        QVERIFY(item.value("approximate").toBool());
+        QVERIFY(!item.value("directionVerified").toBool());
+        QVERIFY(!item.value("navigation_eligible").toBool());
+        QVERIFY(!item.value("redistribution_allowed").toBool());
+
+        if (speeds)
+            QCOMPARE(item.value("speed_mph").toInt(), 50);
+
+        // Missing privacy flag.
+        auto bad = makeDocument();
+        bad.remove("private");
+
+        QVERIFY(!TrafficIncidents::parseNhRestrictions(
+            bad, speeds, now, items, expiry));
+
+        // Expired snapshot.
+        QVERIFY(!TrafficIncidents::parseNhRestrictions(
+            makeDocument(), speeds, now + 400, items, expiry));
+
+        // Expired restriction.
+        auto expired = record;
+        expired.insert("end", double(now - 1));
+        unplanned.insert("items", QJsonArray{expired});
+
+        QVERIFY(TrafficIncidents::parseNhRestrictions(
+            makeDocument(), speeds, now, items, expiry));
+
+        QVERIFY(items.isEmpty());
+
+        // Planned restriction.
+        auto future = record;
+        future.insert("status", "planned");
+        future.insert("start", double(now + 3600));
+        future.insert("end", double(now + 7200));
+
+        unplanned.insert("records", 0);
+        unplanned.insert("items", QJsonArray());
+
+        planned.insert("records", 1);
+        planned.insert("items", QJsonArray{future});
+
+        QVERIFY(TrafficIncidents::parseNhRestrictions(
+            makeDocument(), speeds, now, items, expiry));
+
+        QCOMPARE(items.size(), 1);
+        QVERIFY(items.first().toMap().value("planned").toBool());
+
+        // Future restriction outside the 24-hour window.
+        future.insert("start", double(now + 90000));
+        future.insert("end", double(now + 93600));
+
+        planned.insert("items", QJsonArray{future});
+
+        QVERIFY(TrafficIncidents::parseNhRestrictions(
+            makeDocument(), speeds, now, items, expiry));
+
+        QVERIFY(items.isEmpty());
+
+        // Malformed geometry.
+        auto malformed = record;
+        malformed.insert("locations", QJsonArray());
+
+        planned.insert("records", 0);
+        planned.insert("items", QJsonArray());
+
+        unplanned.insert("records", 1);
+        unplanned.insert("items", QJsonArray{malformed});
+
+        QVERIFY(TrafficIncidents::parseNhRestrictions(
+            makeDocument(), speeds, now, items, expiry));
+
+        QVERIFY(items.isEmpty());
+
+        // Incomplete dataset.
+        unplanned.insert("status", "stale");
+
+        QVERIFY(!TrafficIncidents::parseNhRestrictions(
+            makeDocument(), speeds, now, items, expiry));
+    }
+}
+
+
+
+void TstDriver::nhRouteMatching()
+{
+    const TrafficIncidents::Coordinates coords{
+        {53.0, -2.0},
+        {53.01, -2.0},
+        {53.02, -2.0}
+    };
+
+    const QVector<qreal> distances{0, 1112, 2224};
+
+    auto sign = [](QString id, double lat,
+                   double lon, QString direction) {
+
+        QVariantMap item;
+        item.insert("id", id);
+        item.insert("direction", direction);
+        item.insert("geometry", QVariantMap{
+            {"type", "Point"},
+            {"coordinates", QVariantList{lon, lat}}
+        });
+
+        return QVariant(item);
+    };
+
+    QVariantList items{
+        sign("northbound", 53.005, -2.0, "northBound"),
+        sign("southbound", 53.005, -2.0, "southBound"),
+        sign("distant", 53.005, -2.1, "northBound"),
+        sign("unknown", 53.015, -2.0, "unknown")
+    };
+
+    const auto matched = TrafficIncidents::matchNhRoute(
+        items, coords, distances, 0);
+
+    QCOMPARE(matched.size(), 2);
+
+    QCOMPARE(matched.first().toMap().value("id").toString(),
+             QStringLiteral("northbound"));
+
+    QVERIFY(matched.first().toMap()
+            .value("directionCompatible").toBool());
+
+    QVERIFY(!matched.first().toMap()
+            .value("directionVerified").toBool());
+
+    QVERIFY(!matched.first().toMap()
+            .value("navigation_eligible").toBool());
+
+    QCOMPARE(matched.last().toMap().value("id").toString(),
+             QStringLiteral("unknown"));
+
+    QVERIFY(!matched.last().toMap()
+            .value("directionCompatible").toBool());
+
+    // The first sign is now behind the vehicle.
+    const auto later = TrafficIncidents::matchNhRoute(
+        items, coords, distances, 1200);
+
+    QCOMPARE(later.size(), 1);
+
+    QCOMPARE(later.first().toMap().value("id").toString(),
+             QStringLiteral("unknown"));
+
+    // A restriction with source direction.
+    QVariantMap restriction{
+        {"id", "restriction"},
+        {"geometry", QVariantMap{
+            {"type", "LineString"},
+            {"coordinates", QVariantList{
+                QVariant(QVariantList{-2.0, 53.003}),
+                QVariant(QVariantList{-2.0, 53.009})
+            }}
+        }},
+        {"references", QVariantList{
+            QVariant(QVariantMap{
+                {"road", "M1"},
+                {"direction", "northBound"}
+            })
+        }}
+    };
+
+    QCOMPARE(TrafficIncidents::matchNhRoute(
+        QVariantList{restriction},
+        coords, distances, 0).size(), 1);
+
+    restriction.insert("references", QVariantList{
+        QVariant(QVariantMap{
+            {"road", "M1"},
+            {"direction", "southBound"}
+        })
+    });
+
+    QVERIFY(TrafficIncidents::matchNhRoute(
+        QVariantList{restriction},
+        coords, distances, 0).isEmpty());
+
+    // Malformed route.
+    QVERIFY(TrafficIncidents::matchNhRoute(
+        items, coords, QVector<qreal>(), 0).isEmpty());
 }
 
 QTEST_GUILESS_MAIN(TstDriver)

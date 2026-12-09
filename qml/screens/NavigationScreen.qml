@@ -141,6 +141,42 @@ Item {
         if (advice.length) rows.push(qsTr("Advisory: %1 mph").arg(advice.sort(function(a,b){return a-b}).join(", ")))
         if (closures) rows.push(qsTr("Lane closure signals: %1").arg(closures))
         if (links.length) rows.push(qsTr("Observed speeds: %1–%2 mph; slower links: %3/%4").arg(Math.round(min)).arg(Math.round(max)).arg(slower).arg(links.length))
+
+        var nhSigns = TrafficIncidents.nhVmsItems
+        var nhSpeeds = TrafficIncidents.nhSpeedItems
+        var nhClosures = TrafficIncidents.nhClosureItems
+
+        var activeSpeeds = 0
+        var plannedSpeeds = 0
+        var activeClosures = 0
+        var plannedClosures = 0
+
+        for (var k = 0; k < nhSpeeds.length; k++) {
+            if (nhSpeeds[k].planned)
+                plannedSpeeds++
+            else
+                activeSpeeds++
+        }
+
+        for (var n = 0; n < nhClosures.length; n++) {
+            if (nhClosures[n].planned)
+                plannedClosures++
+            else
+                activeClosures++
+        }
+
+        if (TrafficIncidents.nhVmsStatus === "ready")
+            rows.push(qsTr("Regional message signs: %1")
+                      .arg(nhSigns.length))
+
+        if (TrafficIncidents.nhSpeedStatus === "ready")
+            rows.push(qsTr("Speed restriction sections: %1 active, %2 planned")
+                      .arg(activeSpeeds).arg(plannedSpeeds))
+
+        if (TrafficIncidents.nhClosureStatus === "ready")
+            rows.push(qsTr("Closure sections: %1 active, %2 planned")
+                      .arg(activeClosures).arg(plannedClosures))
+
         return rows.join("\n")
     }
     onGpsStaleChanged: if (gpsStale && root.onFootOrWheels) NavigationSpeech.stop()
@@ -941,7 +977,11 @@ Item {
         height: ukColumn.implicitHeight + 2*M.spacingS
         visible: root.driving && root.following && !root.gpsStale && !root.simulate
                  && Navigator.state === "guiding" && !Navigator.offRoute && !Navigator.rerouting
-                 && AppSettings.privateTrafficEnabled && TrafficIncidents.ukStatus === "ready"
+                 && AppSettings.privateTrafficEnabled
+                 && (TrafficIncidents.ukStatus === "ready"
+                     || TrafficIncidents.nhVmsStatus === "ready"
+                     || TrafficIncidents.nhSpeedStatus === "ready"
+                     || TrafficIncidents.nhClosureStatus === "ready")
                  && !incidentDetails.visible && y > banner.y + banner.height + M.spacingS
         Column {
             id: ukColumn
@@ -961,7 +1001,7 @@ Item {
             }
             MText {
                 width: parent.width
-                text: qsTr("Whole road, both directions. Not your current speed limit.")
+                text: qsTr("Regional observations, including both directions. Not confirmed for your route or current speed limit.")
                 visible: root.ukDetailsOpen
                 variant: "caption"; wrapMode: Text.WordWrap
             }

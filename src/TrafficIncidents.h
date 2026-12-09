@@ -24,6 +24,14 @@ class TrafficIncidents : public QObject {
     Q_PROPERTY(QVariantList ukFused READ ukFused NOTIFY ukTrafficChanged)
     Q_PROPERTY(QString ukRoad READ ukRoad NOTIFY ukTrafficChanged)
     Q_PROPERTY(QString ukStatus READ ukStatus NOTIFY ukTrafficChanged)
+    Q_PROPERTY(QVariantList nhVmsItems READ nhVmsItems NOTIFY nhVmsChanged)
+    Q_PROPERTY(QString nhVmsStatus READ nhVmsStatus NOTIFY nhVmsChanged)
+    Q_PROPERTY(QVariantList nhSpeedItems READ nhSpeedItems NOTIFY nhRestrictionsChanged)
+    Q_PROPERTY(QVariantList nhClosureItems READ nhClosureItems NOTIFY nhRestrictionsChanged)
+    Q_PROPERTY(QString nhSpeedStatus READ nhSpeedStatus NOTIFY nhRestrictionsChanged)
+    Q_PROPERTY(QString nhClosureStatus READ nhClosureStatus NOTIFY nhRestrictionsChanged)
+
+
     Q_PROPERTY(QString status READ status NOTIFY changed)
 public:
     using Coordinates = QVector<QPair<double,double>>;
@@ -42,7 +50,33 @@ public:
     QVariantList ukFused() const { return m_ukFused; }
     QString ukRoad() const { return m_ukRoad; }
     QString ukStatus() const { return m_ukStatus; }
+    QVariantList nhVmsItems() const { return m_nhVmsItems; }
+    QString nhVmsStatus() const { return m_nhVmsStatus; }
+    QVariantList nhSpeedItems() const { return m_nhSpeeds.items; }
+    QVariantList nhClosureItems() const { return m_nhClosures.items; }
+    QString nhSpeedStatus() const { return m_nhSpeeds.status; }
+    QString nhClosureStatus() const { return m_nhClosures.status; }
+
+
     static QString ukRoadNumber(const QString &text);
+    static QVariantList matchNhRoute(
+        const QVariantList &items,
+        const Coordinates &coords,
+        const QVector<qreal> &distances,
+        qreal progress);
+
+    static bool parseNhRestrictions(
+        const QJsonObject &json,
+        bool speeds,
+        qint64 now,
+        QVariantList &items,
+        QDateTime &expiry);
+
+    static bool parseNhVms(const QJsonObject &json,
+                           qint64 now,
+                           QVariantList &items,
+                           QDateTime &expiry);
+
     static QVariantList parseUkRoad(const QJsonObject &json,const QString &road,bool isSignalFeed,qint64 now,QDateTime &expiry);
     Q_INVOKABLE bool alreadyWarned(const QString &id) const { return m_warned.contains(id); }
     Q_INVOKABLE void markWarned(const QString &id) { if (!id.isEmpty()) m_warned.insert(id); }
@@ -60,10 +94,45 @@ signals:
     void changed();
     void freeDriveChanged();
     void ukTrafficChanged();
+    void nhVmsChanged();
+    void nhRestrictionsChanged();
+
+
     void privateConnectionTested(bool ok, const QString &message);
 private:
     void refreshNtis(bool wanted);
     void clearNtis();
+    void refreshNhVms(bool wanted, const Coordinates &coords,
+                      const QVector<qreal> &distances, qreal progress);
+    void clearNhVms();
+    struct NhRestrictionFeed {
+        QPointer<QNetworkReply> reply;
+        QVariantList items;
+        QTimer expiry;
+        QElapsedTimer request;
+        QString bbox;
+        QString status;
+        quint64 generation=0;
+    };
+
+    NhRestrictionFeed m_nhSpeeds;
+    NhRestrictionFeed m_nhClosures;
+
+    void clearNhRestriction(NhRestrictionFeed &feed);
+    void refreshNhRestriction(bool speeds, bool wanted,
+                              const Coordinates &coords,
+                              const QVector<qreal> &distances,
+                              qreal progress);
+
+
+    QPointer<QNetworkReply> m_nhVmsReply;
+    QVariantList m_nhVmsItems;
+    QTimer m_nhVmsExpiry;
+    QElapsedTimer m_nhVmsRequest;
+    QString m_nhVmsBbox;
+    QString m_nhVmsStatus;
+    quint64 m_nhVmsGeneration=0;
+
     QPointer<QNetworkReply> m_ntisReply;
     QVariantList m_ntisItems;
     QTimer m_ntisExpiry;

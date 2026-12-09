@@ -49,6 +49,7 @@ private slots:
 
     // --- HereUrls --------------------------------------------------
     void urls_routeOmitsCourseByDefault();
+    void urls_searchCountryScope();
     void urls_routeAddsCourseWhenGiven();
     void urls_pedestrianRouteSendsDepartureTimeAny();
     void urls_carRouteOmitsDepartureTime();
@@ -637,6 +638,23 @@ void TstDriver::parser_carTrafficDelayIsDurationMinusBase()
 
     const QVariantList items = ItineraryParser::parseRoutes(root, QStringLiteral("car"));
     QCOMPARE(items.first().toMap().value(QStringLiteral("trafficDelay")).toInt(), 300);
+}
+
+void TstDriver::urls_searchCountryScope()
+{
+    const HereUrls::LatLng at{53.9, -2.0};
+    const QString key = QStringLiteral("test");
+    const QString query = QStringLiteral("Berlin");
+    const QString lang = QStringLiteral("en");
+    const QUrlQuery scoped(HereUrls::autosuggest(key, query, at, lang, 8, QStringLiteral("deu")));
+    QCOMPARE(scoped.queryItemValue(QStringLiteral("in")), QStringLiteral("countryCode:DEU"));
+    QCOMPARE(scoped.queryItemValue(QStringLiteral("q")), query);
+    const QUrlQuery discover(HereUrls::discover(key, query, at, lang, 20, QStringLiteral("GBR")));
+    QCOMPARE(discover.queryItemValue(QStringLiteral("in")), QStringLiteral("countryCode:GBR"));
+    const QUrlQuery worldwide(HereUrls::autosuggest(key, query, at, lang));
+    QVERIFY(!worldwide.hasQueryItem(QStringLiteral("in")));
+    const QUrlQuery invalid(HereUrls::discover(key, query, at, lang, 20, QStringLiteral("DE")));
+    QVERIFY(!invalid.hasQueryItem(QStringLiteral("in")));
 }
 
 void TstDriver::urls_routeOmitsCourseByDefault()

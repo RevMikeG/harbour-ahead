@@ -6,10 +6,12 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QCryptographicHash>
 
 SearchController::SearchController(AppSettings *settings, HereClient *client, QObject *parent)
     : QObject(parent), m_settings(settings), m_client(client)
 {
+    m_searchCacheClock.start();
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(300);
     connect(&m_debounce, &QTimer::timeout, this, [this]() { run(false); });
@@ -83,14 +85,11 @@ void SearchController::setQuery(const QString &q)
     m_query = q;
     emit queryChanged();
     invalidateSearch();
+    m_results.clear();
+    m_error.clear();
+    emit resultsChanged();
     if (m_query.trimmed().size() < 3) {
         m_debounce.stop();
-        if (!m_results.isEmpty()) {
-            m_results.clear();
-            m_error.clear();
-            emit resultsChanged();
-        }
-        setBusy(false);
         return;
     }
     m_debounce.start();
@@ -121,9 +120,24 @@ void SearchController::run(bool discover)
             ? HereUrls::discover(m_settings->hereApiKey(), m_query, at, m_settings->lang(), 20, country)
             : HereUrls::autosuggest(m_settings->hereApiKey(), m_query, at, m_settings->lang(), 8, country);
     const QString fixture = discover ? QStringLiteral("discover") : QStringLiteral("autosuggest");
+    // Only exact requests are reusable, including country, location, language,
+    // endpoint and key. Keep no plaintext key or query in the cache index.
+    const QByteArray cacheKey = QCryptographicHash::hash(url.toEncoded(), QCryptographicHash::Sha256);
+    const qint64 now = m_searchCacheClock.elapsed();
+    for (auto it = m_searchCache.begin(); it != m_searchCache.end();) {
+        if (now - it.value().savedMs >= 60000) it = m_searchCache.erase(it);
+        else ++it;
+    }
+    if (!m_client->fixtureMode() && m_searchCache.contains(cacheKey)) {
+        m_results = m_searchCache.value(cacheKey).results;
+        m_error.clear();
+        setBusy(false);
+        emit resultsChanged();
+        return;
+    }
 
     setBusy(true);
-    m_reply = m_client->get(url, fixture, [this, gen](bool ok, const QJsonObject &json, const QString &err) {
+    m_reply = m_client->get(url, fixture, [this, gen, cacheKey](bool ok, const QJsonObject &json, const QString &err) {
         if (gen != m_generation)
             return;
         setBusy(false);
@@ -133,6 +147,15 @@ void SearchController::run(bool discover)
         } else {
             m_results = ItineraryParser::parsePlaces(json);
             m_error.clear();
+            if (!m_client->fixtureMode() && !m_results.isEmpty()) {
+                if (m_searchCache.size() >= 24) {
+                    auto oldest = m_searchCache.begin();
+                    for (auto it = m_searchCache.begin(); it != m_searchCache.end(); ++it)
+                        if (it.value().savedMs < oldest.value().savedMs) oldest = it;
+                    m_searchCache.erase(oldest);
+                }
+                m_searchCache.insert(cacheKey, SearchCacheEntry{m_results, m_searchCacheClock.elapsed()});
+            }
         }
         emit resultsChanged();
     });

@@ -97,39 +97,47 @@ function transitIcon(transportMode) {
     }
 }
 
-function turnIcon(action, direction) {
+// Mirror the known bundled glyphs rather than depending on additional font glyphs.
+function turnSymbol(action, direction, guidance) {
+    guidance = guidance || {};
+    var left = direction === "left" || direction === "slightLeft" || direction === "sharpLeft";
+    var right = direction === "right" || direction === "slightRight" || direction === "sharpRight";
+    var name = "straight", mirror = false;
     switch (action) {
-    case "depart": return "trip_origin";
-    case "arrive": return "flag";
+    case "depart": name = "trip_origin"; break;
+    case "arrive": name = "flag"; break;
     case "continue":
-    case "roundaboutPass": return "straight";
-    case "uTurn": return "u_turn_left";
+    case "roundaboutPass": break;
+    case "uTurn":
+        name = "u_turn_left"; mirror = right; break;
     case "fork":
-        return direction === "right" ? "fork_right" : "fork_left";
+        name = left ? "fork_left" : right ? "fork_right" : "warning"; break;
     case "roundaboutEnter":
-    case "roundaboutExit": return "roundabout_right";
-    case "rampProceed": return "ramp_right";
+    case "roundaboutExit":
+        name = "roundabout_right";
+        mirror = guidance.roundaboutClockwise === true;
+        break;
     case "exit":
-        if (direction === "left" || direction === "slightLeft" || direction === "sharpLeft") return "fork_left";
-        if (direction === "right" || direction === "slightRight" || direction === "sharpRight") return "fork_right";
-        // Unknown exit side: do not display a misleading straight-ahead instruction.
-        return "warning";
+        name = left || right ? "ramp_right" : "warning"; mirror = left; break;
+    case "rampProceed":
     case "ramp":
-        if (direction === "left" || direction === "slightLeft") return "fork_left";
-        if (direction === "right" || direction === "slightRight") return "fork_right";
-        return "straight";
+        name = left || right ? "ramp_right" : "straight"; mirror = left; break;
     case "turn":
         switch (direction) {
-        case "left": return "turn_left";
-        case "right": return "turn_right";
-        case "slightLeft": return "turn_slight_left";
-        case "slightRight": return "turn_slight_right";
-        case "sharpLeft": return "turn_sharp_left";
-        case "sharpRight": return "turn_sharp_right";
-        default: return "straight";
+        case "left": name = "turn_left"; break;
+        case "right": name = "turn_right"; break;
+        case "slightLeft": name = "turn_slight_left"; break;
+        case "slightRight": name = "turn_slight_right"; break;
+        case "sharpLeft": name = "turn_sharp_left"; break;
+        case "sharpRight": name = "turn_sharp_right"; break;
         }
-    default: return "straight";
+        break;
     }
+    return {name: name, mirror: mirror};
+}
+
+function turnIcon(action, direction) {
+    return turnSymbol(action, direction).name;
 }
 
 // HERE's actions carry no road class, so motorway manoeuvres are recognised

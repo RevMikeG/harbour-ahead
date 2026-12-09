@@ -4,14 +4,6 @@ TARGET = tst_driver
 TEMPLATE = app
 CONFIG += console c++14 testcase
 
-contains(CONFIG, ahead_public) {
-    CONFIG -= ahead_personal
-    DEFINES -= AHEAD_PERSONAL_BUILD
-}
-
-contains(CONFIG, ahead_personal) {
-    DEFINES += AHEAD_PERSONAL_BUILD
-}
 CONFIG -= app_bundle
 QT += testlib network positioning
 QT -= gui

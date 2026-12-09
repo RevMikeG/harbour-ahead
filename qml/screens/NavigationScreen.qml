@@ -404,6 +404,7 @@ Item {
                 width: root.cardSide * 0.42
                 height: width
                 readonly property var guidance: Navigator.junctionGuidance
+                readonly property var symbol: Fmt.turnSymbol(Navigator.maneuverAction, Navigator.maneuverDirection, guidance)
                 readonly property bool roundabout: Navigator.maneuverAction === "roundaboutEnter" || Navigator.maneuverAction === "roundaboutExit"
                 readonly property bool numberedFallback: roundabout && !schematic && (guidance.roundaboutExit || 0) > 0
                 readonly property bool schematic: roundabout
@@ -412,7 +413,8 @@ Item {
                 Icon {
                     anchors.centerIn: parent
                     visible: !turnIcon.schematic && !turnIcon.numberedFallback
-                    name: Fmt.turnIcon(Navigator.maneuverAction, Navigator.maneuverDirection)
+                    name: turnIcon.symbol.name
+                    transform: Scale { origin.x: turnIcon.width / 2; xScale: turnIcon.symbol.mirror ? -1 : 1 }
                     size: parent.width
                     color: "#ffffff"
                 }
@@ -555,7 +557,9 @@ Item {
             }
             Icon {
                 anchors.horizontalCenter: parent.horizontalCenter
-                name: Fmt.turnIcon(Navigator.thenAction, Navigator.thenDirection)
+                readonly property var symbol: Fmt.turnSymbol(Navigator.thenAction, Navigator.thenDirection)
+                name: symbol.name
+                transform: Scale { origin.x: width / 2; xScale: symbol.mirror ? -1 : 1 }
                 size: root.driving ? root.drivingText * 1.25 : root.cardSide * 0.2
                 color: "#ffffff"
             }

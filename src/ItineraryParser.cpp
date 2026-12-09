@@ -206,6 +206,33 @@ void enrichActions(QVariantList &actions, const QJsonArray &rich, int baseOffset
         }
         if (kind == QLatin1String("roundaboutEnter") || kind == QLatin1String("roundaboutExit")) {
             QVariantMap g = action.value(QStringLiteral("junctionGuidance")).toMap();
+            // HERE basic actions can represent the entire roundabout as an
+            // exit at the ENTRY offset. Pair it with the detailed entry/exit.
+            if (kind == QLatin1String("roundaboutExit")) {
+                const int ownNumber = action.value(QStringLiteral("exit")).toInt();
+                const int boundary = i + 1 < actions.size()
+                        ? actions.at(i + 1).toMap().value(QStringLiteral("offset")).toInt() - baseOffset
+                        : coords.size();
+                for (int j = 0; j + 1 < rich.size(); ++j) {
+                    const auto entry = rich.at(j).toObject();
+                    if (entry.value(QStringLiteral("action")).toString() != QLatin1String("roundaboutEnter")
+                            || entry.value(QStringLiteral("offset")).toInt(-1) != offset) continue;
+                    int k = j + 1;
+                    while (k < rich.size() && rich.at(k).toObject().value(QStringLiteral("action")).toString() == QLatin1String("roundaboutPass")) ++k;
+                    if (k >= rich.size()) break;
+                    const auto exit = rich.at(k).toObject();
+                    const int end = exit.value(QStringLiteral("offset")).toInt(-1);
+                    const int number = exit.value(QStringLiteral("exit")).toInt();
+                    if (exit.value(QStringLiteral("action")).toString() != QLatin1String("roundaboutExit")
+                            || end <= offset || end >= boundary
+                            || (ownNumber > 0 && number > 0 && ownNumber != number)) break;
+                    const auto eg = junctionGuidance(exit);
+                    for (auto it = eg.constBegin(); it != eg.constEnd(); ++it) g[it.key()] = it.value();
+                    const auto geometry = roundaboutGeometry(coords, offset, end);
+                    for (auto it = geometry.constBegin(); it != geometry.constEnd(); ++it) g[it.key()] = it.value();
+                    break;
+                }
+            }
             const int ownExit = action.value(QStringLiteral("exit")).toInt();
             if (ownExit > 0 && g.value(QStringLiteral("roundaboutExit")).toInt() <= 0)
                 g[QStringLiteral("roundaboutExit")] = ownExit;

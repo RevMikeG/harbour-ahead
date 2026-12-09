@@ -230,6 +230,17 @@ void enrichActions(QVariantList &actions, const QJsonArray &rich, int baseOffset
                     for (auto it = eg.constBegin(); it != eg.constEnd(); ++it) g[it.key()] = it.value();
                     const auto geometry = roundaboutGeometry(coords, offset, end);
                     for (auto it = geometry.constBegin(); it != geometry.constEnd(); ++it) g[it.key()] = it.value();
+                    // HERE's signed roundabout angle measures the schematic
+                    // arc, not a signed vehicle heading change. Negative is
+                    // left-hand traffic (clockwise circulation).
+                    const auto angleValue = exit.value(QStringLiteral("roundaboutAngle"));
+                    if (angleValue.isDouble()) {
+                        const double angle = angleValue.toDouble();
+                        if (std::isfinite(angle) && std::abs(angle) > 0 && std::abs(angle) <= 360) {
+                            g[QStringLiteral("roundaboutClockwise")] = angle < 0;
+                            g[QStringLiteral("roundaboutExitBearing")] = angle < 0 ? -180.0 - angle : 180.0 - angle;
+                        }
+                    }
                     break;
                 }
             }

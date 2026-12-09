@@ -4,18 +4,7 @@ TARGET = harbour-ahead
 
 CONFIG += sailfishapp c++14
 
-# Private traffic integration is explicitly opt-in at build time.
-contains(CONFIG, ahead_public) {
-    CONFIG -= ahead_personal
-    DEFINES -= AHEAD_PERSONAL_BUILD
-}
-
-contains(CONFIG, ahead_personal) {
-    DEFINES += AHEAD_PERSONAL_BUILD
-    message("Ahead build profile: PERSONAL")
-} else {
-    message("Ahead build profile: PUBLIC")
-}
+# One standard build; traffic access is configured at runtime.
 QT += network positioning multimedia concurrent
 
 VERSION = 0.9.6

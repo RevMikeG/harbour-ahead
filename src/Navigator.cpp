@@ -743,7 +743,7 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
         // A stationary car marginally outside the road geometry should not
         // consume the entire reroute allowance without moving.
         if (m_mode == QLatin1String("car") && m_rerouteCount > 0
-                && m_lastSpeed >= 0 && m_lastSpeed < 1.0) return;
+                && m_lastSpeed >= 0 && m_lastSpeed < 1.0 && !m_routeRetryPending) return;
         if (m_retryAfterMs >= 0 && tsMs < m_retryAfterMs) return;
         if (m_rerouteCount >= kRerouteMaxCount)
             return;
@@ -760,7 +760,9 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
     emit stateChanged();
     emit announce(tr("Recalculating route…"), QStringLiteral("rerouting"));
 
-    const int courseArg = (m_mode == QStringLiteral("car") && headingDeg >= 0) ? int(headingDeg) : -1;
+    const int courseArg = (m_mode == QStringLiteral("car") && m_lastSpeed >= 4.0
+                           && m_lastAccuracy >= 0 && m_lastAccuracy <= 20
+                           && headingDeg >= 0 && headingDeg < 360) ? int(headingDeg) : -1;
     if (m_requester)
         m_requester(lat, lng, courseArg);
 
@@ -814,14 +816,12 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
             first[QStringLiteral("avoidSegments")] = m_avoidSegments;
             items[0] = first;
         }
-        if (!ok && !m_addingStop) {
-            // Failed network attempts must not exhaust the per-trip quota.
-            m_rerouteCount = qMax(0, m_rerouteCount - 1);
-            m_failedReroutes = qMin(5, m_failedReroutes + 1);
-            m_retryAfterMs = now() + qMin(120000, 5000 * (1 << m_failedReroutes));
-            m_routeRetryPending = true;
-        }
-        applyRerouteResult(ok && !items.isEmpty(), items);
+        const bool usable = ok && !items.isEmpty()
+                && items.first().toMap().value(QStringLiteral("coordinates")).toList().size() >= 2;
+        if (!usable)
+            qWarning("Navigation: %s reroute returned %s",
+                     tomtom ? "TomTom" : "HERE", ok ? "no usable route" : "request failure");
+        applyRerouteResult(usable, items);
     };
     if (avoiding)
         m_client->post(url, HereUrls::avoidSegmentsBody(m_avoidSegments), fixture, reroutedCb);
@@ -1073,6 +1073,16 @@ void Navigator::dropFailedStop()
 
 void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
 {
+    ok = ok && !items.isEmpty()
+            && items.first().toMap().value(QStringLiteral("coordinates")).toList().size() >= 2;
+    if (!ok && m_rerouting && !m_addingStop) {
+        // Both transport failures and empty/unusable successful responses
+        // must back off rather than exhaust the successful-reroute quota.
+        m_rerouteCount = qMax(0, m_rerouteCount - 1);
+        m_failedReroutes = qMin(5, m_failedReroutes + 1);
+        m_retryAfterMs = now() + qMin(120000, 5000 * (1 << m_failedReroutes));
+        m_routeRetryPending = true;
+    }
     m_rerouting = false;
     qInfo("Navigation: reroute %s", ok ? "succeeded" : "failed");
     if (!ok)

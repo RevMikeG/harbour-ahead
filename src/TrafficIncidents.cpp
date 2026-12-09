@@ -562,12 +562,6 @@ QPointer<QNetworkReply> TrafficIncidents::privateGet(const QString &country,std:
 }
 QPointer<QNetworkReply> TrafficIncidents::privateGetEndpoint(const QString &country,const QString &road,std::function<void(bool,const QJsonObject&,int)> cb)
 {
-#ifndef AHEAD_PERSONAL_BUILD
-    Q_UNUSED(country);
-    Q_UNUSED(road);
-    QTimer::singleShot(0,this,[cb]{cb(false,QJsonObject(),0);});
-    return {};
-#else
     QUrl url=AppSettings::privateTrafficOrigin(m_settings->privateTrafficUrl());
     const bool auxiliary=country==QLatin1String("GB.signals") || country==QLatin1String("GB.fused");
     if (url.isEmpty() || !m_settings->privateTrafficConfigured() ||
@@ -581,8 +575,10 @@ QPointer<QNetworkReply> TrafficIncidents::privateGetEndpoint(const QString &coun
     request.setAttribute(QNetworkRequest::FollowRedirectsAttribute,false);
     request.setAttribute(QNetworkRequest::CookieLoadControlAttribute,QNetworkRequest::Manual);
     request.setAttribute(QNetworkRequest::CookieSaveControlAttribute,QNetworkRequest::Manual);
-    request.setRawHeader("CF-Access-Client-Id",m_settings->privateTrafficId().toUtf8());
-    request.setRawHeader("CF-Access-Client-Secret",m_settings->privateTrafficPassword().toUtf8());
+    if (!m_settings->privateTrafficId().isEmpty()) {
+        request.setRawHeader("CF-Access-Client-Id",m_settings->privateTrafficId().toUtf8());
+        request.setRawHeader("CF-Access-Client-Secret",m_settings->privateTrafficPassword().toUtf8());
+    }
     request.setRawHeader("Accept","application/json");
     auto reply=m_privateNetwork.get(request);
     auto timer=new QTimer(reply); timer->setSingleShot(true);
@@ -597,13 +593,12 @@ QPointer<QNetworkReply> TrafficIncidents::privateGetEndpoint(const QString &coun
         reply->deleteLater(); cb(ok && !json.isEmpty(),json,status);
     });
     return reply;
-#endif
 }
 void TrafficIncidents::testPrivateConnection()
 {
     if (m_testReply || m_client->fixtureMode()) return;
     if (!m_settings->privateTrafficConfigured()) {
-        emit privateConnectionTested(false,tr("Save a valid HTTPS server, ID and password first.")); return;
+        emit privateConnectionTested(false,tr("Save a valid HTTPS server and, if required, both authentication fields first.")); return;
     }
     m_testReply=privateGet(QStringLiteral("FI"),[this](bool ok,const QJsonObject &json,int status){
         m_testReply.clear();

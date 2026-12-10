@@ -729,6 +729,62 @@ QVariantList TrafficIncidents::deduplicateJourneyReports(const QVariantList &ite
         }
         if (!merged) out.append(item);
     }
+    // Street Manager permits and NH reports have no common verified road
+    // identity or event ID. Show a possible overlap only; never merge them.
+    auto overlapsStreetClosure = [&](const QVariantMap &work,const QVariantMap &other) {
+        if(work.value("type").toString()!=QLatin1String("sm_roadworks") ||
+           work.value("source").toString()!=QLatin1String("street_manager") ||
+           work.value("restriction_status").toString()!=QLatin1String("reported_in_progress") ||
+           work.value("planned").toBool() || work.value("status_conflict").toBool() ||
+           !work.value("carriageway_affected").toBool() ||
+           work.value("traffic_management").toString()!=QLatin1String("road_closure") ||
+           work.value("traffic_management_basis").toString()!=QLatin1String("reported_current")) return false;
+        const auto source=other.value("source").toString(), type=other.value("type").toString();
+        const bool rest=source==QLatin1String("national-highways-rest") && type==QLatin1String("nh_closure");
+        const bool ntis=source==QLatin1String("open") && type==QLatin1String("closure") &&
+            other.value("country").toString()==QLatin1String("GB") &&
+            other.value("redistribution_allowed")==QVariant(false);
+        if((!rest&&!ntis)||other.value("planned").toBool()||
+           !work.contains("along")||!other.contains("along")||
+           qAbs(work.value("along").toDouble()-other.value("along").toDouble())>100) return false;
+        const auto actual=QDateTime::fromString(work.value("dates").toMap().value("actual_start").toString(),Qt::ISODate);
+        const auto start=date(other,"startTime","start"), end=date(other,"endTime","end");
+        const auto expires=date(work,"endTime","end");
+        if(!actual.isValid()||!start.isValid()||!end.isValid()||!expires.isValid()||
+           actual>now||start>now||end<=now||expires<=now||qAbs(actual.secsTo(start))>3600) return false;
+        const auto ag=work.value("geometry").toMap(), bg=other.value("geometry").toMap();
+        if(ag.value("type").toString()!=QLatin1String("LineString")||
+           bg.value("type").toString()!=QLatin1String("LineString")) return false;
+        const auto al=ag.value("coordinates").toList(), bl=bg.value("coordinates").toList();
+        if(al.size()<2||al.size()!=bl.size()) return false;
+        bool forward=true,reverse=true;
+        auto near=[](const QVariant &a,const QVariant &b) {
+            const auto p=a.toList(),q=b.toList();
+            return p.size()==2&&q.size()==2&&
+                NavGeo::metersBetween(p[1].toDouble(),p[0].toDouble(),q[1].toDouble(),q[0].toDouble())<=12;
+        };
+        for(int i=0;i<al.size();++i) {
+            forward=forward&&near(al[i],bl[i]);
+            reverse=reverse&&near(al[i],bl[bl.size()-1-i]);
+        }
+        return forward||reverse;
+    };
+    for(int i=0;i<out.size();++i) {
+        auto work=out[i].toMap();
+        if(work.value("type").toString()!=QLatin1String("sm_roadworks")) continue;
+        QVariantList overlaps;
+        for(const auto &v:items) {
+            const auto other=v.toMap();
+            if(overlapsStreetClosure(work,other))
+                overlaps.append(QVariantMap{{"id",other.value("id")},{"attribution",other.value("attribution")},
+                    {"endTime",date(other,"endTime","end").toString(Qt::ISODate)}});
+            if(overlaps.size()>=5) break;
+        }
+        if(!overlaps.isEmpty()) {
+            work.insert("possibleClosureOverlaps",overlaps);
+            out[i]=work;
+        }
+    }
     for (int i=0;i<out.size();++i) {
         auto signal=out[i].toMap();
         if (signal.value("type").toString()!=QLatin1String("nh_signal")) continue;

@@ -766,8 +766,12 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
     const int courseArg = (m_mode == QStringLiteral("car") && m_lastSpeed >= 4.0
                            && m_lastAccuracy >= 0 && m_lastAccuracy <= 20
                            && headingDeg >= 0 && headingDeg < 360) ? int(headingDeg) : -1;
+    const bool tomtom = m_mode == QLatin1String("car") && m_itinerary.value(QStringLiteral("provider")).toString() == QLatin1String("tomtom");
+    // Alternate an unconstrained retry with the preferred heading-aware
+    // request following failures; never change TomTom's course argument.
+    const int hereCourse = (m_failedReroutes % 2 == 1) ? -1 : courseArg;
     if (m_requester)
-        m_requester(lat, lng, courseArg);
+        m_requester(lat, lng, tomtom ? courseArg : hereCourse);
 
     if (!m_client || !m_settings) {
         // Test-only Navigators built without real collaborators: the spy
@@ -777,7 +781,6 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
         emit stateChanged();
         return;
     }
-    const bool tomtom = m_mode == QLatin1String("car") && m_itinerary.value(QStringLiteral("provider")).toString() == QLatin1String("tomtom");
     if (!m_client->fixtureMode() && (tomtom ? m_settings->tomtomApiKey().isEmpty() : !m_settings->hasHereKey())) {
         m_rerouting = false;
         dropFailedStop();
@@ -799,9 +802,6 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
     }
     const QString variant = mode == QStringLiteral("bicycle") && m_variant == QStringLiteral("green")
             ? QStringLiteral("fast") : m_variant;
-    // If a moving HERE request failed, retry once without the course
-    // constraint on the next eligible fresh fix. Preserve TomTom behavior.
-    const int hereCourse = (m_failedReroutes % 2 == 1) ? -1 : courseArg;
     qInfo("Navigation: %s reroute, moving=%d, heading constraint=%d, failures=%d",
           tomtom ? "TomTom" : "HERE", int(m_lastSpeed >= 4.0),
           int((tomtom ? courseArg : hereCourse) >= 0), m_failedReroutes);
@@ -1126,11 +1126,13 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
                 // A moving vehicle may have passed the new route's first
                 // junction while the request was in flight. Retry promptly
                 // from its next fresh fix, not the obsolete request origin.
-                const qint64 delay = here && m_lastSpeed >= 4.0 ? 3000 : 30000;
+                const qint64 delay = here && m_lastSpeed >= 1.0 ? 3000 : 30000;
                 m_retryAfterMs = now() + delay;
                 m_routeRetryPending = true;
-                m_offRoute = true;
-                m_offRouteSinceMs = now();
+                if (here) {
+                    m_offRoute = true;
+                    m_offRouteSinceMs = now();
+                }
                 qInfo("Navigation: replacement route outside matching corridor, deviation %.1f m; retry delay %lld ms",
                       double(deviation), static_cast<long long>(delay));
             }
@@ -1146,7 +1148,8 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
                 m_traveled = 0;
                 m_lastMatchPoint = 0;
             }
-            emit snappedChanged();
+            if (here) emit snappedChanged();
+            else replacementMatches = true; // retain the existing TomTom announcement behavior
         }
         m_state = QStringLiteral("guiding");
         if (replacementMatches)

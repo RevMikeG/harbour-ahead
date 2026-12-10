@@ -63,6 +63,7 @@ public:
     QVariantList streetWorks() const { return m_streetWorks.items; }
     QString streetWorksStatus() const { return m_streetWorks.status; }
     static bool parseStreetWorks(const QJsonObject &json, qint64 now, QVariantList &items, QDateTime &expiry);
+    static QVariantList matchStreetWorks(const QVariantList &items,const Coordinates &coords,const QVector<qreal> &distances,qreal progress);
     static QString streetWorksBbox(const Coordinates &coords,const QVector<qreal> &distances,qreal progress);
     static QString ukRoadNumber(const QString &text);
     static QVariantList matchNhRoute(

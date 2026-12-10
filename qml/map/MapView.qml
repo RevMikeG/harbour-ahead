@@ -422,6 +422,28 @@ Item {
         onNhRestrictionsChanged: nhOverlayRefresh.restart()
     }
 
+    // Street Manager has its own lifecycle so NH refreshes cannot erase it.
+    readonly property bool showStreetWorks: root.showNhOverlays
+    onShowStreetWorksChanged: root.refreshStreetWorks()
+    function refreshStreetWorks() {
+        if (!mapLoader.item) return
+        if (!root.showStreetWorks) {
+            mapLoader.item.clearStreetWorks()
+            return
+        }
+        mapLoader.item.setStreetWorks(TrafficIncidents.streetWorks)
+    }
+    Timer {
+        id: streetWorksRefresh
+        interval: 500
+        repeat: false
+        onTriggered: root.refreshStreetWorks()
+    }
+    Connections {
+        target: TrafficIncidents
+        onStreetWorksChanged: streetWorksRefresh.restart()
+    }
+
     function clearRoutes() {
         if (mapLoader.item) mapLoader.item.clearRoutes()
     }
@@ -718,6 +740,7 @@ Item {
             if (status === Loader.Ready) {
                 root.applyStyle()
                 nhOverlayRefresh.restart()
+                streetWorksRefresh.restart()
                 if (root.hasFix && root.fixAccuracy >= 0 && root.fixAccuracy <= root.maxFixAccuracy)
                     root.centerOnMe()
                 else if (AppTools.devScreen === "" && root._startupLocation.lat !== undefined) {
@@ -756,6 +779,8 @@ Item {
                     TrafficIncidents.nhSpeedItems.length > 0 ||
                     TrafficIncidents.nhClosureItems.length > 0)
                    ? "\nPowered by National Highways’ Transport Data Feeds" : "")
+                + (root.showStreetWorks && TrafficIncidents.streetWorks.length > 0
+                   ? "\nDepartment for Transport — Street Manager" : "")
 
         }
         MouseArea {

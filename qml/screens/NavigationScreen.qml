@@ -22,7 +22,7 @@ Item {
     readonly property real incidentPanelInset: incidentDetails.visible ? incidentDetails.height + M.spacingS : 0
     property int selectedIncidentIndex: 0
     function incidentIcon(kind) {
-        return kind === "nh_vms" ? "info" : kind === "nh_speed" ? "info"
+        return kind === "nh_vms" || kind === "nh_signal" ? "info" : kind === "nh_speed" ? "info"
              : kind === "closure" || kind === "nh_closure" ? "block" : kind === "roadworks" ? "construction"
              : kind === "accident" ? "car_crash" : kind === "congestion" ? "traffic" : "warning"
     }
@@ -31,6 +31,7 @@ Item {
         case "nh_closure": return qsTr("Reported closure")
         case "nh_speed": return qsTr("Reported speed restriction")
         case "nh_vms": return qsTr("Motorway message sign")
+        case "nh_signal": return qsTr("Observed motorway signal")
         case "closure": return qsTr("Road closure")
         case "roadworks": return qsTr("Roadworks")
         case "accident": return qsTr("Accident")
@@ -49,6 +50,14 @@ Item {
     function incidentDescription(it) {
         if (!it) return ""
         var rows = []
+        if (it.type === "nh_signal") {
+            if (it.road) rows.push(it.road + " · " + (it.direction || ""))
+            if (it.mandatory_mph) rows.push(qsTr("Last observed mandatory sign: %1 mph").arg(it.mandatory_mph))
+            if (it.advisory_mph) rows.push(qsTr("Last observed advisory sign: %1 mph").arg(it.advisory_mph))
+            if (it.closedLanes && it.closedLanes.length)
+                rows.push(qsTr("Reported closed lane numbers: %1 of %2 lanes").arg(it.closedLanes.join(", ")).arg(it.laneCount))
+            else if (it.laneClosed) rows.push(qsTr("Lane closure reported; lane position unknown"))
+        }
         if (it.type === "nh_speed" && Number(it.speed_mph) > 0) {
             rows.push(qsTr("Reported restriction: %1 mph").arg(it.speed_mph))
             if (it.compliance === "mandatory") rows.push(qsTr("Reported as mandatory"))
@@ -96,6 +105,25 @@ Item {
     Connections {
         target: Navigator
         onIncidentsChanged: {
+            // Never keep a tapped report after it expires, is passed or
+            // disappears on a replacement route.
+            if (root.selectedIncidentGroup.length) {
+                var current = Navigator.journeyBarIncidents
+                var fresh = []
+                var selected = root.selectedIncidentGroup[root.selectedIncidentIndex]
+                var selectedIndex = 0
+                for (var k = 0; k < root.selectedIncidentGroup.length; ++k) {
+                    for (var j = 0; j < current.length; ++j) {
+                        if (current[j].id && current[j].id === root.selectedIncidentGroup[k].id) {
+                            if (selected && selected.id === current[j].id) selectedIndex = fresh.length
+                            fresh.push(current[j])
+                            break
+                        }
+                    }
+                }
+                root.selectedIncidentGroup = fresh
+                root.selectedIncidentIndex = selectedIndex
+            }
             if (!root.driving || root.muted || !AppSettings.voiceGuidance || root.simulate
                     || root.gpsStale || Navigator.state !== "guiding" || Navigator.offRoute
                     || Navigator.rerouting || !Navigator.snapped || Navigator.currentSpeed < 4
@@ -175,6 +203,12 @@ Item {
     }
     function nhPreviewText(it) {
         if (!it) return ""
+        if (it.type === "nh_signal") {
+            if (it.laneClosed || (it.closedLanes && it.closedLanes.length))
+                return qsTr("Possible lane closure ahead")
+            if (it.mandatory_mph) return qsTr("Observed speed sign: %1 mph").arg(it.mandatory_mph)
+            if (it.advisory_mph) return qsTr("Observed advisory sign: %1 mph").arg(it.advisory_mph)
+        }
         if (it.type === "nh_speed" && Number(it.speed_mph) > 0)
             return qsTr("Reported restriction: %1 mph").arg(it.speed_mph)
         return incidentLabel(it.type)
@@ -1193,6 +1227,13 @@ Item {
                 width: parent.width
                 variant: "caption"
                 text: incidentDetails.incident ? qsTr("Approximate location · %1 · %2").arg(Fmt.distance(incidentDetails.incident.distance, AppSettings.units)).arg(incidentDetails.incident.attribution || "") : ""
+            }
+            MText {
+                width: parent.width
+                variant: "caption"
+                wrapMode: Text.WordWrap
+                visible: !!incidentDetails.incident && incidentDetails.incident.type === "nh_signal"
+                text: qsTr("Last observed signal only. Carriageway and lane position not verified. Follow roadside signs.")
             }
             TextButton {
                 visible: root.selectedIncidentGroup.length > 1

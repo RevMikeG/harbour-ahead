@@ -91,9 +91,13 @@ QUrl HereUrls::route(const QString &key, const QString &mode, LatLng from, LatLn
     // courseDegrees >= 0 means "reroute while moving": tells HERE which direction
     // we're already travelling in, so the new route starts ahead of us rather
     // than behind, e.g. sending us straight into a U-turn.
-    q.addQueryItem(QStringLiteral("origin"), courseDegrees >= 0
-                   ? coord(from) + QStringLiteral(";course=") + QString::number(courseDegrees)
-                   : coord(from));
+    QString origin = coord(from);
+    if (courseDegrees >= 0 && courseDegrees < 360) {
+        origin += QStringLiteral(";course=") + QString::number(courseDegrees);
+        if (mode == QLatin1String("car"))
+            origin += QStringLiteral(";minCourseDistance=50");
+    }
+    q.addQueryItem(QStringLiteral("origin"), origin);
     // passThrough: the route must go through the point but not stop there, so
     // it takes the shortest way past it instead of detouring to "arrive".
     for (const LatLng &v : vias)

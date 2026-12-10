@@ -36,6 +36,7 @@ private slots:
     void nhJourneyCacheProgress();
     void streetWorksParser();
     void streetWorksRouteMatching();
+    void streetWorksClosureOverlap();
     // --- FlexiblePolyline --------------------------------------------
     void polyline_decodesKnownEncoding();
     void polyline_rejectsBadVersion();
@@ -3088,4 +3089,51 @@ void TstDriver::streetWorksRouteMatching()
     QCOMPARE(match(other).size(),1);
     QVERIFY(!TrafficIncidents::streetWorksBbox(route,distances,0).isEmpty());
     QVERIFY(TrafficIncidents::streetWorksBbox({{0,0},{0,1}},QVector<qreal>{0,1000},0).isEmpty());
+}
+
+
+void TstDriver::streetWorksClosureOverlap()
+{
+    const auto now=QDateTime::currentDateTimeUtc();
+    const QVariantList line{QVariant(QVariantList{-2.0,53.003}),
+                            QVariant(QVariantList{-2.0,53.009})};
+    const QVariantMap work{
+        {"id","streetmanager:PERMIT:1"},{"type","sm_roadworks"},{"source","street_manager"},
+        {"restriction_status","reported_in_progress"},{"carriageway_affected",true},
+        {"traffic_management","road_closure"},{"traffic_management_basis","reported_current"},
+        {"planned",false},{"approximate",true},{"navigation_eligible",false},
+        {"along",350.0},{"endTime",now.addSecs(90).toString(Qt::ISODate)},
+        {"dates",QVariantMap{{"actual_start",now.addSecs(-600).toString(Qt::ISODate)}}},
+        {"geometry",QVariantMap{{"type","LineString"},{"coordinates",line}}}
+    };
+    const QVariantMap nh{
+        {"id","nh:closure:1"},{"source","national-highways-rest"},{"type","nh_closure"},
+        {"planned",false},{"along",355.0},{"startTime",now.addSecs(-900).toString(Qt::ISODate)},
+        {"endTime",now.addSecs(120).toString(Qt::ISODate)},
+        {"geometry",QVariantMap{{"type","LineString"},{"coordinates",line}}}
+    };
+    auto check=[&](const QVariantMap &w,const QVariantMap &n,int expected) {
+        const auto result=TrafficIncidents::deduplicateJourneyReports(QVariantList{w,n});
+        QCOMPARE(result.size(),2);
+        QCOMPARE(result.first().toMap().value("id").toString(),w.value("id").toString());
+        QCOMPARE(result.first().toMap().value("possibleClosureOverlaps").toList().size(),expected);
+        QVERIFY(!result.first().toMap().value("navigation_eligible").toBool());
+        QCOMPARE(result.last().toMap(),n);
+    };
+    check(work,nh,1);
+    auto w=work; w.insert("planned",true); check(w,nh,0);
+    w=work;w.insert("traffic_management_basis","planned");check(w,nh,0);
+    w=work;w.insert("status_conflict",true);check(w,nh,0);
+    w=work;w.insert("traffic_management","lane_closure");check(w,nh,0);
+    w=work;w.remove("dates");check(w,nh,0);
+    auto n=nh;n.insert("planned",true);check(work,n,0);
+    n=nh;n.insert("startTime",now.addSecs(-5000).toString(Qt::ISODate));check(work,n,0);
+    n=nh;n.insert("endTime",now.addSecs(-1).toString(Qt::ISODate));check(work,n,0);
+    n=nh;n.insert("along",500.0);check(work,n,0);
+    n=nh;n.insert("geometry",QVariantMap{{"type","LineString"},{"coordinates",QVariantList{line.last(),line.first()}}});check(work,n,1);
+    n=nh;n.insert("geometry",QVariantMap{{"type","LineString"},{"coordinates",QVariantList{
+        QVariant(QVariantList{-2.001,53.003}),QVariant(QVariantList{-2.001,53.009})}}});check(work,n,0);
+    n=nh;n.insert("source","open");n.insert("type","closure");n.insert("country","GB");
+    n.insert("redistribution_allowed",false);check(work,n,1);
+    n.insert("country","FR");check(work,n,0);
 }

@@ -68,6 +68,14 @@ Item {
             if (rows.length === 0) rows.push(qsTr("Message text unavailable"))
         }
         if (it.description) rows.push(it.description)
+        if (it.relatedReports) {
+            for (var j = 0; j < it.relatedReports.length; ++j) {
+                var report = it.relatedReports[j]
+                rows.push(qsTr("Also reported by %1").arg(report.attribution || report.source || ""))
+                if (report.description && report.description !== it.description)
+                    rows.push(report.description)
+            }
+        }
         if (it.type.indexOf("nh_") === 0)
             rows.push(qsTr("Information only — follow roadside signs"))
         return rows.join("\n")

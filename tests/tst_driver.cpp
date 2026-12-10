@@ -311,6 +311,29 @@ void TstDriver::incidents_ukRoad()
     QCOMPARE(TrafficIncidents::parseUkRoad(doc,QStringLiteral("M1"),true,now,expiry).size(),1);
     QVERIFY(TrafficIncidents::parseUkRoad(doc,QStringLiteral("M62"),true,now,expiry).isEmpty());
     QVERIFY(TrafficIncidents::parseUkRoad(doc,QStringLiteral("M1"),true,now+31,expiry).isEmpty());
+    sig.insert("unit_id",QStringLiteral("test-unit"));
+    sig.insert("index",QStringLiteral("1"));
+    sig.insert("source_direction",QStringLiteral("northBound"));
+    auto state=sig.value("last_observed").toObject();
+    state.insert("lane_count",4);
+    state.insert("closed_lanes",QJsonArray{3,4});
+    sig.insert("last_observed",state);
+    doc.insert("signals",QJsonArray{sig});
+    const auto parsed=TrafficIncidents::parseUkRoad(doc,QStringLiteral("M1"),true,now,expiry);
+    QCOMPARE(parsed.size(),1);
+    const auto item=parsed.first().toMap();
+    QCOMPARE(item.value("id").toString(),QStringLiteral("ntis:signal:test-unit:1"));
+    QCOMPARE(item.value("type").toString(),QStringLiteral("nh_signal"));
+    QCOMPARE(item.value("laneCount").toInt(),4);
+    QCOMPARE(item.value("closedLanes").toList(),(QVariantList{3,4}));
+    QCOMPARE(item.value("publication").toDouble(),double(now-5));
+    QVERIFY(!item.value("navigation_eligible").toBool());
+    QVERIFY(!item.value("redistribution_allowed").toBool());
+    QVERIFY(expiry.isValid());
+    state.insert("state",QStringLiteral("blank"));
+    sig.insert("last_observed",state);
+    doc.insert("signals",QJsonArray{sig});
+    QVERIFY(TrafficIncidents::parseUkRoad(doc,QStringLiteral("M1"),true,now,expiry).isEmpty());
 }
 void TstDriver::incidents_open()
 {
@@ -2735,6 +2758,22 @@ void TstDriver::nhRouteMatching()
         QVariantList{restriction},
         coords, distances, 0).isEmpty());
 
+    // NTIS signals require an explicit compatible direction and a
+    // tighter point proximity than ordinary REST message signs.
+    QVariantList ntis;
+    for (const auto &v:items) {
+        auto item=v.toMap();
+        item.insert("type",QStringLiteral("nh_signal"));
+        ntis.append(item);
+    }
+    auto near=sign("parallel",53.005,-2.0007,"northBound").toMap();
+    near.insert("type",QStringLiteral("nh_signal"));
+    ntis.append(near);
+    const auto ntisMatched=TrafficIncidents::matchNhRoute(ntis,coords,distances,0);
+    QCOMPARE(ntisMatched.size(),1);
+    QCOMPARE(ntisMatched.first().toMap().value("id").toString(),QStringLiteral("northbound"));
+    QVERIFY(!ntisMatched.first().toMap().value("navigation_eligible").toBool());
+
     // Malformed route.
     QVERIFY(TrafficIncidents::matchNhRoute(
         items, coords, QVector<qreal>(), 0).isEmpty());
@@ -2799,6 +2838,45 @@ void TstDriver::nhJourneyDeduplication()
     variant = nh;
     variant.insert("type", "nh_speed");
     QCOMPARE(separate(variant), 2);
+
+    const QVariantMap signal{
+        {"id","ntis:signal:test:1"},{"type","nh_signal"},{"source","ntis"},
+        {"road","M1"},{"direction","northBound"},{"directionCompatible",true},
+        {"mandatory_mph",50},{"along",350.0},
+        {"publication",double(now.addSecs(-10).toMSecsSinceEpoch())/1000},
+        {"endTime",now.addSecs(60).toString(Qt::ISODate)},
+        {"geometry",QVariantMap{{"type","Point"},{"coordinates",QVariantList{-2.0,53.004}}}}
+    };
+    QVariantMap restriction=nh;
+    restriction.insert("type",QStringLiteral("nh_speed"));
+    restriction.insert("along",350.0);
+    restriction.insert("speed_mph",50);
+    restriction.insert("compliance",QStringLiteral("mandatory"));
+    restriction.insert("directionCompatible",true);
+    restriction.insert("references",QVariantList{QVariant(QVariantMap{
+        {"road","M1"},{"direction","northBound"}})});
+    auto correlated=[&](const QVariantMap &other) {
+        const auto result=TrafficIncidents::deduplicateJourneyReports(QVariantList{other,signal});
+        return result.last().toMap().value("corroboratingRestrictions").toList().size();
+    };
+    QCOMPARE(TrafficIncidents::deduplicateJourneyReports(QVariantList{restriction,signal}).size(),2);
+    QCOMPARE(correlated(restriction),1);
+    variant=restriction;
+    variant.insert("speed_mph",40);
+    QCOMPARE(correlated(variant),0);
+    variant=restriction;
+    variant.insert("compliance",QStringLiteral("advisory"));
+    QCOMPARE(correlated(variant),0);
+    variant=restriction;
+    variant.insert("planned",true);
+    QCOMPARE(correlated(variant),0);
+    variant=restriction;
+    variant.insert("endTime",now.addSecs(-1).toString(Qt::ISODate));
+    QCOMPARE(correlated(variant),0);
+    variant=restriction;
+    variant.insert("references",QVariantList{QVariant(QVariantMap{
+        {"road","M1"},{"direction","southBound"}})});
+    QCOMPARE(correlated(variant),0);
 }
 
 void TstDriver::nhJourneyCacheProgress()

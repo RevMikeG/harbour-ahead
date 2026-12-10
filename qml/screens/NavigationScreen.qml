@@ -23,7 +23,7 @@ Item {
     property int selectedIncidentIndex: 0
     function incidentIcon(kind) {
         return kind === "nh_vms" || kind === "nh_signal" ? "info" : kind === "nh_speed" ? "info"
-             : kind === "closure" || kind === "nh_closure" ? "block" : kind === "roadworks" ? "construction"
+             : kind === "closure" || kind === "nh_closure" ? "block" : (kind === "roadworks" || kind === "sm_roadworks") ? "construction"
              : kind === "accident" ? "car_crash" : kind === "congestion" ? "traffic" : "warning"
     }
     function incidentLabel(kind) {
@@ -34,6 +34,7 @@ Item {
         case "nh_signal": return qsTr("Observed motorway signal")
         case "closure": return qsTr("Road closure")
         case "roadworks": return qsTr("Roadworks")
+        case "sm_roadworks": return qsTr("Reported roadworks")
         case "accident": return qsTr("Accident")
         case "congestion": return qsTr("Congestion")
         case "lane_restriction": return qsTr("Lane restriction")
@@ -42,6 +43,11 @@ Item {
     }
     function incidentTitle(it) {
         if (!it) return ""
+        if (it.type === "sm_roadworks") {
+            if (it.restriction_status === "reported_in_progress") return qsTr("Reported active works")
+            if (it.restriction_status === "scheduled_today") return qsTr("Scheduled activity")
+            return qsTr("Planned works today")
+        }
         var label = incidentLabel(it.type)
         if (it.type === "nh_closure" || it.type === "nh_speed")
             return it.planned ? qsTr("Planned: %1").arg(label) : label
@@ -50,6 +56,15 @@ Item {
     function incidentDescription(it) {
         if (!it) return ""
         var rows = []
+        if (it.type === "sm_roadworks") {
+            if (it.street_name || it.town)
+                rows.push([it.street_name,it.town].filter(function(x){return !!x}).join(", "))
+            if (it.traffic_management)
+                rows.push((it.traffic_management_basis === "reported_current" ? qsTr("Reported: %1") : qsTr("Planned: %1")).arg(it.traffic_management.replace(/_/g," ")))
+            if (it.dates && it.dates.end_date)
+                rows.push(qsTr("Expected completion: %1").arg(String(it.dates.end_date).slice(0,10)))
+            return rows.join("\n")
+        }
         if (it.type === "nh_signal") {
             if (it.road) rows.push(it.road + " · " + (it.direction || ""))
             if (it.mandatory_mph) rows.push(qsTr("Last observed mandatory sign: %1 mph").arg(it.mandatory_mph))
@@ -890,7 +905,7 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: modelData.y
                         radius: width / 2
-                        color: modelData.items[0].approximate ? "#676767" : modelData.items[0].type === "closure" || modelData.items[0].type === "accident" ? "#b82020" : "#b65c00"
+                        color: modelData.items[0].type === "sm_roadworks" ? (modelData.items[0].planned ? "#8168b4" : "#d17b19") : modelData.items[0].approximate ? "#676767" : modelData.items[0].type === "closure" || modelData.items[0].type === "accident" ? "#b82020" : "#b65c00"
                         border.color: "#ffffff"
                         border.width: 1
                         Icon {
@@ -1330,12 +1345,21 @@ Item {
                 wrapMode: Text.WordWrap
                 maximumLineCount: 3
                 elide: Text.ElideRight
+                textFormat: Text.PlainText
                 text: root.incidentDescription(incidentDetails.incident)
             }
             MText {
                 width: parent.width
                 variant: "caption"
+                wrapMode: Text.WordWrap
                 text: incidentDetails.incident ? qsTr("Approximate location · %1 · %2").arg(Fmt.distance(incidentDetails.incident.distance, AppSettings.units)).arg(incidentDetails.incident.attribution || "") : ""
+            }
+            MText {
+                width: parent.width
+                variant: "caption"
+                wrapMode: Text.WordWrap
+                visible: !!incidentDetails.incident && incidentDetails.incident.type === "sm_roadworks"
+                text: qsTr("Reported works near route. Restriction and direction not verified. Follow roadside signs.")
             }
             Loader {
                 width: parent.width

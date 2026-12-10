@@ -799,16 +799,22 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
     }
     const QString variant = mode == QStringLiteral("bicycle") && m_variant == QStringLiteral("green")
             ? QStringLiteral("fast") : m_variant;
+    // If a moving HERE request failed, retry once without the course
+    // constraint on the next eligible fresh fix. Preserve TomTom behavior.
+    const int hereCourse = (m_failedReroutes % 2 == 1) ? -1 : courseArg;
+    qInfo("Navigation: %s reroute, moving=%d, heading constraint=%d, failures=%d",
+          tomtom ? "TomTom" : "HERE", int(m_lastSpeed >= 4.0),
+          int((tomtom ? courseArg : hereCourse) >= 0), m_failedReroutes);
     const QUrl url = tomtom ? HereUrls::tomtomRoute(m_settings->tomtomApiKey(), from, to, m_settings->lang(), 0, courseArg)
             : HereUrls::route(m_settings->hereApiKey(), mode, from, to, m_settings->lang(), m_settings->units(),
-                              0, courseArg, vias,
+                              0, hereCourse, vias,
                               mode == QStringLiteral("bicycle") && variant == QStringLiteral("short")
                                       ? QStringLiteral("short") : QString());
     const bool avoiding = !tomtom && mode == QStringLiteral("car") && !m_avoidSegments.isEmpty();
     const QString fixture = mode == QStringLiteral("bicycle") && !variant.isEmpty() && variant != QStringLiteral("fast")
             ? QStringLiteral("route_bicycle_") + variant
             : avoiding ? QStringLiteral("route_car_avoid") : QStringLiteral("route_") + mode;
-    auto reroutedCb = [this, gen, mode, variant, tomtom](bool ok, const QJsonObject &json, const QString &) {
+    auto reroutedCb = [this, gen, mode, variant, tomtom, lat, lng, tsMs](bool ok, const QJsonObject &json, const QString &) {
         if (gen != m_rerouteGeneration)
             return;
         QVariantList items = !ok ? QVariantList()
@@ -824,6 +830,9 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
         if (!usable)
             qWarning("Navigation: %s reroute returned %s",
                      tomtom ? "TomTom" : "HERE", ok ? "no usable route" : "request failure");
+        qInfo("Navigation: reroute response usable=%d, elapsed=%lld ms, vehicle movement=%.1f m",
+              int(usable), static_cast<long long>(qMax(qint64(0), now()-tsMs)),
+              double(NavGeo::metersBetween(lat,lng,m_lastLat,m_lastLng)));
         applyRerouteResult(usable, items);
     };
     if (avoiding)
@@ -1102,20 +1111,36 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
         // If a successful reroute still leaves the car outside the same
         // matching corridor, avoid repeatedly buying equivalent routes.
         // Do not change the snap threshold or mark the vehicle on-route.
+        bool replacementMatches = true;
         if (m_mode == QLatin1String("car") && m_lastRerouteMs >= 0
                 && m_coords.size() >= 2) {
             const qreal deviation = matchPositionToRoute(m_lastLat, m_lastLng);
-            if (deviation > offRouteThreshold(m_lastAccuracy)) {
-                m_retryAfterMs = now() + 30000;
+            const bool here = routingProvider() == QLatin1String("HERE");
+            replacementMatches = deviation >= 0 && deviation <= offRouteThreshold(m_lastAccuracy);
+            if (here && replacementMatches && m_lastSpeed >= 4.0 &&
+                    m_lastAccuracy >= 0 && m_lastAccuracy <= 20 &&
+                    m_lastHeading >= 0 && m_lastHeading < 360 &&
+                    deviation > 5 && NavGeo::angleDiff(m_lastHeading,m_snappedHeading)>120)
+                replacementMatches = false;
+            if (!replacementMatches) {
+                // A moving vehicle may have passed the new route's first
+                // junction while the request was in flight. Retry promptly
+                // from its next fresh fix, not the obsolete request origin.
+                const qint64 delay = here && m_lastSpeed >= 4.0 ? 3000 : 30000;
+                m_retryAfterMs = now() + delay;
                 m_routeRetryPending = true;
-                qInfo("Navigation: replacement route still outside snap corridor; delaying automatic retry");
+                m_offRoute = true;
+                m_offRouteSinceMs = now();
+                qInfo("Navigation: replacement route outside matching corridor, deviation %.1f m; retry delay %lld ms",
+                      double(deviation), static_cast<long long>(delay));
             }
             m_traveled = 0;
             m_lastMatchPoint = 0;
         }
         m_state = QStringLiteral("guiding");
-        emit announce(addedStop ? tr("Stop added") : tr("Route updated"),
-                      addedStop ? QStringLiteral("stopAdded") : QStringLiteral("rerouted"));
+        if (replacementMatches)
+            emit announce(addedStop ? tr("Stop added") : tr("Route updated"),
+                          addedStop ? QStringLiteral("stopAdded") : QStringLiteral("rerouted"));
         emit rerouted(newItinerary);
         emit maneuverChanged();
         if (m_incidents && m_mode == QLatin1String("car"))

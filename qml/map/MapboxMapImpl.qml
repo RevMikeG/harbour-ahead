@@ -508,6 +508,135 @@ Item {
         }
     }
 
+    // --- Street Manager: separate informational map layer -----------------
+    property var _smLineIds: []
+    property var _smMarkers: ({})
+    function clearStreetWorks() {
+        for (var i=0; i<_smLineIds.length; ++i) {
+            map.removeLayer(_smLineIds[i])
+            map.removeSource(_smLineIds[i])
+        }
+        _smLineIds=[]
+        for (var id in _smMarkers) {
+            map.removeLocationTracking("sm-marker-"+id)
+            _smMarkers[id].destroy()
+        }
+        _smMarkers=({})
+        smCard.report=null
+    }
+    function streetWorksColor(item) {
+        return item.status_conflict ? "#777777" : item.planned ? "#8168b4" : "#d17b19"
+    }
+    function streetWorksTitle(item) {
+        if (!item) return ""
+        if (item.status_conflict) return qsTr("Conflicting roadworks report")
+        if (item.restriction_status === "reported_in_progress") return qsTr("Reported active works")
+        if (item.restriction_status === "scheduled_today") return qsTr("Scheduled activity")
+        return qsTr("Planned works today")
+    }
+    function streetWorksText(item) {
+        if (!item) return ""
+        var rows=[]
+        if (item.street_name || item.town) rows.push([item.street_name,item.town].filter(function(x){return !!x}).join(", "))
+        if (item.traffic_management)
+            rows.push((item.traffic_management_basis === "reported_current" ? qsTr("Reported traffic management: %1") : qsTr("Planned traffic management: %1")).arg(item.traffic_management.replace(/_/g," ")))
+        var users=[]
+        if (item.carriageway_affected) users.push(qsTr("Carriageway"))
+        if (item.pedestrian_affected) users.push(qsTr("Footway"))
+        if (item.cycleway_affected) users.push(qsTr("Cycleway"))
+        rows.push(users.length ? qsTr("Affected: %1").arg(users.join(", ")) : qsTr("Carriageway impact not established"))
+        if (item.dates && item.dates.end_date) rows.push(qsTr("Expected completion: %1").arg(String(item.dates.end_date).slice(0,10)))
+        if (item.highway_authority) rows.push(item.highway_authority)
+        return rows.join("\n")
+    }
+    function addStreetLine(id, line, item) {
+        var coordinates=[]
+        for (var i=0;i<line.length;++i)
+            coordinates.push(QtPositioning.coordinate(line[i][1],line[i][0]))
+        if (coordinates.length<2) return
+        map.addSourceLine(id,coordinates)
+        var paint={"line-color":streetWorksColor(item),"line-width":4.0,"line-opacity":0.8}
+        if (item.planned || item.status_conflict) paint["line-dasharray"]=[2,2]
+        map.addLayer(id,{"type":"line","source":id,"layout":{"line-cap":"round","line-join":"round"},"paint":paint})
+        _smLineIds.push(id)
+    }
+    function setStreetWorks(items) {
+        var selectedId=smCard.report ? smCard.report.id : ""
+        clearStreetWorks()
+        // Active works first, then priority. Bound independent QML objects
+        // and MapLibre layers on mobile; do not imply comprehensive coverage.
+        var ordered=items.slice()
+        ordered.sort(function(a,b){
+            if (!!a.planned !== !!b.planned) return a.planned ? 1 : -1
+            return Number(b.priority)-Number(a.priority)
+        })
+        for(var i=0;i<Math.min(ordered.length,100);++i) {
+            var item=ordered[i],g=item.geometry,xy=null
+            if (!g || !g.coordinates) continue
+            if (g.type==="Point") xy=g.coordinates
+            else if (g.type==="LineString") {
+                if (g.coordinates.length<2) continue
+                xy=g.coordinates[Math.floor(g.coordinates.length/2)]
+                if (i<60) addStreetLine("sm-line-"+i,g.coordinates,item)
+            } else if (g.type==="Polygon") {
+                // Use a reported boundary point rather than claiming a
+                // centroid is an affected road or a confirmed closure.
+                if (!g.coordinates.length || !g.coordinates[0].length) continue
+                xy=g.coordinates[0][0]
+                if (i<60) addStreetLine("sm-area-"+i,g.coordinates[0],item)
+            }
+            if (!xy || xy.length!==2) continue
+            var id=String(i)
+            var marker=smMarkerComponent.createObject(root,{"report":item})
+            if (!marker) continue
+            _smMarkers[id]=marker
+            map.trackLocation("sm-marker-"+id,QtPositioning.coordinate(xy[1],xy[0]))
+            if (selectedId && selectedId===item.id) smCard.report=item
+        }
+    }
+    Component {
+        id: smMarkerComponent
+        Rectangle {
+            id: smMarker
+            property var report
+            width: 29*M.dp; height: width; radius: width/2
+            color: root.streetWorksColor(report)
+            border.color: "#ffffff"; border.width: 1
+            visible: false; z: 5
+            Icon { anchors.centerIn: parent; name: "construction"; color: "#ffffff"; size: 20*M.dp }
+            MouseArea { anchors.fill: parent; onClicked: smCard.report=smMarker.report }
+        }
+    }
+    Rectangle {
+        id: smCard
+        property var report: null
+        visible: !!report
+        z: 31
+        anchors.centerIn: parent
+        width: Math.min(parent.width-32*M.dp,340*M.dp)
+        height: Math.min(parent.height-24*M.dp,smContent.implicitHeight+24*M.dp)
+        radius: 8*M.dp; color: M.surface
+        border.color: "#888888"; border.width: 1
+        Flickable {
+            anchors.fill: parent; anchors.margins: 12*M.dp
+            contentHeight: smContent.implicitHeight
+            clip: true
+            Column {
+                id: smContent
+                width: parent.width
+                spacing: M.spacingS
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: M.ink; font.bold: true; font.pixelSize: 15*M.dp; text: root.streetWorksTitle(smCard.report) }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: M.ink; font.pixelSize: 13*M.dp; textFormat: Text.PlainText; text: root.streetWorksText(smCard.report) }
+                Text { width: parent.width; wrapMode: Text.WordWrap; color: M.inkMuted; font.pixelSize: 11*M.dp; text: qsTr("Department for Transport — Street Manager. Reported location only; restriction and direction not verified. Follow roadside signs.") }
+                Rectangle {
+                    width: parent.width; height: 40*M.dp; radius: 5*M.dp; color: "#555555"
+                    Text { anchors.centerIn: parent; color: "white"; text: qsTr("Close") }
+                    MouseArea { anchors.fill: parent; onClicked: smCard.report=null }
+                }
+            }
+        }
+    }
+
     // --- Pins --------------------------------------------------------
     property var _pinItems: ({})
 
@@ -566,6 +695,13 @@ Item {
                     nhItem.visible = visible
                     nhItem.x = pixel.x - nhItem.width / 2
                     nhItem.y = pixel.y - nhItem.height / 2
+                }
+            } else if (id.indexOf("sm-marker-") === 0) {
+                var smItem=root._smMarkers[id.substring(10)]
+                if (smItem) {
+                    smItem.visible=visible
+                    smItem.x=pixel.x-smItem.width/2
+                    smItem.y=pixel.y-smItem.height/2
                 }
             } else if (id.indexOf("pin-") === 0) {
                 var pinId = id.substring(4)

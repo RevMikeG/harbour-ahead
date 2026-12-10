@@ -32,6 +32,8 @@ private slots:
     void nhVmsParser();
     void nhRestrictionsParser();
     void nhRouteMatching();
+    void nhJourneyDeduplication();
+    void nhJourneyCacheProgress();
     // --- FlexiblePolyline --------------------------------------------
     void polyline_decodesKnownEncoding();
     void polyline_rejectsBadVersion();
@@ -2748,4 +2750,91 @@ void TstDriver::incidents_ntisSupplement()
     const auto merged=TrafficIncidents::mergeIncidents(QVariantList{a},QVariantList{b,b});
     QCOMPARE(merged.size(),2);
     QVERIFY(merged.last().toMap().value(QStringLiteral("approximate")).toBool());
+}
+
+void TstDriver::nhJourneyDeduplication()
+{
+    const auto now = QDateTime::currentDateTimeUtc();
+    const QVariantList line{QVariant(QVariantList{-2.0, 53.003}),
+                            QVariant(QVariantList{-2.0, 53.009})};
+    const QVariantMap primary{
+        {"id", "here:one"}, {"source", "here"}, {"type", "closure"},
+        {"along", 350.0}, {"startTime", now.addSecs(-600).toString(Qt::ISODate)},
+        {"endTime", now.addSecs(3600).toString(Qt::ISODate)},
+        {"geometry", QVariantMap{{"type", "LineString"}, {"coordinates", line}}}
+    };
+    QVariantMap nh = primary;
+    nh.insert("id", "nh:one");
+    nh.insert("source", "national-highways-rest");
+    nh.insert("type", "nh_closure");
+    nh.insert("approximate", true);
+    nh.insert("navigation_eligible", false);
+    nh.insert("along", 390.0);
+    const auto merged = TrafficIncidents::deduplicateJourneyReports(QVariantList{primary, nh, nh});
+    QCOMPARE(merged.size(), 1);
+    const auto result = merged.first().toMap();
+    QCOMPARE(result.value("id").toString(), QStringLiteral("here:one"));
+    const auto related = result.value("relatedReports").toList();
+    QCOMPARE(related.size(), 1);
+    QVERIFY(!related.first().toMap().value("navigation_eligible").toBool());
+    auto separate = [&](QVariantMap other) {
+        return TrafficIncidents::deduplicateJourneyReports(QVariantList{primary, other}).size();
+    };
+    QVariantMap variant = nh;
+    variant.insert("planned", true);
+    QCOMPARE(separate(variant), 2);
+    variant = nh;
+    variant.insert("geometry", QVariantMap{{"type", "LineString"},
+        {"coordinates", QVariantList{line.last(), line.first()}}});
+    QCOMPARE(separate(variant), 2);
+    variant = nh;
+    variant.insert("startTime", now.addSecs(-4000).toString(Qt::ISODate));
+    QCOMPARE(separate(variant), 2);
+    variant = nh;
+    variant.insert("endTime", now.addSecs(-1).toString(Qt::ISODate));
+    QCOMPARE(separate(variant), 2);
+    variant = nh;
+    variant.insert("along", 500.0);
+    QCOMPARE(separate(variant), 2);
+    variant = nh;
+    variant.insert("type", "nh_speed");
+    QCOMPARE(separate(variant), 2);
+}
+
+void TstDriver::nhJourneyCacheProgress()
+{
+    Navigator nav(nullptr, nullptr);
+    nav.m_mode = QStringLiteral("car");
+    nav.m_state = QStringLiteral("guiding");
+    nav.m_totalLength = 10000;
+    nav.m_remainingDistance = 9900;
+    nav.m_traveled = 100;
+    const QVariantMap report{{"id", "nh:one"}, {"type", "nh_speed"},
+        {"along", 500.0}, {"approximate", true}, {"navigation_eligible", false}};
+    nav.m_journeyReports = QVariantList{report};
+    auto visible = nav.journeyBarIncidents();
+    QCOMPARE(visible.size(), 1);
+    QCOMPARE(visible.first().toMap().value("distance").toDouble(), 400.0);
+    QVERIFY(visible.first().toMap().value("approximate").toBool());
+    QVERIFY(!visible.first().toMap().value("navigation_eligible").toBool());
+    nav.m_traveled = 200;
+    nav.m_remainingDistance = 9800;
+    QCOMPARE(nav.journeyBarIncidents().first().toMap().value("distance").toDouble(), 300.0);
+    QCOMPARE(nav.m_journeyReports.first().toMap(), report);
+    nav.m_offRoute = true;
+    QVERIFY(nav.journeyBarIncidents().isEmpty());
+    nav.m_offRoute = false;
+    nav.m_rerouting = true;
+    QVERIFY(nav.journeyBarIncidents().isEmpty());
+    nav.m_rerouting = false;
+    nav.m_traveled = 501;
+    QVERIFY(nav.journeyBarIncidents().isEmpty());
+    const auto itinerary = makeItinerary(QStringLiteral("car"),
+        {onTestRoute(0), onTestRoute(1000)},
+        {makeAction(QStringLiteral("depart"), QString(), QString(), 60, 0),
+         makeAction(QStringLiteral("arrive"), QString(), QString(), 0, 1)});
+    nav.m_rerouting = true;
+    nav.applyRerouteResult(true, QVariantList{itinerary});
+    QVERIFY(nav.m_journeyReports.isEmpty());
+    QVERIFY(nav.journeyBarIncidents().isEmpty());
 }

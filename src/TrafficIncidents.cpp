@@ -431,6 +431,57 @@ QVariantList TrafficIncidents::deduplicateJourneyReports(const QVariantList &ite
             if (!near(al[i], bl[i])) return false;
         return true;
     };
+    // A point observation and a legal/administrative restriction are not
+    // equivalent events. Associate corroborating reports without suppressing
+    // either one or copying its expiry, speed or lane state to the other.
+    auto corroboratesSpeed = [&](const QVariantMap &signal, const QVariantMap &restriction) {
+        if (signal.value("type").toString()!=QLatin1String("nh_signal") ||
+            restriction.value("type").toString()!=QLatin1String("nh_speed") ||
+            signal.value("source").toString()!=QLatin1String("ntis") ||
+            restriction.value("source").toString()!=QLatin1String("national-highways-rest") ||
+            restriction.value("planned").toBool() ||
+            !signal.value("directionCompatible").toBool() ||
+            !restriction.value("directionCompatible").toBool()) return false;
+        const auto compliance=restriction.value("compliance").toString();
+        if (compliance!=QLatin1String("mandatory") && compliance!=QLatin1String("advisory")) return false;
+        const double speed=restriction.value("speed_mph").toDouble();
+        const double observed=signal.value(compliance==QLatin1String("mandatory") ?
+                                          "mandatory_mph" : "advisory_mph").toDouble();
+        if (!qIsFinite(speed) || speed<=0 || speed!=observed) return false;
+        const auto start=date(restriction,"startTime","start");
+        const auto end=date(restriction,"endTime","end");
+        const auto seen=date(signal,"publicationTime","publication");
+        const auto expires=date(signal,"endTime","end");
+        if (!start.isValid() || !end.isValid() || !seen.isValid() || !expires.isValid() ||
+            start>seen || seen>now || seen.secsTo(now)>180 || end<=now || expires<=now) return false;
+        const auto road=signal.value("road").toString();
+        const auto direction=signal.value("direction").toString();
+        if (road.isEmpty() || direction.isEmpty()) return false;
+        const auto refs=restriction.value("references").toList();
+        if (refs.isEmpty()) return false;
+        // Do not associate multi-road or contradictory direction references.
+        for (const auto &v:refs) {
+            const auto ref=v.toMap();
+            if (ref.value("road").toString().compare(road,Qt::CaseInsensitive)!=0 ||
+                ref.value("direction").toString().compare(direction,Qt::CaseInsensitive)!=0) return false;
+        }
+        const auto sg=signal.value("geometry").toMap(), rg=restriction.value("geometry").toMap();
+        if (sg.value("type").toString()!=QLatin1String("Point") ||
+            rg.value("type").toString()!=QLatin1String("LineString")) return false;
+        const auto p=sg.value("coordinates").toList(), line=rg.value("coordinates").toList();
+        if (p.size()!=2 || line.size()<2 || !signal.contains("along") || !restriction.contains("along") ||
+            qAbs(signal.value("along").toDouble()-restriction.value("along").toDouble())>25) return false;
+        // Require an actual nearby point on the restriction geometry, not just
+        // two matches to a similar position on a possibly parallel road.
+        for (int i=0;i+1<line.size();++i) {
+            const auto x=line[i].toList(), y=line[i+1].toList();
+            if (x.size()!=2 || y.size()!=2) continue;
+            const auto projection=NavGeo::projectOntoSegment(p[1].toDouble(),p[0].toDouble(),
+                x[1].toDouble(),x[0].toDouble(),y[1].toDouble(),y[0].toDouble());
+            if (projection.perpDistance<=12) return true;
+        }
+        return false;
+    };
     for (const auto &v : items) {
         const auto item = v.toMap();
         const auto id = item.value(QStringLiteral("id")).toString();
@@ -448,6 +499,22 @@ QVariantList TrafficIncidents::deduplicateJourneyReports(const QVariantList &ite
             break;
         }
         if (!merged) out.append(item);
+    }
+    for (int i=0;i<out.size();++i) {
+        auto signal=out[i].toMap();
+        if (signal.value("type").toString()!=QLatin1String("nh_signal")) continue;
+        QVariantList corroboration;
+        for (const auto &v:out) {
+            const auto restriction=v.toMap();
+            if (corroboratesSpeed(signal,restriction))
+                corroboration.append(QVariantMap{{"id",restriction.value("id")},
+                    {"attribution",restriction.value("attribution")},
+                    {"endTime",restriction.value("endTime")}});
+        }
+        if (!corroboration.isEmpty()) {
+            signal.insert("corroboratingRestrictions",corroboration);
+            out[i]=signal;
+        }
     }
     return out;
 }
@@ -830,6 +897,7 @@ QVariantList TrafficIncidents::parseUkRoad(const QJsonObject &json,const QString
                     {QStringLiteral("type"),QStringLiteral("Point")},
                     {QStringLiteral("coordinates"),o.value(QStringLiteral("coordinates")).toArray().toVariantList()}});
                 item.insert(QStringLiteral("type"),QStringLiteral("nh_signal"));
+                item.insert(QStringLiteral("publication"),pub);
                 item.insert(QStringLiteral("source"),QStringLiteral("ntis"));
                 item.insert(QStringLiteral("attribution"),json.value(QStringLiteral("attribution")).toString());
                 item.insert(QStringLiteral("endTime"),QDateTime::fromMSecsSinceEpoch(

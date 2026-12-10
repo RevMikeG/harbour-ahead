@@ -376,6 +376,82 @@ QVariantList TrafficIncidents::mergeIncidents(const QVariantList &primary,const 
     return out;
 }
 
+// Coalesce only closely matching active closure reports from distinct sources.
+ // Preserve the original reports for inspection; never promote private data
+ // to navigation eligibility, or merge a future closure into a live one.
+QVariantList TrafficIncidents::deduplicateJourneyReports(const QVariantList &items)
+{
+    QVariantList out;
+    QSet<QString> ids;
+    const auto now = QDateTime::currentDateTimeUtc();
+    auto date = [](const QVariantMap &m, const QString &iso, const QString &epoch) {
+        const auto t = QDateTime::fromString(m.value(iso).toString(), Qt::ISODate);
+        if (t.isValid()) return t;
+        const double seconds = m.value(epoch).toDouble();
+        if (qIsFinite(seconds) && seconds > 0 && seconds < 4102444800.0)
+            return QDateTime::fromMSecsSinceEpoch(qint64(seconds * 1000), Qt::UTC);
+        return QDateTime();
+    };
+    auto sameClosure = [&](const QVariantMap &a, const QVariantMap &b) {
+        const auto closure = [](const QVariantMap &m) {
+            const auto kind = m.value(QStringLiteral("type")).toString();
+            return kind == QLatin1String("closure") || kind == QLatin1String("nh_closure");
+        };
+        if (!closure(a) || !closure(b) || a.value(QStringLiteral("planned")).toBool()
+                || b.value(QStringLiteral("planned")).toBool()) return false;
+        const auto as = a.value(QStringLiteral("source")).toString();
+        const auto bs = b.value(QStringLiteral("source")).toString();
+        if (as.isEmpty() || bs.isEmpty() || as == bs) return false;
+        if (qAbs(a.value(QStringLiteral("along")).toDouble() -
+                 b.value(QStringLiteral("along")).toDouble()) > 100) return false;
+        const auto ast = date(a, QStringLiteral("startTime"), QStringLiteral("start"));
+        const auto bst = date(b, QStringLiteral("startTime"), QStringLiteral("start"));
+        const auto aet = date(a, QStringLiteral("endTime"), QStringLiteral("end"));
+        const auto bet = date(b, QStringLiteral("endTime"), QStringLiteral("end"));
+        if (!ast.isValid() || !bst.isValid() || !aet.isValid() || !bet.isValid()
+                || ast > now || bst > now || aet <= now || bet <= now
+                || qAbs(ast.secsTo(bst)) > 900) return false;
+        const auto ag = a.value(QStringLiteral("geometry")).toMap();
+        const auto bg = b.value(QStringLiteral("geometry")).toMap();
+        if (ag.value(QStringLiteral("type")).toString() != QLatin1String("LineString")
+                || bg.value(QStringLiteral("type")).toString() != QLatin1String("LineString")) return false;
+        const auto al = ag.value(QStringLiteral("coordinates")).toList();
+        const auto bl = bg.value(QStringLiteral("coordinates")).toList();
+        if (al.size() < 2 || bl.size() < 2) return false;
+        auto near = [](const QVariant &x, const QVariant &y) {
+            const auto p = x.toList(), q = y.toList();
+            return p.size() == 2 && q.size() == 2
+                && NavGeo::metersBetween(p[1].toDouble(), p[0].toDouble(),
+                                         q[1].toDouble(), q[0].toDouble()) <= 12;
+        };
+        // Ordered endpoints exclude the reverse carriageway. Require the
+        // same interior geometry as well, rather than just nearby markers.
+        if (al.size() != bl.size()) return false;
+        for (int i = 0; i < al.size(); ++i)
+            if (!near(al[i], bl[i])) return false;
+        return true;
+    };
+    for (const auto &v : items) {
+        const auto item = v.toMap();
+        const auto id = item.value(QStringLiteral("id")).toString();
+        if (!id.isEmpty() && ids.contains(id)) continue;
+        if (!id.isEmpty()) ids.insert(id);
+        bool merged = false;
+        for (int i = 0; i < out.size(); ++i) {
+            auto primary = out.at(i).toMap();
+            if (!sameClosure(primary, item)) continue;
+            auto related = primary.value(QStringLiteral("relatedReports")).toList();
+            related.append(item);
+            primary.insert(QStringLiteral("relatedReports"), related);
+            out[i] = primary;
+            merged = true;
+            break;
+        }
+        if (!merged) out.append(item);
+    }
+    return out;
+}
+
 QVariantList TrafficIncidents::matchRoute(const QVariantList &items, const Coordinates &coords,
                                         const QVector<qreal> &distances, qreal progress) {
     QVariantList out;

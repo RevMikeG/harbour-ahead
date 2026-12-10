@@ -1172,6 +1172,7 @@ void Navigator::setTrafficIncidents(TrafficIncidents *incidents)
         connect(incidents, &TrafficIncidents::nhVmsChanged, this, &Navigator::refreshJourneyReports);
         connect(incidents, &TrafficIncidents::nhRestrictionsChanged, this, &Navigator::refreshJourneyReports);
         connect(incidents, &TrafficIncidents::ukTrafficChanged, this, &Navigator::refreshJourneyReports);
+        connect(incidents, &TrafficIncidents::streetWorksChanged, this, &Navigator::refreshJourneyReports);
     }
     refreshIncidentMatches();
 }
@@ -1186,6 +1187,7 @@ void Navigator::refreshJourneyReports()
 {
     QVariantList candidates = m_matchedIncidents;
     if (m_mode == QLatin1String("car") && m_incidents) {
+        candidates.append(TrafficIncidents::matchStreetWorks(m_incidents->streetWorks(),m_coords,m_cumDist,m_traveled));
         // Feed results are already matched to the request's route. Route
         // replacement cancels those requests and clears their results.
         auto appendNh = [&](const QVariantList &items, const QString &kind) {
@@ -1234,7 +1236,8 @@ QVariantList Navigator::journeyBarIncidents() const
         auto item=v.toMap();
         double along=item.value(QStringLiteral("along")).toDouble();
         if (along<m_traveled || along>origin+span) continue;
-        if (item.value(QStringLiteral("type")).toString()==QLatin1String("nh_signal")) {
+        if (item.value(QStringLiteral("type")).toString()==QLatin1String("nh_signal") ||
+            item.value(QStringLiteral("type")).toString()==QLatin1String("sm_roadworks")) {
             const auto expiry=QDateTime::fromString(item.value(QStringLiteral("endTime")).toString(),Qt::ISODate);
             if (!expiry.isValid() || expiry<=QDateTime::currentDateTimeUtc()) continue;
         }

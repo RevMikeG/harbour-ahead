@@ -2,6 +2,7 @@ import QtQuick 2.6
 import QtPositioning 5.4
 import MapboxMap 1.0
 import "../theme"
+import "../components"
 
 // Thin wrapper around the mapboxgl-qml plugin, isolated in its own file so a
 // missing plugin only fails this Loader target rather than the whole app
@@ -565,7 +566,8 @@ Item {
         clearStreetWorks()
         // Active works first, then priority. Bound independent QML objects
         // and MapLibre layers on mobile; do not imply comprehensive coverage.
-        var ordered=items.slice()
+        var ordered=[]
+        for (var k=0;k<items.length;++k) ordered.push(items[k])
         ordered.sort(function(a,b){
             if (!!a.planned !== !!b.planned) return a.planned ? 1 : -1
             return Number(b.priority)-Number(a.priority)
@@ -623,7 +625,7 @@ Item {
             clip: true
             Column {
                 id: smContent
-                width: parent.width
+                width: smCard.width-24*M.dp
                 spacing: M.spacingS
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: M.ink; font.bold: true; font.pixelSize: 15*M.dp; text: root.streetWorksTitle(smCard.report) }
                 Text { width: parent.width; wrapMode: Text.WordWrap; color: M.ink; font.pixelSize: 13*M.dp; textFormat: Text.PlainText; text: root.streetWorksText(smCard.report) }

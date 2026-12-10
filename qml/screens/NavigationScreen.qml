@@ -1383,6 +1383,14 @@ Item {
                          && incidentDetails.incident.corroboratingRestrictions.length > 0
                 text: qsTr("Matching National Highways REST restriction reported separately — not independently verified.")
             }
+            MText {
+                width: parent.width
+                variant: "caption"
+                wrapMode: Text.WordWrap
+                visible: !!incidentDetails.incident && !!incidentDetails.incident.possibleClosureOverlaps
+                         && incidentDetails.incident.possibleClosureOverlaps.length > 0
+                text: qsTr("Possible overlap with a National Highways closure report. Same event and direction not established.")
+            }
             TextButton {
                 visible: root.selectedIncidentGroup.length > 1
                 text: qsTr("Next item (%1/%2)").arg(root.selectedIncidentIndex+1).arg(root.selectedIncidentGroup.length)

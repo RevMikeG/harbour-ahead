@@ -1130,6 +1130,108 @@ Item {
         MouseArea { anchors.fill: parent; onClicked: root.ukDetailsOpen = !root.ukDetailsOpen }
     }
 
+    // Informational depiction of a single last-observed signal, not
+    // a reconstruction of a gantry or a recommendation of an open lane.
+    Component {
+        id: observedSignalGraphic
+        Column {
+            id: signalGraphic
+            property var report: parent ? parent.report : null
+            readonly property bool hasSignal: !!report && report.type === "nh_signal"
+            readonly property var speeds: {
+                var result = []
+                if (!hasSignal) return result
+                if (report.mandatory_mph) result.push({value: report.mandatory_mph, advisory: false})
+                if (report.advisory_mph) result.push({value: report.advisory_mph, advisory: true})
+                return result
+            }
+            readonly property var closedNumbers: hasSignal && report.closedLanes ? report.closedLanes : []
+            spacing: M.spacingXs
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: M.spacingS
+                visible: signalGraphic.speeds.length > 0
+                Repeater {
+                    model: signalGraphic.speeds
+                    delegate: Column {
+                        spacing: M.spacingXs
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 48 * M.dp
+                            height: width
+                            radius: modelData.advisory ? 5 * M.dp : width / 2
+                            color: "#20252c"
+                            border.color: modelData.advisory ? "#e2aa50" : "#d85c55"
+                            border.width: 2 * M.dp
+                            Text {
+                                anchors.centerIn: parent
+                                color: "#ffffff"
+                                font.pixelSize: 23 * M.dp
+                                font.bold: true
+                                text: modelData.value
+                            }
+                        }
+                        MText {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            variant: "caption"
+                            text: modelData.advisory ? qsTr("Advisory mph") : qsTr("Reported mph")
+                        }
+                    }
+                }
+            }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: M.spacingXs
+                visible: signalGraphic.closedNumbers.length > 0
+                Repeater {
+                    // Only render explicitly reported closed lane numbers.
+                    // Do not draw unreported lanes as open or infer left/right.
+                    model: signalGraphic.closedNumbers
+                    delegate: Rectangle {
+                        width: 42 * M.dp
+                        height: 44 * M.dp
+                        radius: 4 * M.dp
+                        color: "#20252c"
+                        border.color: "#6b7178"
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 0
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: "×"
+                                color: "#ef7770"
+                                font.pixelSize: 24 * M.dp
+                                font.bold: true
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: qsTr("Lane %1").arg(modelData)
+                                font.pixelSize: 11 * M.dp
+                                color: "#ffffff"
+                            }
+                        }
+                    }
+                }
+            }
+            MText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                variant: "caption"
+                wrapMode: Text.WordWrap
+                visible: signalGraphic.closedNumbers.length > 0
+                text: qsTr("Reported lane numbers only — position unverified")
+            }
+            MText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                variant: "caption"
+                wrapMode: Text.WordWrap
+                visible: signalGraphic.hasSignal && !!signalGraphic.report.laneClosed && !signalGraphic.closedNumbers.length
+                text: qsTr("Closure reported — lane number unknown")
+            }
+        }
+    }
+
     Card {
         id: nhApproachInfo
         z: 8
@@ -1160,6 +1262,13 @@ Item {
                 wrapMode: Text.WordWrap
                 text: root.approachingNh
                     ? qsTr("Approx. %1 ahead · National Highways").arg(Fmt.distance(root.approachingNh.distance, AppSettings.units)) : ""
+            }
+            Loader {
+                width: parent.width
+                property var report: root.approachingNh
+                active: !!report && report.type === "nh_signal"
+                visible: active
+                sourceComponent: observedSignalGraphic
             }
             MText {
                 width: parent.width
@@ -1227,6 +1336,13 @@ Item {
                 width: parent.width
                 variant: "caption"
                 text: incidentDetails.incident ? qsTr("Approximate location · %1 · %2").arg(Fmt.distance(incidentDetails.incident.distance, AppSettings.units)).arg(incidentDetails.incident.attribution || "") : ""
+            }
+            Loader {
+                width: parent.width
+                property var report: incidentDetails.incident
+                active: !!report && report.type === "nh_signal"
+                visible: active
+                sourceComponent: observedSignalGraphic
             }
             MText {
                 width: parent.width

@@ -149,6 +149,7 @@ public:
     QVariantList journeyBarTraffic() const;
     QVariantList journeyBarIncidents() const;
     void refreshIncidentMatches();
+    void refreshJourneyReports();
     qreal journeyBarProgress() const;
     qreal journeyBarLookAhead() const;
     qreal nextCongestionDistance() const;
@@ -320,6 +321,7 @@ private:
     HereClient *m_client;
     TrafficIncidents *m_incidents = nullptr;
     QVariantList m_matchedIncidents;
+    QVariantList m_journeyReports;
     std::function<qint64()> m_clock;
     std::function<void(double, double, int)> m_requester;
 

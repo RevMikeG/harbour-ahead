@@ -1165,7 +1165,7 @@ void Navigator::refreshJourneyReports()
         appendNh(m_incidents->nhVmsItems(), QStringLiteral("nh_vms"));
         // Road-wide NTIS observations are not lane guidance. Only fresh,
         // identified, direction-compatible points near the route qualify.
-        QVariantList signals;
+        QVariantList signalReports;
         const auto now=QDateTime::currentDateTimeUtc();
         for (const auto &v : m_incidents->ukSignals()) {
             const auto item=v.toMap();
@@ -1173,9 +1173,9 @@ void Navigator::refreshJourneyReports()
             if (item.value(QStringLiteral("id")).toString().isEmpty() ||
                 item.value(QStringLiteral("type")).toString()!=QLatin1String("nh_signal") ||
                 !expiry.isValid() || expiry<=now) continue;
-            signals.append(item);
+            signalReports.append(item);
         }
-        appendNh(TrafficIncidents::matchNhRoute(signals,m_coords,m_cumDist,m_traveled),
+        appendNh(TrafficIncidents::matchNhRoute(signalReports,m_coords,m_cumDist,m_traveled),
                  QStringLiteral("nh_signal"));
     }
     m_journeyReports = TrafficIncidents::deduplicateJourneyReports(candidates);

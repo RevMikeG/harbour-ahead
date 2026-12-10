@@ -1351,6 +1351,14 @@ Item {
                 visible: !!incidentDetails.incident && incidentDetails.incident.type === "nh_signal"
                 text: qsTr("Last observed signal only. Carriageway and lane position not verified. Follow roadside signs.")
             }
+            MText {
+                width: parent.width
+                variant: "caption"
+                wrapMode: Text.WordWrap
+                visible: !!incidentDetails.incident && !!incidentDetails.incident.corroboratingRestrictions
+                         && incidentDetails.incident.corroboratingRestrictions.length > 0
+                text: qsTr("Matching National Highways REST restriction reported separately — not independently verified.")
+            }
             TextButton {
                 visible: root.selectedIncidentGroup.length > 1
                 text: qsTr("Next item (%1/%2)").arg(root.selectedIncidentIndex+1).arg(root.selectedIncidentGroup.length)

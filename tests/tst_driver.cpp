@@ -1394,6 +1394,30 @@ void TstDriver::navigator_movingHereReplacement()
     nav.applyRerouteResult(true,QVariantList{route});
     QVERIFY(nav.routeRetryPending());
     QCOMPARE(nav.m_retryAfterMs,clock+30000);
+
+    // A failed heading-constrained HERE request changes the actual next
+    // request argument, not just the stationary retry schedule.
+    int requestedCourse=-2;
+    nav.setRerouteRequesterForTesting([&](double,double,int course) {
+        requestedCourse=course;
+    });
+    nav.start(route,destOf(onTestRoute(1000)));
+    clock+=1000;
+    nav.updatePosition(start.latitude(),start.longitude(),5.0,20.0,90.0,clock);
+    nav.retryReroute();
+    QCOMPARE(requestedCourse,90);
+    nav.m_rerouting=true;
+    nav.applyRerouteResult(false,QVariantList());
+    clock+=10000;
+    nav.updatePosition(advanced.latitude(),advanced.longitude(),5.0,20.0,90.0,clock);
+    // Matching the old route resets retry state; simulate another failure
+    // while clearly off the old route before issuing the fallback.
+    nav.m_rerouting=true;
+    clock+=1000;
+    nav.updatePosition(off.latitude(),off.longitude(),5.0,20.0,0.0,clock);
+    nav.applyRerouteResult(false,QVariantList());
+    nav.retryReroute();
+    QCOMPARE(requestedCourse,-1);
 }
 
 void TstDriver::navigator_rerouteRespectsCooldownAndPerTripLimit()

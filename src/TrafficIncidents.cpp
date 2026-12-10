@@ -48,6 +48,12 @@ TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QO
         });
     }
 
+    m_streetWorks.expiry.setSingleShot(true);
+    connect(&m_streetWorks.expiry,&QTimer::timeout,this,[this] {
+        m_streetWorks.items.clear();
+        m_streetWorks.status=QStringLiteral("expired");
+        emit streetWorksChanged();
+    });
     m_nhVmsExpiry.setSingleShot(true);
 
     connect(&m_nhVmsExpiry, &QTimer::timeout, this, [this] {
@@ -78,6 +84,7 @@ TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QO
     connect(settings, &AppSettings::openIncidentsOnlyChanged, this, [this] { clear(); m_lastRequest.invalidate(); });
 }
 void TrafficIncidents::clear() {
+    clearStreetWorks();
     clearUkRoad();
     clearNtis();
     clearNhVms();
@@ -298,6 +305,7 @@ void TrafficIncidents::requestProvider(const QUrl &url,const QUrl &fallback,bool
 void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &distances,qreal progress)
 {
     if (!m_settings->traffic() || m_client->fixtureMode()) {
+        clearStreetWorks();
         clearNhVms();
         clearNhRestriction(m_nhSpeeds);
         clearNhRestriction(m_nhClosures);
@@ -305,6 +313,7 @@ void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &di
     }
     const bool privateEnabled=m_settings->privateTrafficEnabled() && m_settings->privateTrafficConfigured();
     const auto countries=privateEnabled?candidateCountries(coords,distances,progress):QStringList();
+    refreshStreetWorks(privateEnabled,coords,distances,progress);
     refreshNtis(countries.contains(QStringLiteral("GB")));
     refreshNhVms(countries.contains(QStringLiteral("GB")),
                  coords, distances, progress);
@@ -331,6 +340,161 @@ void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &di
     else if (!here.isEmpty()) requestProvider(here,QUrl(),true);
     else if (!m_openCountries.isEmpty()) requestOpen(m_openCountries);
     else { m_status=countries.contains(QStringLiteral("GB"))?QStringLiteral("ready"):QStringLiteral("unavailable"); emit changed(); }
+}
+
+QString TrafficIncidents::streetWorksBbox(const Coordinates &coords,const QVector<qreal> &distances,qreal progress)
+{
+    // A short rolling corridor keeps dense urban queries bounded. Snap the
+    // envelope outward to a grid so successive GPS fixes reuse the query.
+    if (coords.size()<2 || coords.size()!=distances.size() || !qIsFinite(progress)) return {};
+    double w=180,s=90,e=-180,n=-90;
+    auto add=[&](double lat,double lon) {
+        if (!qIsFinite(lat)||!qIsFinite(lon)||lat<49.8||lat>56.0||lon< -6.0||lon>2.0) return;
+        w=qMin(w,lon);e=qMax(e,lon);s=qMin(s,lat);n=qMax(n,lat);
+    };
+    const double finish=progress+20000;
+    for(int i=0;i+1<coords.size();++i) {
+        const double a=distances[i],b=distances[i+1];
+        if (!qIsFinite(a)||!qIsFinite(b)||b<=a||b<progress||a>finish) continue;
+        for(double d:{qMax(a,double(progress)),qMin(b,finish)}) {
+            const double t=qBound(0.0,(d-a)/(b-a),1.0);
+            add(coords[i].first+t*(coords[i+1].first-coords[i].first),
+                coords[i].second+t*(coords[i+1].second-coords[i].second));
+        }
+    }
+    if(w>e||s>n) return {};
+    w=std::floor((w-0.015)*50)/50; e=std::ceil((e+0.015)*50)/50;
+    s=std::floor((s-0.01)*50)/50; n=std::ceil((n+0.01)*50)/50;
+    if(e-w>2||n-s>2) return {};
+    return QStringLiteral("%1,%2,%3,%4").arg(w,0,'f',5).arg(s,0,'f',5).arg(e,0,'f',5).arg(n,0,'f',5);
+}
+
+bool TrafficIncidents::parseStreetWorks(const QJsonObject &json,qint64 now,QVariantList &items,QDateTime &expiry)
+{
+    items.clear(); expiry=QDateTime();
+    const auto generated=QDateTime::fromString(json.value("generated_at").toString(),Qt::ISODate);
+    const auto current=QDateTime::fromSecsSinceEpoch(now,Qt::UTC);
+    const auto fresh=json.value("freshness").toObject();
+    const auto last=QDateTime::fromString(fresh.value("last_processed_notification").toString(),Qt::ISODate);
+    if(json.value("type").toString()!=QLatin1String("FeatureCollection") ||
+       json.value("source").toString()!=QLatin1String("street_manager") ||
+       json.value("country").toString()!=QLatin1String("GB") ||
+       json.value("coverage").toString()!=QLatin1String("England") ||
+       json.value("navigation_eligible")!=QJsonValue(false) ||
+       json.value("truncated")!=QJsonValue(false) ||
+       fresh.value("mode").toString()!=QLatin1String("live_receiving") ||
+       !generated.isValid()||generated>current||generated.secsTo(current)>120 ||
+       !last.isValid()||last>current||last.secsTo(current)>=1800 ||
+       !json.value("features").isArray()) return false;
+    const auto features=json.value("features").toArray();
+    if(features.size()>2000||json.value("count").toInt(-1)!=features.size()) return false;
+    const auto until=qMin(generated.addSecs(120),last.addSecs(1800));
+    if(until<=current) return false;
+    QSet<QString> seen;
+    auto point=[](const QJsonValue &v) {
+        if(!validPoint(v)||v.toArray().size()!=2) return false;
+        const auto p=v.toArray();
+        return p[0].toDouble()>=-6 && p[0].toDouble()<=2 &&
+               p[1].toDouble()>=49.8 && p[1].toDouble()<=56;
+    };
+    auto line=[&](const QJsonArray &a,int minimum) {
+        if(a.size()<minimum||a.size()>4096) return false;
+        for(const auto &v:a) if(!point(v)) return false;
+        return true;
+    };
+    for(const auto &v:features) {
+        const auto f=v.toObject(), p=f.value("properties").toObject(), g=f.value("geometry").toObject();
+        const auto id=f.value("id").toString(), status=p.value("restriction_status").toString();
+        if(f.value("type").toString()!=QLatin1String("Feature")||id.isEmpty()||id.size()>256||seen.contains(id)||
+           p.value("source").toString()!=QLatin1String("street_manager")||
+           p.value("navigation_eligible")!=QJsonValue(false)||
+           (status!=QLatin1String("reported_in_progress")&&status!=QLatin1String("planned_today")&&status!=QLatin1String("scheduled_today"))) continue;
+        const int priority=p.value("priority").toInt(-1);
+        if(priority<1||priority>3) continue;
+        const auto kind=g.value("type").toString();
+        const auto xy=g.value("coordinates");
+        bool valid=false;
+        if(kind==QLatin1String("Point")) valid=point(xy);
+        else if(kind==QLatin1String("LineString")) valid=line(xy.toArray(),2);
+        else if(kind==QLatin1String("Polygon")) {
+            const auto rings=xy.toArray();
+            valid=!rings.isEmpty()&&rings.size()<=32;
+            for(const auto &ring:rings) {
+                const auto a=ring.toArray();
+                if(!line(a,4)||a.first()!=a.last()) {valid=false;break;}
+            }
+        }
+        if(!valid) continue;
+        QVariantMap item;
+        for(const auto &key:{QStringLiteral("street_name"),QStringLiteral("town"),QStringLiteral("highway_authority"),
+                            QStringLiteral("traffic_management"),QStringLiteral("traffic_management_basis"),
+                            QStringLiteral("road_impact"),QStringLiteral("work_reference"),QStringLiteral("object_type")})
+            item.insert(key,p.value(key).toString().left(256));
+        for(const auto &key:{QStringLiteral("carriageway_affected"),QStringLiteral("pedestrian_affected"),
+                            QStringLiteral("cycleway_affected"),QStringLiteral("footway_closure"),QStringLiteral("status_conflict")})
+            item.insert(key,p.value(key)==QJsonValue(true));
+        item.insert("dates",p.value("dates").toObject().toVariantMap());
+        item.insert("id",QStringLiteral("streetmanager:")+id);
+        item.insert("source",QStringLiteral("street_manager"));
+        item.insert("type",QStringLiteral("sm_roadworks"));
+        item.insert("attribution",QStringLiteral("Department for Transport — Street Manager"));
+        item.insert("restriction_status",status);
+        item.insert("planned",status!=QLatin1String("reported_in_progress"));
+        item.insert("priority",priority);
+        item.insert("geometry",g.toVariantMap());
+        item.insert("endTime",until.toString(Qt::ISODate));
+        item.insert("approximate",true);
+        item.insert("directionVerified",false);
+        item.insert("navigation_eligible",false);
+        item.insert("coverage_complete",false);
+        // Private evaluation gateway; do not export or share its payloads.
+        item.insert("redistribution_allowed",false);
+        seen.insert(id); items.append(item);
+    }
+    expiry=until;
+    return true;
+}
+
+void TrafficIncidents::clearStreetWorks()
+{
+    auto &f=m_streetWorks;
+    if(!f.reply&&f.items.isEmpty()&&f.bbox.isEmpty()&&!f.request.isValid()&&f.status==QLatin1String("idle")) return;
+    ++f.generation;
+    if(f.reply) f.reply->abort();
+    f.reply.clear(); f.items.clear(); f.expiry.stop(); f.request.invalidate();
+    f.bbox.clear();f.status=QStringLiteral("idle");
+    emit streetWorksChanged();
+}
+
+void TrafficIncidents::refreshStreetWorks(bool wanted,const Coordinates &coords,const QVector<qreal> &distances,qreal progress)
+{
+    auto &f=m_streetWorks;
+    const auto box=wanted?streetWorksBbox(coords,distances,progress):QString();
+    if(box.isEmpty()) {clearStreetWorks();return;}
+    if(f.reply||(f.request.isValid()&&f.request.elapsed()<60000)) return;
+    if(f.bbox!=box) {f.items.clear();f.expiry.stop();}
+    f.bbox=box;f.request.start();f.status=QStringLiteral("loading");
+    emit streetWorksChanged();
+    const auto generation=++f.generation;
+    f.reply=privateGetEndpoint(QStringLiteral("GB.streetmanager"),box,[this,generation,box](bool ok,const QJsonObject &json,int status) {
+        auto &feed=m_streetWorks;
+        if(generation!=feed.generation) return;
+        feed.reply.clear();
+        QVariantList parsed;QDateTime expiry;
+        const auto now=QDateTime::currentDateTimeUtc();
+        const auto actual=json.value("bbox").toArray();
+        const auto expected=box.split(QLatin1Char(','));
+        bool same=actual.size()==4&&expected.size()==4;
+        for(int i=0;same&&i<4;++i)
+            same=actual[i].isDouble()&&qAbs(actual[i].toDouble()-expected[i].toDouble())<0.000001;
+        const bool accepted=ok&&same&&parseStreetWorks(json,now.toSecsSinceEpoch(),parsed,expiry);
+        feed.items=accepted?parsed:QVariantList();
+        feed.status=accepted?QStringLiteral("ready"):QStringLiteral("unavailable");
+        feed.expiry.stop();
+        if(accepted) feed.expiry.start(int(qBound(qint64(1),now.msecsTo(expiry),qint64(120000))));
+        qInfo("Street Manager: HTTP %d, accepted=%d, records=%d",status,int(accepted),feed.items.size());
+        emit streetWorksChanged();
+    });
 }
 
 void TrafficIncidents::clearNtis()
@@ -620,6 +784,7 @@ void TrafficIncidents::updateFreeDrive(double lat,double lon,double heading,doub
         if (!m_freeItems.isEmpty()) { m_freeItems.clear(); emit freeDriveChanged(); }
 
         if (m_freeDriving) {
+            clearStreetWorks();
             clearNhVms();
             clearNhRestriction(m_nhSpeeds);
             clearNhRestriction(m_nhClosures);
@@ -759,7 +924,8 @@ QPointer<QNetworkReply> TrafficIncidents::privateGetEndpoint(const QString &coun
         QStringLiteral("GB.mobile.vms"),
         QStringLiteral("GB.mobile.speeds"),
         QStringLiteral("GB.mobile.closures"),
-        QStringLiteral("GB.mobile.infrastructure")
+        QStringLiteral("GB.mobile.infrastructure"),
+        QStringLiteral("GB.streetmanager")
     }.contains(country);
 
     bool validBbox=false;
@@ -777,7 +943,8 @@ QPointer<QNetworkReply> TrafficIncidents::privateGetEndpoint(const QString &coun
                 && b[0]>=-180 && b[2]<=180
                 && b[1]>=-90 && b[3]<=90
                 && b[0]<b[2] && b[1]<b[3]
-                && b[2]-b[0]<=4 && b[3]-b[1]<=4;
+                && b[2]-b[0]<=(country==QLatin1String("GB.streetmanager")?2:4)
+                && b[3]-b[1]<=(country==QLatin1String("GB.streetmanager")?2:4);
         }
     }
     if (url.isEmpty() || !m_settings->privateTrafficConfigured() ||

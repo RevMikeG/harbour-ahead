@@ -14,6 +14,7 @@
 #include <QJsonDocument>
 #include <QUrlQuery>
 #include <QtGlobal>
+#include <algorithm>
 
 namespace {
 // Staying more than this far from the route for this long triggers a reroute.
@@ -1125,6 +1126,10 @@ void Navigator::setTrafficIncidents(TrafficIncidents *incidents)
     if (m_incidents) disconnect(m_incidents,nullptr,this,nullptr);
     m_incidents=incidents;
     if (incidents) connect(incidents,&TrafficIncidents::changed,this,&Navigator::refreshIncidentMatches);
+    if (incidents) {
+        connect(incidents, &TrafficIncidents::nhVmsChanged, this, &Navigator::incidentsChanged);
+        connect(incidents, &TrafficIncidents::nhRestrictionsChanged, this, &Navigator::incidentsChanged);
+    }
     refreshIncidentMatches();
 }
 void Navigator::refreshIncidentMatches()
@@ -1140,7 +1145,26 @@ QVariantList Navigator::journeyBarIncidents() const
     if (m_state!=QLatin1String("guiding") || m_offRoute || m_rerouting || m_remainingDistance<=0) return out;
     const qreal span=qBound(qreal(1609.344),m_remainingDistance,qreal(80467.2));
     const qreal origin=m_remainingDistance<=qreal(1609.344)?m_totalLength-span:m_traveled;
-    for (const QVariant &v:m_matchedIncidents) {
+    QVariantList candidates = m_matchedIncidents;
+    if (m_mode == QLatin1String("car") && m_incidents) {
+        // Private development feeds: informational only. Rematch against the
+        // current route, never trust an along-distance from an old itinerary.
+        auto appendNh = [&](const QVariantList &items, const QString &kind) {
+            for (const auto &v : TrafficIncidents::matchNhRoute(items, m_coords, m_cumDist, m_traveled)) {
+                auto item = v.toMap();
+                if (!item.value(QStringLiteral("directionCompatible")).toBool()) continue;
+                item.insert(QStringLiteral("type"), kind);
+                item.insert(QStringLiteral("approximate"), true);
+                item.insert(QStringLiteral("navigation_eligible"), false);
+                item.insert(QStringLiteral("description"), item.value(QStringLiteral("locationDescription")).toString());
+                candidates.append(item);
+            }
+        };
+        appendNh(m_incidents->nhClosureItems(), QStringLiteral("nh_closure"));
+        appendNh(m_incidents->nhSpeedItems(), QStringLiteral("nh_speed"));
+        appendNh(m_incidents->nhVmsItems(), QStringLiteral("nh_vms"));
+    }
+    for (const QVariant &v:candidates) {
         auto item=v.toMap();
         double along=item.value(QStringLiteral("along")).toDouble();
         if (along<m_traveled || along>origin+span) continue;
@@ -1148,5 +1172,9 @@ QVariantList Navigator::journeyBarIncidents() const
         item.insert(QStringLiteral("distance"),along-m_traveled);
         out.append(item);
     }
+    std::sort(out.begin(), out.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value(QStringLiteral("along")).toDouble()
+             < b.toMap().value(QStringLiteral("along")).toDouble();
+    });
     return out;
 }

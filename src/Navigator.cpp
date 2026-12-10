@@ -1134,8 +1134,19 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
                 qInfo("Navigation: replacement route outside matching corridor, deviation %.1f m; retry delay %lld ms",
                       double(deviation), static_cast<long long>(delay));
             }
-            m_traveled = 0;
-            m_lastMatchPoint = 0;
+            if (here && replacementMatches) {
+                // Keep the matched progress at response time, not the
+                // request's origin. Never repeat a maneuver already passed.
+                m_snapped = true;
+                while (m_stepIndex < m_maneuvers.size()-1 &&
+                       m_traveled > m_maneuvers[m_stepIndex].distanceAlong + 5.0)
+                    ++m_stepIndex;
+                updateDerivedProperties();
+            } else {
+                m_traveled = 0;
+                m_lastMatchPoint = 0;
+            }
+            emit snappedChanged();
         }
         m_state = QStringLiteral("guiding");
         if (replacementMatches)

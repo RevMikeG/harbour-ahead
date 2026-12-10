@@ -97,6 +97,7 @@ private slots:
     void navigator_offRouteCannotArrive();
     void navigator_rerouteRespectsCooldownAndPerTripLimit();
     void navigator_emptyRerouteRetries();
+    void navigator_movingHereReplacement();
     void navigator_slightlyOffRouteWaitsLonger();
     void navigator_snapsFixesOntoTheRoute();
 
@@ -737,6 +738,7 @@ void TstDriver::urls_routeOmitsCourseByDefault()
     const QUrl url = HereUrls::route(QStringLiteral("k"), QStringLiteral("car"), {52.0, 13.0}, {52.1, 13.1},
                                      QStringLiteral("en-GB"), QStringLiteral("metric"), 2);
     QVERIFY(!url.toString().contains(QStringLiteral("course=")));
+    QVERIFY(!QUrlQuery(url).queryItemValue(QStringLiteral("origin")).contains(QStringLiteral("minCourseDistance")));
 }
 
 void TstDriver::urls_routeAddsCourseWhenGiven()
@@ -744,6 +746,7 @@ void TstDriver::urls_routeAddsCourseWhenGiven()
     const QUrl url = HereUrls::route(QStringLiteral("k"), QStringLiteral("car"), {52.0, 13.0}, {52.1, 13.1},
                                      QStringLiteral("en-GB"), QStringLiteral("metric"), 0, 270);
     QVERIFY(url.toString().contains(QStringLiteral("course%3D270")) || url.toString().contains(QStringLiteral("course=270")));
+    QVERIFY(QUrlQuery(url).queryItemValue(QStringLiteral("origin")).endsWith(QStringLiteral(";course=270;minCourseDistance=50")));
 }
 
 void TstDriver::urls_pedestrianRouteSendsDepartureTimeAny()
@@ -1343,6 +1346,54 @@ void TstDriver::navigator_emptyRerouteRetries()
     QVERIFY(!nav.rerouting());
     QVERIFY(!nav.routeRetryPending());
     QCOMPARE(nav.m_failedReroutes, 0);
+}
+
+void TstDriver::navigator_movingHereReplacement()
+{
+    const auto route = makeItinerary(QStringLiteral("car"),
+        {onTestRoute(0), onTestRoute(100), onTestRoute(1000)},
+        {makeAction(QStringLiteral("depart"), QString(), QString(), 10, 0),
+         makeAction(QStringLiteral("turn"), QStringLiteral("right"), QStringLiteral("Turn right"), 90, 1),
+         makeAction(QStringLiteral("arrive"), QString(), QString(), 0, 2)});
+    qint64 clock = 1000;
+    Navigator nav(nullptr, nullptr);
+    nav.setClockForTesting([&]() { return clock; });
+    nav.start(route, destOf(onTestRoute(1000)));
+    const auto start=onTestRoute(0);
+    nav.updatePosition(start.latitude(),start.longitude(),5.0,20.0,90.0,clock);
+    nav.m_lastRerouteMs=clock;
+    nav.m_rerouting=true;
+    clock=11000;
+    const auto advanced=onTestRoute(200);
+    nav.updatePosition(advanced.latitude(),advanced.longitude(),5.0,20.0,90.0,clock);
+    nav.applyRerouteResult(true,QVariantList{route});
+    QVERIFY(nav.snapped());
+    QVERIFY(!nav.offRoute());
+    QVERIFY(!nav.routeRetryPending());
+    QVERIFY(nav.m_traveled>190);
+    QCOMPARE(nav.m_stepIndex,2);
+    QVERIFY(nav.m_distanceToManeuver>790 && nav.m_distanceToManeuver<810);
+
+    // The car passes the origin of an obsolete replacement and is no
+    // longer near its geometry when the response arrives.
+    nav.m_rerouting=true;
+    nav.m_lastRerouteMs=clock;
+    clock+=1000;
+    const auto off=northOfRouteStart(100);
+    nav.updatePosition(off.latitude(),off.longitude(),5.0,20.0,0.0,clock);
+    nav.applyRerouteResult(true,QVariantList{route});
+    QVERIFY(!nav.snapped());
+    QVERIFY(nav.offRoute());
+    QVERIFY(nav.routeRetryPending());
+    QCOMPARE(nav.m_retryAfterMs,clock+3000);
+
+    // The original stationary retry safeguard still applies.
+    nav.m_rerouting=true;
+    clock+=1000;
+    nav.updatePosition(off.latitude(),off.longitude(),5.0,0.0,-1.0,clock);
+    nav.applyRerouteResult(true,QVariantList{route});
+    QVERIFY(nav.routeRetryPending());
+    QCOMPARE(nav.m_retryAfterMs,clock+30000);
 }
 
 void TstDriver::navigator_rerouteRespectsCooldownAndPerTripLimit()

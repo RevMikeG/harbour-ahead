@@ -1132,6 +1132,7 @@ void Navigator::setTrafficIncidents(TrafficIncidents *incidents)
     if (incidents) {
         connect(incidents, &TrafficIncidents::nhVmsChanged, this, &Navigator::refreshJourneyReports);
         connect(incidents, &TrafficIncidents::nhRestrictionsChanged, this, &Navigator::refreshJourneyReports);
+        connect(incidents, &TrafficIncidents::ukTrafficChanged, this, &Navigator::refreshJourneyReports);
     }
     refreshIncidentMatches();
 }
@@ -1162,6 +1163,20 @@ void Navigator::refreshJourneyReports()
         appendNh(m_incidents->nhClosureItems(), QStringLiteral("nh_closure"));
         appendNh(m_incidents->nhSpeedItems(), QStringLiteral("nh_speed"));
         appendNh(m_incidents->nhVmsItems(), QStringLiteral("nh_vms"));
+        // Road-wide NTIS observations are not lane guidance. Only fresh,
+        // identified, direction-compatible points near the route qualify.
+        QVariantList signals;
+        const auto now=QDateTime::currentDateTimeUtc();
+        for (const auto &v : m_incidents->ukSignals()) {
+            const auto item=v.toMap();
+            const auto expiry=QDateTime::fromString(item.value(QStringLiteral("endTime")).toString(),Qt::ISODate);
+            if (item.value(QStringLiteral("id")).toString().isEmpty() ||
+                item.value(QStringLiteral("type")).toString()!=QLatin1String("nh_signal") ||
+                !expiry.isValid() || expiry<=now) continue;
+            signals.append(item);
+        }
+        appendNh(TrafficIncidents::matchNhRoute(signals,m_coords,m_cumDist,m_traveled),
+                 QStringLiteral("nh_signal"));
     }
     m_journeyReports = TrafficIncidents::deduplicateJourneyReports(candidates);
     std::sort(m_journeyReports.begin(), m_journeyReports.end(), [](const QVariant &a, const QVariant &b) {
@@ -1180,6 +1195,10 @@ QVariantList Navigator::journeyBarIncidents() const
         auto item=v.toMap();
         double along=item.value(QStringLiteral("along")).toDouble();
         if (along<m_traveled || along>origin+span) continue;
+        if (item.value(QStringLiteral("type")).toString()==QLatin1String("nh_signal")) {
+            const auto expiry=QDateTime::fromString(item.value(QStringLiteral("endTime")).toString(),Qt::ISODate);
+            if (!expiry.isValid() || expiry<=QDateTime::currentDateTimeUtc()) continue;
+        }
         item.insert(QStringLiteral("fraction"),(along-origin)/span);
         item.insert(QStringLiteral("distance"),along-m_traveled);
         out.append(item);

@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    0.9.6
-Release:    6
+Release:    7
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -186,6 +186,12 @@ echo "PASS: application resource permissions"
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Thu Dec 10 2026 RevMikeG - 0.9.6-7
+- Display direction-compatible private National Highways closures, speed restrictions and message signs in the journey bar.
+- Add non-modal approaching-information previews and conservative closure report deduplication.
+- Cache route-matched reports and invalidate traffic data on replacement routes.
+- Add regression coverage for deduplication, journey progress and cache invalidation.
+
 * Wed Dec 9 2026 RevMikeG - 0.9.6-6
 - Improve reroute recovery and GPS heading validation for HERE and TomTom.
 - Add country-scoped place search, automatic country detection and temporary search caching.

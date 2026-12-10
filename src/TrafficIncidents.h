@@ -30,6 +30,8 @@ class TrafficIncidents : public QObject {
     Q_PROPERTY(QVariantList nhClosureItems READ nhClosureItems NOTIFY nhRestrictionsChanged)
     Q_PROPERTY(QString nhSpeedStatus READ nhSpeedStatus NOTIFY nhRestrictionsChanged)
     Q_PROPERTY(QString nhClosureStatus READ nhClosureStatus NOTIFY nhRestrictionsChanged)
+    Q_PROPERTY(QVariantList streetWorks READ streetWorks NOTIFY streetWorksChanged)
+    Q_PROPERTY(QString streetWorksStatus READ streetWorksStatus NOTIFY streetWorksChanged)
 
 
     Q_PROPERTY(QString status READ status NOTIFY changed)
@@ -58,6 +60,10 @@ public:
     QString nhClosureStatus() const { return m_nhClosures.status; }
 
 
+    QVariantList streetWorks() const { return m_streetWorks.items; }
+    QString streetWorksStatus() const { return m_streetWorks.status; }
+    static bool parseStreetWorks(const QJsonObject &json, qint64 now, QVariantList &items, QDateTime &expiry);
+    static QString streetWorksBbox(const Coordinates &coords,const QVector<qreal> &distances,qreal progress);
     static QString ukRoadNumber(const QString &text);
     static QVariantList matchNhRoute(
         const QVariantList &items,
@@ -97,6 +103,7 @@ signals:
     void ukTrafficChanged();
     void nhVmsChanged();
     void nhRestrictionsChanged();
+    void streetWorksChanged();
 
 
     void privateConnectionTested(bool ok, const QString &message);
@@ -118,6 +125,9 @@ private:
 
     NhRestrictionFeed m_nhSpeeds;
     NhRestrictionFeed m_nhClosures;
+    NhRestrictionFeed m_streetWorks;
+    void clearStreetWorks();
+    void refreshStreetWorks(bool wanted,const Coordinates &coords,const QVector<qreal> &distances,qreal progress);
 
     void clearNhRestriction(NhRestrictionFeed &feed);
     void refreshNhRestriction(bool speeds, bool wanted,

@@ -1241,6 +1241,16 @@ QVariantList Navigator::journeyBarIncidents() const
             const auto expiry=QDateTime::fromString(item.value(QStringLiteral("endTime")).toString(),Qt::ISODate);
             if (!expiry.isValid() || expiry<=QDateTime::currentDateTimeUtc()) continue;
         }
+        if (item.contains(QStringLiteral("possibleClosureOverlaps"))) {
+            QVariantList fresh;
+            const auto now=QDateTime::currentDateTimeUtc();
+            for(const auto &v:item.value("possibleClosureOverlaps").toList()) {
+                const auto report=v.toMap();
+                const auto end=QDateTime::fromString(report.value("endTime").toString(),Qt::ISODate);
+                if(end.isValid()&&end>now) fresh.append(report);
+            }
+            item.insert("possibleClosureOverlaps",fresh);
+        }
         if (item.contains(QStringLiteral("corroboratingRestrictions"))) {
             QVariantList fresh;
             const auto now=QDateTime::currentDateTimeUtc();

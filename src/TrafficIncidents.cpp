@@ -461,6 +461,19 @@ QVariantList TrafficIncidents::matchStreetWorks(const QVariantList &items,const 
     if(coords.size()<2||coords.size()!=distances.size()||!qIsFinite(progress)) return out;
     const double limit=progress+20000;
     const auto now=QDateTime::currentDateTimeUtc();
+    // Index only the rolling corridor, not the entire itinerary. Cap work
+    // for exceptionally dense input and fail closed for unfinished reports.
+    struct Segment { int i; double south,north,west,east,bearing; };
+    QVector<Segment> route;
+    for(int i=0;i+1<coords.size();++i) {
+        if(distances[i+1]<progress||distances[i]>limit||distances[i+1]-distances[i]<15) continue;
+        const auto a=coords[i],b=coords[i+1];
+        route.append(Segment{i,qMin(a.first,b.first),qMax(a.first,b.first),
+            qMin(a.second,b.second),qMax(a.second,b.second),
+            NavGeo::bearingDegrees(a.first,a.second,b.first,b.second)});
+    }
+    int budget=1000000;
+    if(route.isEmpty()) return out;
     // Require a sustained, approximately parallel match over a reported
     // carriageway line. Crossing a road at one point is not a route match.
     // Neither direction nor street identity can be inferred from proximity.
@@ -482,14 +495,15 @@ QVariantList TrafficIncidents::matchStreetWorks(const QVariantList &items,const 
             const double len=NavGeo::metersBetween(aLat,aLon,bLat,bLon);
             if(!qIsFinite(len)||len<15) continue;
             const double bearing=NavGeo::bearingDegrees(aLat,aLon,bLat,bLon);
-            for(int i=0;i+1<coords.size();++i) {
-                if(distances[i+1]<progress||distances[i]>limit||distances[i+1]-distances[i]<15) continue;
+            for(const auto &seg:route) {
+                if(--budget<0) return out;
+                const int i=seg.i;
+                if(seg.north<qMin(aLat,bLat)-0.0003||
+                   seg.south>qMax(aLat,bLat)+0.0003||
+                   seg.east<qMin(aLon,bLon)-0.0005||
+                   seg.west>qMax(aLon,bLon)+0.0005) continue;
                 const auto a=coords[i],b=coords[i+1];
-                if(qMax(a.first,b.first)<qMin(aLat,bLat)-0.0003||
-                   qMin(a.first,b.first)>qMax(aLat,bLat)+0.0003||
-                   qMax(a.second,b.second)<qMin(aLon,bLon)-0.0005||
-                   qMin(a.second,b.second)>qMax(aLon,bLon)+0.0005) continue;
-                const double angle=NavGeo::angleDiff(bearing,NavGeo::bearingDegrees(a.first,a.second,b.first,b.second));
+                const double angle=NavGeo::angleDiff(bearing,seg.bearing);
                 if(qMin(angle,180-angle)>25) continue;
                 const auto x=NavGeo::projectOntoSegment(aLat,aLon,a.first,a.second,b.first,b.second);
                 const auto y=NavGeo::projectOntoSegment(bLat,bLon,a.first,a.second,b.first,b.second);

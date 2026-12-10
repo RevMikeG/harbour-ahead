@@ -3025,14 +3025,14 @@ void TstDriver::streetWorksParser()
         {"features",features}};
     QVariantList items;
     QDateTime expiry;
-    auto parse=[&](){return TrafficIncidents::parseStreetWorks(doc,now.toSecsSinceEpoch(),items,expiry);};
+    auto parse=[&](){return TrafficIncidents::parseStreetWorks(doc,(now.toMSecsSinceEpoch()/1000),items,expiry);};
     QVERIFY(parse());
     QCOMPARE(items.size(),3);
     QCOMPARE(items[0].toMap().value("type").toString(),QStringLiteral("sm_roadworks"));
     QVERIFY(!items[0].toMap().value("planned").toBool());
     QVERIFY(items[1].toMap().value("planned").toBool());
     QCOMPARE(items[2].toMap().value("geometry").toMap().value("type").toString(),QStringLiteral("Polygon"));
-    QCOMPARE(expiry.toSecsSinceEpoch(),now.toSecsSinceEpoch()+120);
+    QCOMPARE((expiry.toMSecsSinceEpoch()/1000),(now.toMSecsSinceEpoch()/1000)+120);
     for(const auto &v:items) {
         QVERIFY(v.toMap().value("approximate").toBool());
         QVERIFY(!v.toMap().value("navigation_eligible").toBool());

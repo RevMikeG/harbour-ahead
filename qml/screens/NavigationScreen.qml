@@ -22,11 +22,15 @@ Item {
     readonly property real incidentPanelInset: incidentDetails.visible ? incidentDetails.height + M.spacingS : 0
     property int selectedIncidentIndex: 0
     function incidentIcon(kind) {
-        return kind === "closure" ? "block" : kind === "roadworks" ? "construction"
+        return kind === "nh_vms" ? "info" : kind === "nh_speed" ? "info"
+             : kind === "closure" || kind === "nh_closure" ? "block" : kind === "roadworks" ? "construction"
              : kind === "accident" ? "car_crash" : kind === "congestion" ? "traffic" : "warning"
     }
     function incidentLabel(kind) {
         switch (kind) {
+        case "nh_closure": return qsTr("Reported closure")
+        case "nh_speed": return qsTr("Reported speed restriction")
+        case "nh_vms": return qsTr("Motorway message sign")
         case "closure": return qsTr("Road closure")
         case "roadworks": return qsTr("Roadworks")
         case "accident": return qsTr("Accident")
@@ -34,6 +38,39 @@ Item {
         case "lane_restriction": return qsTr("Lane restriction")
         default: return qsTr("Road hazard")
         }
+    }
+    function incidentTitle(it) {
+        if (!it) return ""
+        var label = incidentLabel(it.type)
+        if (it.type === "nh_closure" || it.type === "nh_speed")
+            return it.planned ? qsTr("Planned: %1").arg(label) : label
+        return it.approximate && it.type !== "nh_vms" ? qsTr("Possible %1").arg(label) : label
+    }
+    function incidentDescription(it) {
+        if (!it) return ""
+        var rows = []
+        if (it.type === "nh_speed" && Number(it.speed_mph) > 0) {
+            rows.push(qsTr("Reported restriction: %1 mph").arg(it.speed_mph))
+            if (it.compliance === "mandatory") rows.push(qsTr("Reported as mandatory"))
+            else if (it.compliance === "advisory") rows.push(qsTr("Reported as advisory"))
+        }
+        if (it.type === "nh_closure" || it.type === "nh_speed") {
+            if (it.planned && Number(it.start) > 0)
+                rows.push(qsTr("Starts: %1").arg(Qt.formatDateTime(new Date(Number(it.start) * 1000), Qt.DefaultLocaleShortDate)))
+        }
+        if (it.type === "nh_vms" && it.messages) {
+            for (var i = 0; i < it.messages.length; ++i) {
+                var msg = it.messages[i]
+                if (typeof msg === "string" && msg.length) rows.push(msg)
+                else if (msg && typeof msg.text === "string" && msg.text.length) rows.push(msg.text)
+                else if (msg && typeof msg.message === "string" && msg.message.length) rows.push(msg.message)
+            }
+            if (rows.length === 0) rows.push(qsTr("Message text unavailable"))
+        }
+        if (it.description) rows.push(it.description)
+        if (it.type.indexOf("nh_") === 0)
+            rows.push(qsTr("Information only — follow roadside signs"))
+        return rows.join("\n")
     }
     function clusterIncidents(items, h) {
         var groups = [], spacing = 34 * M.dp
@@ -798,6 +835,17 @@ Item {
                             name: root.incidentIcon(modelData.items[0].type)
                             color: "#ffffff"
                             size: 23 * M.dp
+                            visible: modelData.items[0].type !== "nh_speed"
+                                     || !(Number(modelData.items[0].speed_mph) > 0)
+                        }
+                        MText {
+                            anchors.centerIn: parent
+                            visible: modelData.items[0].type === "nh_speed"
+                                     && Number(modelData.items[0].speed_mph) > 0
+                            text: visible ? String(modelData.items[0].speed_mph) : ""
+                            color: "#ffffff"
+                            font.pixelSize: 14 * M.dp
+                            font.bold: true
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -1046,7 +1094,7 @@ Item {
                     width: parent.width - 76 * M.dp
                     variant: "subtitle"
                     elide: Text.ElideRight
-                    text: incidentDetails.incident ? (incidentDetails.incident.approximate ? qsTr("Possible %1").arg(root.incidentLabel(incidentDetails.incident.type)) : root.incidentLabel(incidentDetails.incident.type)) : ""
+                    text: root.incidentTitle(incidentDetails.incident)
                 }
                 RoundIconButton { iconName: "close"; onClicked: root.selectedIncidentGroup = [] }
             }
@@ -1055,7 +1103,7 @@ Item {
                 wrapMode: Text.WordWrap
                 maximumLineCount: 3
                 elide: Text.ElideRight
-                text: incidentDetails.incident ? (incidentDetails.incident.description || "") : ""
+                text: root.incidentDescription(incidentDetails.incident)
             }
             MText {
                 width: parent.width
@@ -1064,7 +1112,7 @@ Item {
             }
             TextButton {
                 visible: root.selectedIncidentGroup.length > 1
-                text: qsTr("Next incident (%1/%2)").arg(root.selectedIncidentIndex+1).arg(root.selectedIncidentGroup.length)
+                text: qsTr("Next item (%1/%2)").arg(root.selectedIncidentIndex+1).arg(root.selectedIncidentGroup.length)
                 onClicked: {
                     root.selectedIncidentIndex = (root.selectedIncidentIndex+1) % root.selectedIncidentGroup.length
                     incidentTimeout.restart()

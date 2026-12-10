@@ -1164,6 +1164,7 @@ QVariantList Navigator::journeyBarIncidents() const
         appendNh(m_incidents->nhSpeedItems(), QStringLiteral("nh_speed"));
         appendNh(m_incidents->nhVmsItems(), QStringLiteral("nh_vms"));
     }
+    candidates = TrafficIncidents::deduplicateJourneyReports(candidates);
     for (const QVariant &v:candidates) {
         auto item=v.toMap();
         double along=item.value(QStringLiteral("along")).toDouble();

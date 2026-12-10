@@ -158,6 +158,27 @@ Item {
     property bool gpsStale: false
     property string currentRoadText: ""
     property bool ukDetailsOpen: false
+    // A quiet, continuously updated preview, not a modal warning. Never
+    // show planned restrictions as active or compete with a nearby turn.
+    readonly property bool nhPreviewAllowed: journeyBar.visible && !root.gpsStale
+        && !root.simulate && Navigator.snapped && AppSettings.privateTrafficEnabled
+        && AppSettings.traffic && Navigator.distanceToManeuver > Math.max(500, Navigator.currentSpeed * 35)
+    readonly property var approachingNh: nhPreviewAllowed ? nearestNh(Navigator.journeyBarIncidents) : null
+    function nearestNh(items) {
+        for (var i = 0; i < items.length; ++i) {
+            var it = items[i]
+            if (it.type.indexOf("nh_") !== 0 || it.planned || !it.directionCompatible
+                    || it.distance < 50 || it.distance > 1609.344) continue
+            return it
+        }
+        return null
+    }
+    function nhPreviewText(it) {
+        if (!it) return ""
+        if (it.type === "nh_speed" && Number(it.speed_mph) > 0)
+            return qsTr("Reported restriction: %1 mph").arg(it.speed_mph)
+        return incidentLabel(it.type)
+    }
     Timer {
         interval: 5000; repeat: true
         running: root.driving && root.following && !root.simulate && !root.gpsStale
@@ -1042,7 +1063,7 @@ Item {
                      || TrafficIncidents.nhVmsStatus === "ready"
                      || TrafficIncidents.nhSpeedStatus === "ready"
                      || TrafficIncidents.nhClosureStatus === "ready")
-                 && !incidentDetails.visible && y > banner.y + banner.height + M.spacingS
+                 && !incidentDetails.visible && !nhApproachInfo.visible && y > banner.y + banner.height + M.spacingS
         Column {
             id: ukColumn
             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -1073,6 +1094,61 @@ Item {
             }
         }
         MouseArea { anchors.fill: parent; onClicked: root.ukDetailsOpen = !root.ukDetailsOpen }
+    }
+
+    Card {
+        id: nhApproachInfo
+        z: 8
+        anchors.left: parent.left
+        anchors.right: journeyBar.left
+        anchors.bottom: currentRoadPanel.visible ? currentRoadPanel.top : bottomBar.top
+        anchors.margins: M.spacingS
+        height: nhApproachColumn.implicitHeight + 2 * M.spacingS
+        visible: !!root.approachingNh && !incidentDetails.visible
+                 && y > banner.y + banner.height + M.spacingM
+        Column {
+            id: nhApproachColumn
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: M.spacingS
+            spacing: M.spacingXs
+            MText {
+                width: parent.width
+                variant: "subtitle"
+                maximumLineCount: 1
+                elide: Text.ElideRight
+                text: root.approachingNh ? root.nhPreviewText(root.approachingNh) : ""
+            }
+            MText {
+                width: parent.width
+                variant: "caption"
+                wrapMode: Text.WordWrap
+                text: root.approachingNh
+                    ? qsTr("Approx. %1 ahead · National Highways").arg(Fmt.distance(root.approachingNh.distance, AppSettings.units)) : ""
+            }
+            MText {
+                width: parent.width
+                variant: "caption"
+                wrapMode: Text.WordWrap
+                text: qsTr("Information only — follow roadside signs")
+            }
+            MText {
+                width: parent.width
+                variant: "caption"
+                wrapMode: Text.WordWrap
+                text: root.approachingNh ? root.approachingNh.attribution || "" : ""
+            }
+        }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: {
+                if (!root.approachingNh) return
+                root.selectedIncidentGroup = [root.approachingNh]
+                root.selectedIncidentIndex = 0
+                incidentTimeout.restart()
+            }
+        }
     }
 
     Card {

@@ -815,9 +815,29 @@ QVariantList TrafficIncidents::parseUkRoad(const QJsonObject &json,const QString
             const int laneCount=state.value(QStringLiteral("lane_count")).toInt();
             QVariantList closed;
             for(const auto &l:lanes) if(l.isDouble() && l.toInt()>0 && l.toInt()<=laneCount && laneCount<=8) closed.append(l.toInt());
-            if(!closed.isEmpty()) item.insert(QStringLiteral("closedLanes"),closed);
+            if(!closed.isEmpty()) {
+                item.insert(QStringLiteral("closedLanes"),closed);
+                item.insert(QStringLiteral("laneCount"),laneCount);
+            }
             if(item.isEmpty()) continue;
             item.insert(QStringLiteral("direction"),o.value(QStringLiteral("source_direction")).toString());
+            item.insert(QStringLiteral("road"),road);
+            const auto unit=o.value(QStringLiteral("unit_id")).toString();
+            const auto index=o.value(QStringLiteral("index")).toString();
+            if(!unit.isEmpty() && unit.size()<=128 && !index.isEmpty() && index.size()<=32) {
+                item.insert(QStringLiteral("id"),QStringLiteral("ntis:signal:")+unit+QLatin1Char(':')+index);
+                item.insert(QStringLiteral("geometry"),QVariantMap{
+                    {QStringLiteral("type"),QStringLiteral("Point")},
+                    {QStringLiteral("coordinates"),o.value(QStringLiteral("coordinates")).toArray().toVariantList()}});
+                item.insert(QStringLiteral("type"),QStringLiteral("nh_signal"));
+                item.insert(QStringLiteral("source"),QStringLiteral("ntis"));
+                item.insert(QStringLiteral("attribution"),json.value(QStringLiteral("attribution")).toString());
+                item.insert(QStringLiteral("endTime"),QDateTime::fromMSecsSinceEpoch(
+                    qint64(qMin(end,expires)*1000),Qt::UTC).toString(Qt::ISODate));
+                item.insert(QStringLiteral("navigation_eligible"),false);
+                item.insert(QStringLiteral("redistribution_allowed"),false);
+                item.insert(QStringLiteral("approximate"),true);
+            }
             until=qMin(until,end);
         } else {
             const auto ref=o.value(QStringLiteral("reference")).toObject();
@@ -858,7 +878,7 @@ void TrafficIncidents::clearUkRoad()
     if(m_ukSignalReply) m_ukSignalReply->abort();
     if(m_ukFusedReply) m_ukFusedReply->abort();
     m_ukSignalReply.clear(); m_ukFusedReply.clear();
-    m_ukExpiry.stop(); m_ukSignals.clear(); m_ukFused.clear();
+    m_ukExpiry.stop(); m_ukRequest.invalidate(); m_ukSignals.clear(); m_ukFused.clear();
     m_ukRoad.clear(); m_ukStatus.clear();
     emit ukTrafficChanged();
 }
@@ -870,7 +890,7 @@ void TrafficIncidents::updateUkRoad(const QString &text)
         return;
     }
     if(road!=m_ukRoad) { clearUkRoad(); m_ukRoad=road; emit ukTrafficChanged(); }
-    if(m_ukSignalReply || m_ukFusedReply || (m_ukRequest.isValid() && m_ukRequest.elapsed()<intervalMs)) return;
+    if(m_ukSignalReply || m_ukFusedReply || (m_ukRequest.isValid() && m_ukRequest.elapsed()<30000)) return;
     m_ukRequest.start(); m_ukStatus=QStringLiteral("loading"); emit ukTrafficChanged();
     const auto generation=++m_ukGeneration;
     auto finish=[this,generation,road](bool isSignalFeed,bool ok,const QJsonObject &json,int) {
@@ -1622,7 +1642,9 @@ QVariantList TrafficIncidents::matchNhRoute(
                 directions.append(bearing);
         }
 
-        const double tolerance = point ? 100.0 : 30.0;
+        const bool signal = item.value(QStringLiteral("type")).toString()==QLatin1String("nh_signal");
+        const double tolerance = signal ? 25.0 : (point ? 100.0 : 30.0);
+        if (signal && (!point || directions.isEmpty())) continue;
 
         double bestAlong = -1;
         double bestDistance = tolerance;

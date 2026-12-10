@@ -34,6 +34,8 @@ private slots:
     void nhRouteMatching();
     void nhJourneyDeduplication();
     void nhJourneyCacheProgress();
+    void streetWorksParser();
+    void streetWorksRouteMatching();
     // --- FlexiblePolyline --------------------------------------------
     void polyline_decodesKnownEncoding();
     void polyline_rejectsBadVersion();
@@ -2990,4 +2992,100 @@ void TstDriver::nhJourneyCacheProgress()
     nav.applyRerouteResult(true, QVariantList{itinerary});
     QVERIFY(nav.m_journeyReports.isEmpty());
     QVERIFY(nav.journeyBarIncidents().isEmpty());
+}
+
+
+void TstDriver::streetWorksParser()
+{
+    const auto now=QDateTime::currentDateTimeUtc();
+    const auto stamp=now.toString(Qt::ISODate);
+    const auto makeFeature=[](const QString &id,const QString &state,const QString &kind,const QJsonValue &xy) {
+        return QJsonObject{
+            {"type","Feature"},{"id",id},
+            {"geometry",QJsonObject{{"type",kind},{"coordinates",xy}}},
+            {"properties",QJsonObject{{"source","street_manager"},{"navigation_eligible",false},
+                {"restriction_status",state},{"priority",3},{"carriageway_affected",true},
+                {"traffic_management","road_closure"},{"street_name","Test Road"},
+                {"dates",QJsonObject{{"end_date","2026-12-31T00:00:00Z"}}}}}
+        };
+    };
+    const auto active=makeFeature("PERMIT:1","reported_in_progress","LineString",
+        QJsonArray{QJsonArray{-2.0,53.003},QJsonArray{-2.0,53.009}});
+    const auto planned=makeFeature("PERMIT:2","planned_today","Point",QJsonArray{-2.0,53.005});
+    const auto area=makeFeature("ACTIVITY:1","scheduled_today","Polygon",
+        QJsonArray{QJsonArray{QJsonArray{-2.0,53.0},QJsonArray{-2.001,53.0},
+            QJsonArray{-2.001,53.001},QJsonArray{-2.0,53.0}}});
+    const auto invalid=makeFeature("PERMIT:3","reported_in_progress","Point",QJsonArray{180,99});
+    const QJsonArray features{active,planned,area,invalid,active};
+    QJsonObject doc{{"type","FeatureCollection"},{"source","street_manager"},
+        {"country","GB"},{"coverage","England"},{"navigation_eligible",false},
+        {"truncated",false},{"generated_at",stamp},{"count",features.size()},
+        {"freshness",QJsonObject{{"mode","live_receiving"},{"last_processed_notification",stamp}}},
+        {"features",features}};
+    QVariantList items;
+    QDateTime expiry;
+    auto parse=[&](){return TrafficIncidents::parseStreetWorks(doc,now.toSecsSinceEpoch(),items,expiry);};
+    QVERIFY(parse());
+    QCOMPARE(items.size(),3);
+    QCOMPARE(items[0].toMap().value("type").toString(),QStringLiteral("sm_roadworks"));
+    QVERIFY(!items[0].toMap().value("planned").toBool());
+    QVERIFY(items[1].toMap().value("planned").toBool());
+    QCOMPARE(items[2].toMap().value("geometry").toMap().value("type").toString(),QStringLiteral("Polygon"));
+    QCOMPARE(expiry.toSecsSinceEpoch(),now.toSecsSinceEpoch()+120);
+    for(const auto &v:items) {
+        QVERIFY(v.toMap().value("approximate").toBool());
+        QVERIFY(!v.toMap().value("navigation_eligible").toBool());
+        QVERIFY(!v.toMap().value("directionVerified").toBool());
+    }
+    doc.insert("truncated",true);
+    QVERIFY(!parse()); QVERIFY(items.isEmpty()); QVERIFY(!expiry.isValid());
+    doc.insert("truncated",false);
+    doc.insert("generated_at",now.addSecs(-121).toString(Qt::ISODate));
+    QVERIFY(!parse());
+    doc.insert("generated_at",stamp);
+    doc.insert("freshness",QJsonObject{{"mode","live_receiving"},{"last_processed_notification",now.addSecs(-1801).toString(Qt::ISODate)}});
+    QVERIFY(!parse());
+    doc.insert("freshness",QJsonObject{{"mode","live_receiving"},{"last_processed_notification",stamp}});
+    doc.insert("count",999);
+    QVERIFY(!parse());
+}
+
+void TstDriver::streetWorksRouteMatching()
+{
+    const TrafficIncidents::Coordinates route{{53.0,-2.0},{53.01,-2.0},{53.02,-2.0}};
+    const QVector<qreal> distances{0,1112,2224};
+    const auto now=QDateTime::currentDateTimeUtc();
+    QVariantMap item{{"id","streetmanager:test"},{"source","street_manager"},{"type","sm_roadworks"},
+        {"carriageway_affected",true},{"endTime",now.addSecs(60).toString(Qt::ISODate)}};
+    auto line=[](double x1,double y1,double x2,double y2){
+        return QVariantMap{{"type","LineString"},{"coordinates",QVariantList{
+            QVariant(QVariantList{x1,y1}),QVariant(QVariantList{x2,y2})}}};
+    };
+    item.insert("geometry",line(-2,53.003,-2,53.009));
+    auto match=[&](const QVariantMap &m,qreal progress=0){
+        return TrafficIncidents::matchStreetWorks(QVariantList{m},route,distances,progress);
+    };
+    const auto matched=match(item);
+    QCOMPARE(matched.size(),1);
+    QVERIFY(matched.first().toMap().value("along").toDouble()>330);
+    QVERIFY(matched.first().toMap().value("along").toDouble()<340);
+    QVERIFY(!matched.first().toMap().value("navigation_eligible").toBool());
+    QVERIFY(match(item,1200).isEmpty());
+    auto other=item;
+    other.insert("geometry",line(-2.001,53.005,-1.999,53.005));
+    QVERIFY(match(other).isEmpty());
+    other.insert("geometry",line(-2.0005,53.003,-2.0005,53.009));
+    QVERIFY(match(other).isEmpty());
+    other=item; other.insert("carriageway_affected",false);
+    QVERIFY(match(other).isEmpty());
+    other=item; other.insert("status_conflict",true);
+    QVERIFY(match(other).isEmpty());
+    other=item; other.insert("endTime",now.addSecs(-1).toString(Qt::ISODate));
+    QVERIFY(match(other).isEmpty());
+    other=item; other.insert("geometry",QVariantMap{{"type","Point"},{"coordinates",QVariantList{-2,53.005}}});
+    QVERIFY(match(other).isEmpty());
+    other=item; other.insert("geometry",line(-2,53.009,-2,53.003));
+    QCOMPARE(match(other).size(),1);
+    QVERIFY(!TrafficIncidents::streetWorksBbox(route,distances,0).isEmpty());
+    QVERIFY(TrafficIncidents::streetWorksBbox({{0,0},{0,1}},QVector<qreal>{0,1000},0).isEmpty());
 }

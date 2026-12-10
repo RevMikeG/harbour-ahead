@@ -79,6 +79,106 @@ Route-provided speed limits are preferred where available, with downloaded data 
 
 Always follow road signs, traffic regulations and local restrictions on camera warnings. Navigation instructions and road-alert data may be inaccurate or incomplete. Configure the app and review routes while safely parked.
 
+## Self-hosted traffic information (experimental)
+
+Ahead can optionally connect to a traffic information server you operate yourself. The companion project, [Ahead Open Traffic](https://github.com/RevMikeG/ahead-open-traffic), collects and normalises supported road authority feeds and provides a read-only JSON API. No hosted traffic server or credentials are supplied with Ahead. A custom server is not required for ordinary HERE or TomTom routing and traffic.
+
+### Current country coverage
+
+| Country | Feed | Current support |
+| --- | --- | --- |
+| Finland (FI) | Fintraffic Digitraffic | Implemented experimental incident and roadworks snapshots; recommended starting point for self-hosting. |
+| France (FR) | Bison Futé | Implemented experimental incident snapshots for the non-concession national road network; hourly source, explicit point locations only. |
+| Netherlands (NL) | NDW | Experimental DATEX II adapter and app support; verify live compatibility and dataset-specific redistribution permissions before serving. |
+| United Kingdom (GB) | National Highways | Private development support for England's strategic road network: NTIS incidents, observed motorway signals and traffic, and National Highways API message signs, speed restrictions and closures. Requires your own authorised access; not a public open feed. |
+| Germany (DE) | Motorway data | Server-side restricted evaluation only; not currently retrieved by Ahead. |
+
+Other countries are not yet supported by the custom traffic integration. This table describes implemented adapters and client support, not independently verified live availability or nationwide coverage. Commercial traffic coverage and offline road-data packs are separate.
+
+### 1. Run the collector and read-only API
+
+On a Linux server with Git and Python 3 (the container uses Python 3.13):
+
+```bash
+git clone https://github.com/RevMikeG/ahead-open-traffic.git
+cd ahead-open-traffic
+python3 -m unittest discover -s tests -v
+python3 collector.py --once --country FI --country FR
+```
+
+Check that `data/FI.json` and `data/FR.json` exist and contain fresh snapshots. In one terminal, keep the collector running:
+
+```bash
+python3 collector.py --country FI --country FR
+```
+
+In a second terminal in the same repository directory, run the API:
+
+```bash
+python3 public_feed.py --country FI --country FR
+```
+
+Test locally from a third terminal:
+
+```bash
+curl --fail --compressed http://127.0.0.1:8768/v1/countries/FI.json
+curl --fail --compressed http://127.0.0.1:8768/v1/countries/FR.json
+```
+
+The collector polls every five minutes by default. The API listens on loopback only and rejects expired snapshots. HTTP 503 indicates unavailable or stale data, rather than an empty road network. For permanent operation, supervise both processes using your own service manager, with the repository as their working directory. Add `--country NL` to both processes only after checking the NDW source terms and adapter compatibility.
+
+### 2. Provide secure HTTPS access
+
+Ahead accepts a valid HTTPS origin, for example `https://traffic.example.com`, not a URL ending in an API path. Configure a reverse proxy with a trusted TLS certificate to forward the read-only API to `http://127.0.0.1:8768`. Do not publish the raw data directory, ingestion endpoints, database files or internal diagnostic services.
+
+For a personal authenticated service, the API supports the environment variables `AHEAD_ACCESS_ID` and `AHEAD_ACCESS_PASSWORD`. Set both to independently generated secrets in a protected service environment file before starting the API; Ahead sends these as the `CF-Access-Client-Id` and `CF-Access-Client-Secret` HTTPS headers. Ensure the proxy forwards these headers and does not log their values.
+
+Alternatively, an owner-only Cloudflare Access tunnel can authenticate a service token before forwarding to the loopback API. Follow the companion project's [deployment notes](https://github.com/RevMikeG/ahead-open-traffic#owner-only-tunnel-deployment), including its required service-token-only policy and `--trusted-access-tunnel` option. Do not combine that option with the API environment credentials. Verify unauthenticated requests are denied before using restricted data. Never expose the loopback ports directly to the internet.
+
+### 3. Connect Ahead
+
+1. Open **Menu → Settings → Custom traffic server**.
+2. Enter your HTTPS origin in **Server URL**.
+3. Enter the access ID and access secret if your server requires them; otherwise leave both blank.
+4. Select **Save traffic server**, then **Test connection**. The test checks the Finnish snapshot specifically, so keep FI enabled even if you primarily use another country's feed.
+5. Enable **Custom traffic server** and the normal traffic setting.
+6. Optionally enable **Private provider only for incidents** to use the custom FI/FR/NL feed instead of commercial incident requests. The UK private feed is retrieved separately when enabled and relevant to the route. Routing, map traffic and commercial travel-time estimates are unaffected by this switch.
+
+Enable the journey bar in navigation settings if you want route-related incident markers. Approximate open-feed matches are informational only.
+
+### 4. Optional private National Highways integration (UK)
+
+This is an advanced, restricted development configuration, not part of the default collector. Obtain your own National Highways feed access and confirm that your subscriber terms permit your intended personal use before proceeding. NTIS push ingestion and the National Highways subscription-key API are separate services.
+
+For the subscription-key API, store your own key in a private file (permissions 0600), then run the following in separate supervised processes, from the companion repository:
+
+```bash
+python3 -u nh_hybrid.py --key-file /path/to/private/nh-api-key
+python3 -u nh_compact.py
+```
+
+The worker writes its persistent database under `data/nh-api/persistent/`; the compact read API listens on loopback port 8771. Once fresh data is available, test locally:
+
+```bash
+curl --fail --compressed 'http://127.0.0.1:8771/v1/countries/GB.mobile.vms.json?bbox=-3,53,-1,54'
+```
+
+To allow the authenticated read-only gateway to forward compact UK requests, set `AHEAD_ENABLE_PRIVATE_NH=1` in its protected environment, configure both access credentials as described above, and start:
+
+```bash
+python3 public_feed.py --country FI --country FR --enable-private-uk
+```
+
+For the alternative trusted Access tunnel configuration, also follow the gateway's owner-access verification requirements (`AHEAD_NH_OWNER_ACCESS_VERIFIED=1` only after verifying access enforcement). Never publish port 8771. NTIS incidents and observed signals/fused traffic require the separate receiver, processing and reference-data pipeline described in the [companion README](https://github.com/RevMikeG/ahead-open-traffic); the subscription-key worker alone does not provide them.
+
+Ahead 0.9.6-7 development builds use the compact message-sign, speed-restriction and closure endpoints for informational journey bar markers. These feeds are private, approximate, non-navigation-authoritative and not for redistribution. They must not override legal speed limits or routing instructions. Availability depends on feed freshness, access permissions and geographic matching; on-road testing is ongoing.
+
+### API compatibility and data rights
+
+The standard country endpoints are `/v1/countries/FI.json`, `FR.json` and `NL.json` under the same path. Compatible independently developed servers should return schema version 1 JSON with the country code, UTC generation and expiry timestamps, and an incident array containing stable IDs, supported types, start/end times, valid GeoJSON geometry and source attribution. See the companion collector and Ahead's `TrafficIncidents::parseOpen` for the exact contract. Responses must be fresh, HTTP 200, at most 8 MiB decoded, and served without redirects.
+
+Retain provider attribution and comply with each dataset's terms. The software licence does not grant redistribution rights over third-party traffic data. Never expose restricted data publicly. Country requests and UK bounding-box or road queries reveal information about the area being travelled; use a server you trust and protect its logs and credentials.
+
 ## Connectivity and privacy
 
 Ahead requires audio permission solely for spoken navigation instructions and audible alerts. Sailfish OS describes this permission as allowing both playback and recording, but Ahead does not use the microphone or record audio.

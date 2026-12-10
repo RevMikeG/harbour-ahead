@@ -1199,6 +1199,16 @@ QVariantList Navigator::journeyBarIncidents() const
             const auto expiry=QDateTime::fromString(item.value(QStringLiteral("endTime")).toString(),Qt::ISODate);
             if (!expiry.isValid() || expiry<=QDateTime::currentDateTimeUtc()) continue;
         }
+        if (item.contains(QStringLiteral("corroboratingRestrictions"))) {
+            QVariantList fresh;
+            const auto now=QDateTime::currentDateTimeUtc();
+            for (const auto &v:item.value(QStringLiteral("corroboratingRestrictions")).toList()) {
+                const auto report=v.toMap();
+                const auto end=QDateTime::fromString(report.value(QStringLiteral("endTime")).toString(),Qt::ISODate);
+                if (end.isValid() && end>now) fresh.append(report);
+            }
+            item.insert(QStringLiteral("corroboratingRestrictions"),fresh);
+        }
         item.insert(QStringLiteral("fraction"),(along-origin)/span);
         item.insert(QStringLiteral("distance"),along-m_traveled);
         out.append(item);

@@ -89,6 +89,7 @@ public:
     static QVariantList parseHere(const QJsonObject &json);
     static bool parseOpen(const QJsonObject &json, const QString &country, QVariantList &items, QDateTime &expiry);
     static QVariantList mergeIncidents(const QVariantList &primary,const QVariantList &ntis);
+    static QVariantList deduplicateJourneyReports(const QVariantList &items);
     static QStringList candidateCountries(const Coordinates &coords, const QVector<qreal> &distances, qreal progress);
 signals:
     void changed();

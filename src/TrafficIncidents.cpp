@@ -373,7 +373,7 @@ bool TrafficIncidents::parseStreetWorks(const QJsonObject &json,qint64 now,QVari
 {
     items.clear(); expiry=QDateTime();
     const auto generated=QDateTime::fromString(json.value("generated_at").toString(),Qt::ISODate);
-    const auto current=QDateTime::fromSecsSinceEpoch(now,Qt::UTC);
+    const auto current=QDateTime::fromMSecsSinceEpoch(now*1000,Qt::UTC);
     const auto fresh=json.value("freshness").toObject();
     const auto last=QDateTime::fromString(fresh.value("last_processed_notification").toString(),Qt::ISODate);
     if(json.value("type").toString()!=QLatin1String("FeatureCollection") ||
@@ -566,7 +566,7 @@ void TrafficIncidents::refreshStreetWorks(bool wanted,const Coordinates &coords,
         bool same=actual.size()==4&&expected.size()==4;
         for(int i=0;same&&i<4;++i)
             same=actual[i].isDouble()&&qAbs(actual[i].toDouble()-expected[i].toDouble())<0.000001;
-        const bool accepted=ok&&same&&parseStreetWorks(json,now.toSecsSinceEpoch(),parsed,expiry);
+        const bool accepted=ok&&same&&parseStreetWorks(json,(now.toMSecsSinceEpoch()/1000),parsed,expiry);
         feed.items=accepted?parsed:QVariantList();
         feed.status=accepted?QStringLiteral("ready"):QStringLiteral("unavailable");
         feed.expiry.stop();

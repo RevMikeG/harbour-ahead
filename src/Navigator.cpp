@@ -1241,13 +1241,13 @@ QVariantList Navigator::journeyBarIncidents() const
     const qreal origin=m_remainingDistance<=qreal(1609.344)?m_totalLength-span:m_traveled;
     for (const QVariant &v:m_journeyReports) {
         auto item=v.toMap();
-        double along=item.value(QStringLiteral("along")).toDouble();
-        if (along<m_traveled || along>origin+span) continue;
-        if (item.value(QStringLiteral("type")).toString()==QLatin1String("nh_signal") ||
-            item.value(QStringLiteral("type")).toString()==QLatin1String("sm_roadworks")) {
-            const auto expiry=QDateTime::fromString(item.value(QStringLiteral("endTime")).toString(),Qt::ISODate);
-            if (!expiry.isValid() || expiry<=QDateTime::currentDateTimeUtc()) continue;
-        }
+        bool validAlong=false;
+        double along=item.value(QStringLiteral("along")).toDouble(&validAlong);
+        if (!validAlong || !qIsFinite(along) || along<m_traveled || along>origin+span) continue;
+        const auto expiry=QDateTime::fromString(item.value(QStringLiteral("endTime")).toString(),Qt::ISODate);
+        if (expiry.isValid() && expiry<=QDateTime::currentDateTimeUtc()) continue;
+        if ((item.value(QStringLiteral("type")).toString()==QLatin1String("nh_signal") ||
+             item.value(QStringLiteral("type")).toString()==QLatin1String("sm_roadworks")) && !expiry.isValid()) continue;
         if (item.contains(QStringLiteral("possibleClosureOverlaps"))) {
             QVariantList fresh;
             const auto now=QDateTime::currentDateTimeUtc();

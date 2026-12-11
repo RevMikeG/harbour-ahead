@@ -1220,6 +1220,13 @@ void Navigator::refreshJourneyReports()
                  QStringLiteral("nh_signal"));
     }
     m_journeyReports = TrafficIncidents::deduplicateJourneyReports(candidates);
+    qInfo("Journey bar: general=%d streetworks=%d NH closures=%d NH speeds=%d NH signs=%d UK signals=%d candidates=%d deduplicated=%d",
+          m_matchedIncidents.size(), m_incidents ? m_incidents->streetWorks().size() : 0,
+          m_incidents ? m_incidents->nhClosureItems().size() : 0,
+          m_incidents ? m_incidents->nhSpeedItems().size() : 0,
+          m_incidents ? m_incidents->nhVmsItems().size() : 0,
+          m_incidents ? m_incidents->ukSignals().size() : 0,
+          candidates.size(), m_journeyReports.size());
     std::sort(m_journeyReports.begin(), m_journeyReports.end(), [](const QVariant &a, const QVariant &b) {
         return a.toMap().value(QStringLiteral("along")).toDouble()
              < b.toMap().value(QStringLiteral("along")).toDouble();

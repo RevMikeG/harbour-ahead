@@ -239,12 +239,14 @@ QVariantList TrafficIncidents::parseHere(const QJsonObject &json)
                 if (!validPoint(pair)) { valid=false; break; }
                 line.append(pair);
             }
-            if (!valid || line.size()<2) continue;
+            if (!valid || line.isEmpty()) continue;
             QVariantMap m;
             m.insert(QStringLiteral("id"),QStringLiteral("here:")+id+QStringLiteral(":")+QString::number(part++));
             m.insert(QStringLiteral("source"),QStringLiteral("here"));
             m.insert(QStringLiteral("type"),kind);
-            m.insert(QStringLiteral("geometry"),QVariantMap{{QStringLiteral("type"),QStringLiteral("LineString")},{QStringLiteral("coordinates"),line.toVariantList()}});
+            m.insert(QStringLiteral("geometry"), line.size()==1
+                ? QVariantMap{{QStringLiteral("type"),QStringLiteral("Point")},{QStringLiteral("coordinates"),line.at(0).toArray().toVariantList()}}
+                : QVariantMap{{QStringLiteral("type"),QStringLiteral("LineString")},{QStringLiteral("coordinates"),line.toVariantList()}});
             m.insert(QStringLiteral("description"),details.value(QStringLiteral("description")).toObject().value(QStringLiteral("value")).toString());
             m.insert(QStringLiteral("startTime"),details.value(QStringLiteral("startTime")).toVariant());
             m.insert(QStringLiteral("endTime"),details.value(QStringLiteral("endTime")).toVariant());
@@ -828,16 +830,20 @@ QVariantList TrafficIncidents::matchRoute(const QVariantList &items, const Coord
         const auto expiry=QDateTime::fromString(item.value(QStringLiteral("endTime")).toString(),Qt::ISODate);
         if (expiry.isValid() && expiry<=now) continue;
         const auto geometry=item.value(QStringLiteral("geometry")).toMap();
-        if (item.value(QStringLiteral("source")).toString()==QLatin1String("open")) {
+        if (item.value(QStringLiteral("source")).toString()==QLatin1String("open") ||
+            geometry.value(QStringLiteral("type")).toString()==QLatin1String("Point")) {
             // Approximate visual-only proximity. Never present this as a
             // carriageway-confirmed incident or use it for speech.
             QVariantList points;
             const auto kind=geometry.value(QStringLiteral("type")).toString();
             if (kind==QLatin1String("Point")) points.append(QVariant(geometry.value(QStringLiteral("coordinates"))));
             else if (kind==QLatin1String("LineString")) points=geometry.value(QStringLiteral("coordinates")).toList();
-            double nearest=25, along=-1;
+            double nearest=geometry.value(QStringLiteral("type")).toString()==QLatin1String("Point") ? 18 : 25, along=-1;
             for (const auto &point:points) {
                 auto p=point.toList(); if (p.size()<2) continue;
+                bool lonOk=false,latOk=false;
+                const double lon=p[0].toDouble(&lonOk),lat=p[1].toDouble(&latOk);
+                if (!lonOk || !latOk || !qIsFinite(lat) || !qIsFinite(lon) || qAbs(lat)>90 || qAbs(lon)>180) continue;
                 for (int i=0;i+1<coords.size();++i) {
                     if (distances[i+1]<progress || distances[i]>progress+aheadMetres) continue;
                     auto projection=NavGeo::projectOntoSegment(p[1].toDouble(),p[0].toDouble(),coords[i].first,coords[i].second,coords[i+1].first,coords[i+1].second);
@@ -850,12 +856,13 @@ QVariantList TrafficIncidents::matchRoute(const QVariantList &items, const Coord
                 item.insert(QStringLiteral("along"),along);
                 item.insert(QStringLiteral("distance"),along-progress);
                 item.insert(QStringLiteral("approximate"),true);
+                item.insert(QStringLiteral("directionVerified"),false);
                 out.append(item);
             }
             continue;
         }
-        // A point has no reliable carriageway direction. Omit until a
-        // provider supplies direction or a trusted road reference match.
+        // Directional line matching remains strict. Point-only reports above
+        // are explicitly approximate and excluded from spoken warnings.
         if (geometry.value(QStringLiteral("type")).toString()!=QLatin1String("LineString")) continue;
         const auto line=geometry.value(QStringLiteral("coordinates")).toList();
         if (line.size()<2) continue;

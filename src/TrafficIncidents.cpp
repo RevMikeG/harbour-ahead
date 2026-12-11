@@ -72,7 +72,18 @@ TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QO
     });
     m_expiry.setSingleShot(true);
     connect(&m_expiry, &QTimer::timeout, this, [this] {
-        m_items.clear(); m_freeItems.clear(); m_status = QStringLiteral("expired"); emit changed(); emit freeDriveChanged();
+        const auto now=QDateTime::currentDateTimeUtc();
+        QVariantList fresh;
+        qint64 next=600000;
+        for (const auto &v:m_items) {
+            const auto end=QDateTime::fromString(v.toMap().value("endTime").toString(),Qt::ISODate);
+            if (!end.isValid() || end<=now) continue;
+            fresh.append(v); next=qMin(next,now.msecsTo(end));
+        }
+        m_items=fresh; m_freeItems.clear();
+        if (fresh.isEmpty()) m_status=QStringLiteral("expired");
+        else m_expiry.start(int(qMax(qint64(1),next)));
+        emit changed(); emit freeDriveChanged();
     });
     connect(settings, &AppSettings::privateTrafficChanged, this, [this] {
         if (m_testReply) m_testReply->abort();
@@ -283,6 +294,13 @@ void TrafficIncidents::requestProvider(const QUrl &url,const QUrl &fallback,bool
         const auto field=here?QStringLiteral("results"):QStringLiteral("incidents");
         if (ok && json.value(field).isArray()) {
             self->m_items=here?parseHere(json):parse(json);
+            const auto until=QDateTime::currentDateTimeUtc().addSecs(600);
+            for (auto &v:self->m_items) {
+                auto item=v.toMap();
+                const auto end=QDateTime::fromString(item.value("endTime").toString(),Qt::ISODate);
+                item.insert("endTime",(end.isValid()&&end<until?end:until).toString(Qt::ISODate));
+                v=item;
+            }
             qInfo("Traffic incidents: %s HTTP %d, raw=%d parsed=%d", here?"HERE":"TomTom", status, json.value(field).toArray().size(), self->m_items.size());
             self->m_status=QStringLiteral("ready");
             self->m_expiry.start(600000);

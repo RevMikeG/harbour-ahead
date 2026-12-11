@@ -1,6 +1,7 @@
 #include "ItineraryParser.h"
 
 #include <QMap>
+#include <QCoreApplication>
 #include "FlexiblePolyline.h"
 #include "NavGeo.h"
 #include <cmath>
@@ -162,6 +163,88 @@ QVariantMap roundaboutGeometry(const QVariantList &coords, int entry, int exit)
     result[QStringLiteral("roundaboutClockwise")] = sweep > 0;
     result[QStringLiteral("roundaboutExitBearing")] = signedBearingChange(bearing(before, entry), bearing(exit, after));
     return result;
+}
+
+// Expand basic continue actions containing detailed roundabouts. Use only
+// explicit HERE entry/exit pairs and preserve the basic action's total timing.
+void expandRoundabouts(QVariantList &actions, const QJsonArray &rich, const QVariantList &coords)
+{
+    if (actions.size()<2 || rich.isEmpty() || coords.size()<2) return;
+    QVector<double> distance(coords.size(),0);
+    for(int i=1;i<coords.size();++i) {
+        const auto a=coords[i-1].value<QGeoCoordinate>(), b=coords[i].value<QGeoCoordinate>();
+        if (!a.isValid() || !b.isValid()) return;
+        distance[i]=distance[i-1]+a.distanceTo(b);
+    }
+    QVariantList expanded;
+    for(int i=0;i<actions.size();++i) {
+        const auto basic=actions[i].toMap();
+        const auto kind=basic.value("action").toString();
+        const int start=basic.value("offset").toInt();
+        const int end=i+1<actions.size()?actions[i+1].toMap().value("offset").toInt():-1;
+        if ((kind!=QLatin1String("continue") && kind!=QLatin1String("straight")) ||
+            start<0 || end<=start || end>=coords.size() || distance[end]<=distance[start]) {
+            expanded.append(basic); continue;
+        }
+        QVariantList replacements;
+        bool valid=true;
+        int lastExit=start-1;
+        for(int j=0;j<rich.size();++j) {
+            const auto entry=rich[j].toObject();
+            const int offset=entry.value("offset").toInt(-1);
+            if (offset<start || offset>=end) continue;
+            const auto action=entry.value("action").toString();
+            if(action!=QLatin1String("roundaboutEnter")) continue;
+            int k=j+1;
+            while(k<rich.size() && rich[k].toObject().value("action").toString()==QLatin1String("roundaboutPass")) ++k;
+            if(k>=rich.size()) {valid=false;break;}
+            const auto exit=rich[k].toObject();
+            const int exitOffset=exit.value("offset").toInt(-1);
+            const int number=exit.value("exit").toInt();
+            if(exit.value("action").toString()!=QLatin1String("roundaboutExit") ||
+                offset<=lastExit || exitOffset<offset || exitOffset>=end || number<1 || number>30) {
+                valid=false;break;
+            }
+            auto g=junctionGuidance(exit);
+            const auto shape=roundaboutGeometry(coords,offset,exitOffset);
+            for(auto it=shape.constBegin();it!=shape.constEnd();++it) g[it.key()]=it.value();
+            const auto angle=exit.value("roundaboutAngle");
+            if(angle.isDouble() && std::isfinite(angle.toDouble()) &&
+               std::abs(angle.toDouble())>0 && std::abs(angle.toDouble())<=360) {
+                const double a=angle.toDouble();
+                g["roundaboutClockwise"]=a<0;
+                g["roundaboutExitBearing"]=a<0?-180.0-a:180.0-a;
+            }
+            QVariantMap step{{"action","roundaboutExit"},{"offset",offset},{"exit",number},
+                {"instruction",QCoreApplication::translate("ItineraryParser","At the roundabout, take exit %1").arg(number)},
+                {"direction",exit.value("direction").toString()},{"junctionGuidance",g}};
+            replacements.append(step);
+            lastExit=exitOffset;
+            j=k;
+        }
+        if(!valid || replacements.isEmpty()) {expanded.append(basic);continue;}
+        if(replacements.first().toMap().value("offset").toInt()>start) {
+            auto prefix=basic;
+            prefix["instruction"]=QCoreApplication::translate("ItineraryParser","Continue");
+            replacements.prepend(prefix);
+        }
+        const int duration=qMax(0,basic.value("duration").toInt());
+        const int length=qMax(0,basic.value("length").toInt());
+        int usedDuration=0,usedLength=0;
+        for(int j=0;j<replacements.size();++j) {
+            auto step=replacements[j].toMap();
+            const int next=j+1<replacements.size()?replacements[j+1].toMap().value("offset").toInt():end;
+            const double fraction=(distance[next]-distance[start])/(distance[end]-distance[start]);
+            const int allocatedDuration=j+1==replacements.size()?duration:qRound(duration*fraction);
+            const int allocatedLength=j+1==replacements.size()?length:qRound(length*fraction);
+            step["duration"]=allocatedDuration-usedDuration;
+            step["length"]=allocatedLength-usedLength;
+            usedDuration=allocatedDuration;usedLength=allocatedLength;
+            expanded.append(step);
+        }
+        qInfo("HERE roundabout expansion: %d individual instructions",replacements.size());
+    }
+    actions=expanded;
 }
 
 void enrichActions(QVariantList &actions, const QJsonArray &rich, int baseOffset, const QVariantList &coords)
@@ -765,7 +848,13 @@ QVariantList ItineraryParser::parseRoutes(const QJsonObject &root, const QString
             if (mode == QLatin1String("car")) {
                 const auto rich = s.value(QStringLiteral("turnByTurnActions")).toArray();
                 enrichActions(aLocal, rich, 0, c);
-                enrichActions(a, rich, pointOffset, c);
+                expandRoundabouts(aLocal, rich, c);
+                a.clear();
+                for(const auto &v:aLocal) {
+                    auto step=v.toMap();
+                    step["offset"]=step.value("offset").toInt()+pointOffset;
+                    a.append(step);
+                }
                 traffic.append(trafficSegments(s, c.size(), pointOffset));
                 speedLimits.append(speedLimitSegments(s, c.size(), pointOffset));
                 tollStretches(s, &tollOrder, &tollSegs);

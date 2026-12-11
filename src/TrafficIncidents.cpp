@@ -286,6 +286,10 @@ void TrafficIncidents::requestProvider(const QUrl &url,const QUrl &fallback,bool
             qInfo("Traffic incidents: %s HTTP %d, raw=%d parsed=%d", here?"HERE":"TomTom", status, json.value(field).toArray().size(), self->m_items.size());
             self->m_status=QStringLiteral("ready");
             self->m_expiry.start(600000);
+            if (!self->m_openCountries.isEmpty()) {
+                self->requestOpen(self->m_openCountries,self->m_items,QDateTime::currentDateTimeUtc().addSecs(600));
+                return;
+            }
         } else {
             qInfo("Traffic incidents: %s request failed HTTP %d, valid array=%d", here?"HERE":"TomTom", status, int(json.value(field).isArray()));
             // A rejected credential or rate limit should not cause a request
@@ -329,7 +333,9 @@ void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &di
 
 
     if (m_pending) return;
-    if (m_lastRequest.isValid() && m_lastRequest.elapsed()<intervalMs) return;
+    // Refresh a cleared route cache without bypassing the monthly budget.
+    const int cooldown=m_status==QLatin1String("idle") ? 30000 : intervalMs;
+    if (m_lastRequest.isValid() && m_lastRequest.elapsed()<cooldown) return;
     m_openCountries=countries;
     m_openCountries.removeAll(QStringLiteral("GB"));
     const auto tomtom=providerAvailable(false)?requestUrl(m_settings->tomtomApiKey(),coords,distances,progress):QUrl();
@@ -592,7 +598,7 @@ void TrafficIncidents::refreshNtis(bool wanted)
         if(changedItems) emit changed();
         return;
     }
-    if(m_ntisReply || (m_ntisRequest.isValid() && m_ntisRequest.elapsed()<90000)) return;
+    if(m_ntisReply || (m_ntisRequest.isValid() && m_ntisRequest.elapsed()<(m_ntisItems.isEmpty()?30000:90000))) return;
     m_ntisRequest.start();
     const auto generation=++m_ntisGeneration;
     m_ntisReply=privateGet(QStringLiteral("GB"),[this,generation](bool ok,const QJsonObject &json,int) {
@@ -1046,7 +1052,9 @@ void TrafficIncidents::requestOpen(const QStringList &countries,const QVariantLi
         self->m_reply.clear();
         QVariantList combined=items, parsed;
         QDateTime fresh, earliest=expiry;
-        if (ok && parseOpen(json,country,parsed,fresh)) {
+        const bool accepted=ok && parseOpen(json,country,parsed,fresh);
+        qInfo("Traffic incidents: open %s accepted=%d parsed=%d",qPrintable(country),int(accepted),parsed.size());
+        if (accepted) {
             combined.append(parsed);
             if (!earliest.isValid() || fresh<earliest) earliest=fresh;
         }

@@ -72,6 +72,7 @@ private slots:
     void usage_trafficThreshold();
     void incidents_requestAndParse();
     void incidents_directionalMatch();
+    void incidents_overlapAndJourneyBar();
     void incidents_significantAhead();
     void incidents_here();
     void incidents_open();
@@ -296,6 +297,39 @@ void TstDriver::incidents_directionalMatch()
     point.insert("geometry",QVariantMap{{"type","Point"},{"coordinates",QVariantList{-2.0,53.001}}});
     QVERIFY(TrafficIncidents::matchRoute({point},{{53,-2},{53.01,-2}},{0,1112},300).isEmpty());
 }
+void TstDriver::incidents_overlapAndJourneyBar()
+{
+    const TrafficIncidents::Coordinates route{{53.0,-2.0},{53.01,-2.0}};
+    const QVector<qreal> distances{0,1112};
+    const auto doc=QJsonDocument::fromJson(R"({"incidents":[{"geometry":{"type":"LineString","coordinates":[[-2,52.98],[-2,53.006]]},"properties":{"id":"overlap","iconCategory":9,"timeValidity":"present"}},{"geometry":{"type":"LineString","coordinates":[[-2,53.006],[-2,52.98]]},"properties":{"id":"reverse","iconCategory":9,"timeValidity":"present"}},{"geometry":{"type":"LineString","coordinates":[[-2.01,52.98],[-2.01,53.006]]},"properties":{"id":"parallel","iconCategory":9,"timeValidity":"present"}}]})");
+    const auto matches=TrafficIncidents::matchRoute(TrafficIncidents::parse(doc.object()),route,distances,200);
+    QCOMPARE(matches.size(),1);
+    QCOMPARE(matches.first().toMap().value("id").toString(),QStringLiteral("tomtom:overlap"));
+    QVERIFY(qAbs(matches.first().toMap().value("along").toDouble()-200.0)<1.0);
+    Navigator nav(nullptr,nullptr);
+    nav.m_mode=QStringLiteral("car");
+    nav.m_state=QStringLiteral("guiding");
+    nav.m_totalLength=10000;
+    nav.m_remainingDistance=10000;
+    nav.m_traveled=0;
+    const QStringList types{"accident","closure","congestion","roadworks","hazard","lane_restriction","nh_speed","nh_vms","nh_signal","sm_roadworks","nh_closure"};
+    const auto expiry=QDateTime::currentDateTimeUtc().addSecs(60).toString(Qt::ISODate);
+    for(int i=0;i<types.size();++i) {
+        nav.m_journeyReports.append(QVariantMap{{"id",QString::number(i)},{"type",types[i]},
+            {"along",double(500+i*500)},{"endTime",expiry}});
+    }
+    const auto visible=nav.journeyBarIncidents();
+    QCOMPARE(visible.size(),types.size());
+    for(int i=0;i<types.size();++i) {
+        const auto item=visible[i].toMap();
+        QCOMPARE(item.value("type").toString(),types[i]);
+        QVERIFY(qAbs(item.value("fraction").toDouble()-(500+i*500)/10000.0)<0.00001);
+    }
+    nav.m_traveled=1100;
+    nav.m_remainingDistance=8900;
+    QCOMPARE(nav.journeyBarIncidents().size(),types.size()-2);
+}
+
 void TstDriver::incidents_significantAhead()
 {
     QVariantList items;

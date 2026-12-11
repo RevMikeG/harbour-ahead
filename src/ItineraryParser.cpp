@@ -2,6 +2,8 @@
 
 #include <QMap>
 #include <QCoreApplication>
+#include <QVector>
+#include <QDebug>
 #include "FlexiblePolyline.h"
 #include "NavGeo.h"
 #include <cmath>
@@ -194,6 +196,7 @@ void expandRoundabouts(QVariantList &actions, const QJsonArray &rich, const QVar
             const int offset=entry.value("offset").toInt(-1);
             if (offset<start || offset>=end) continue;
             const auto action=entry.value("action").toString();
+            if(action==QLatin1String("roundaboutExit") || action==QLatin1String("roundaboutPass")) {valid=false;break;}
             if(action!=QLatin1String("roundaboutEnter")) continue;
             int k=j+1;
             while(k<rich.size() && rich[k].toObject().value("action").toString()==QLatin1String("roundaboutPass")) ++k;
@@ -222,6 +225,11 @@ void expandRoundabouts(QVariantList &actions, const QJsonArray &rich, const QVar
             lastExit=exitOffset;
             j=k;
         }
+        // When the English grouped instruction explicitly states a count,
+        // do not replace it with a partial set of roundabouts.
+        const auto count=QRegularExpression(QStringLiteral("\\b(?:pass|cross)\\s+(\\d+)\\s+roundabouts?\\b"),
+            QRegularExpression::CaseInsensitiveOption).match(basic.value("instruction").toString());
+        if(count.hasMatch() && count.captured(1).toInt()!=replacements.size()) valid=false;
         if(!valid || replacements.isEmpty()) {expanded.append(basic);continue;}
         if(replacements.first().toMap().value("offset").toInt()>start) {
             auto prefix=basic;

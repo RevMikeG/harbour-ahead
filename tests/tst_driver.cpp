@@ -50,6 +50,7 @@ private slots:
     void navigator_tomtomLanePreview();
     void parser_structuredJunctionGuidance();
     void parser_hereCombinedRoundaboutAngles();
+    void parser_hereGroupedRoundabouts();
     void parser_timeTextExtractsHHMM();
     void parser_carTrafficDelayIsDurationMinusBase();
 
@@ -616,6 +617,60 @@ void TstDriver::parser_hereCombinedRoundaboutAngles()
         QVERIFY(g.contains(QStringLiteral("roundaboutExitBearing")));
         QCOMPARE(g.value(QStringLiteral("roundaboutExitBearing")).toDouble(), bearings.at(i));
     }
+}
+
+void TstDriver::parser_hereGroupedRoundabouts()
+{
+    auto basic=makeActions({{"depart",0},{"continue",1},{"arrive",11}});
+    auto group=basic[1].toObject();
+    group["instruction"]="Pass 3 roundabouts and continue on Hard Ings Road (A650)";
+    group["duration"]=101;
+    group["length"]=1001;
+    basic[1]=group;
+    auto section=makeSection("vehicle",53,-2,53.011,-2,101,1001,basic);
+    section["polyline"]="BFgyvjK_zmMoGAoGAoGAoGAoGAoGAoGAoGAoGAoGAoGA";
+    const auto detailed=QJsonDocument::fromJson(R"json([
+        {"action":"roundaboutEnter","offset":2},
+        {"action":"roundaboutPass","offset":2},
+        {"action":"roundaboutExit","offset":3,"exit":2,"roundaboutAngle":-180},
+        {"action":"roundaboutEnter","offset":5},
+        {"action":"roundaboutExit","offset":5,"exit":1,"roundaboutAngle":-90},
+        {"action":"roundaboutEnter","offset":8},
+        {"action":"roundaboutExit","offset":9,"exit":3,"roundaboutAngle":-270}
+    ])json").array();
+    section["turnByTurnActions"]=detailed;
+    auto parse=[&](const QJsonObject &s) {
+        return ItineraryParser::parseRoutes(QJsonObject{{"routes",QJsonArray{
+            QJsonObject{{"sections",QJsonArray{s}}}}}},"car");
+    };
+    const auto parsed=parse(section);
+    QCOMPARE(parsed.size(),1);
+    const auto itinerary=parsed.first().toMap();
+    const auto steps=itinerary.value("actions").toList();
+    QCOMPARE(steps.size(),6);
+    int duration=0,length=0;
+    const QVector<int> offsets{2,5,8}, exits{2,1,3};
+    for(int i=0;i<steps.size();++i) {
+        const auto m=steps[i].toMap();
+        duration+=m.value("duration").toInt();
+        length+=m.value("length").toInt();
+        if(i>=2 && i<=4) {
+            QCOMPARE(m.value("action").toString(),QStringLiteral("roundaboutExit"));
+            QCOMPARE(m.value("offset").toInt(),offsets[i-2]);
+            QCOMPARE(m.value("junctionGuidance").toMap().value("roundaboutExit").toInt(),exits[i-2]);
+            QVERIFY(m.value("instruction").toString().contains(QString::number(exits[i-2])));
+        }
+    }
+    QCOMPARE(duration,101);
+    QCOMPARE(length,1001);
+    QCOMPARE(itinerary.value("legs").toList().first().toMap().value("actions").toList(),steps);
+    auto incomplete=detailed;
+    incomplete.removeLast();
+    section["turnByTurnActions"]=incomplete;
+    QCOMPARE(parse(section).first().toMap().value("actions").toList().size(),3);
+    incomplete.removeLast();
+    section["turnByTurnActions"]=incomplete;
+    QCOMPARE(parse(section).first().toMap().value("actions").toList().size(),3);
 }
 
 void TstDriver::parser_tomtomRoute()

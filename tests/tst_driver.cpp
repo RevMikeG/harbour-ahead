@@ -276,8 +276,25 @@ void TstDriver::incidents_directionalMatch()
 {
     const auto json=QJsonDocument::fromJson(R"({"incidents":[{"geometry":{"type":"LineString","coordinates":[[-2,53.001],[-2,53.002]]},"properties":{"id":"forward","iconCategory":9,"timeValidity":"present"}},{"geometry":{"type":"LineString","coordinates":[[-2,53.002],[-2,53.001]]},"properties":{"id":"reverse","iconCategory":9,"timeValidity":"present"}},{"geometry":{"type":"Point","coordinates":[-2,53.001]},"properties":{"id":"point","iconCategory":1,"timeValidity":"present"}}]})");
     const auto matched=TrafficIncidents::matchRoute(TrafficIncidents::parse(json.object()),{{53,-2},{53.01,-2}},{0,1112},0);
-    QCOMPARE(matched.size(),1);
-    QCOMPARE(matched.first().toMap().value(QStringLiteral("id")).toString(),QStringLiteral("tomtom:forward"));
+    QCOMPARE(matched.size(),2);
+    QSet<QString> ids;
+    for (const auto &v:matched) {
+        const auto item=v.toMap();
+        const auto id=item.value("id").toString();
+        ids.insert(id);
+        if (id==QLatin1String("tomtom:point")) {
+            QVERIFY(item.value("approximate").toBool());
+            QVERIFY(!item.value("directionVerified").toBool());
+        } else QVERIFY(!item.value("approximate").toBool());
+    }
+    QVERIFY(ids.contains("tomtom:forward"));
+    QVERIFY(ids.contains("tomtom:point"));
+    QVERIFY(!ids.contains("tomtom:reverse"));
+    auto point=matched.first().toMap();
+    point.insert("geometry",QVariantMap{{"type","Point"},{"coordinates",QVariantList{-2.01,53.001}}});
+    QVERIFY(TrafficIncidents::matchRoute({point},{{53,-2},{53.01,-2}},{0,1112},0).isEmpty());
+    point.insert("geometry",QVariantMap{{"type","Point"},{"coordinates",QVariantList{-2.0,53.001}}});
+    QVERIFY(TrafficIncidents::matchRoute({point},{{53,-2},{53.01,-2}},{0,1112},300).isEmpty());
 }
 void TstDriver::incidents_significantAhead()
 {
@@ -298,6 +315,12 @@ void TstDriver::incidents_here()
     QCOMPARE(items.size(),1);
     QCOMPARE(items.first().toMap().value(QStringLiteral("type")).toString(),QStringLiteral("roadworks"));
     QCOMPARE(TrafficIncidents::matchRoute(items,{{53,-2},{53.01,-2}},{0,1112},0).size(),1);
+    auto single=QJsonDocument::fromJson(R"({"results":[{"incidentDetails":{"id":"p","type":"accident"},"location":{"shape":{"links":[{"points":[{"lat":53.001,"lng":-2}]}]}}}]})");
+    const auto points=TrafficIncidents::parseHere(single.object());
+    QCOMPARE(points.size(),1);
+    const auto matched=TrafficIncidents::matchRoute(points,{{53,-2},{53.01,-2}},{0,1112},0);
+    QCOMPARE(matched.size(),1);
+    QVERIFY(matched.first().toMap().value("approximate").toBool());
 }
 void TstDriver::incidents_ukRoad()
 {

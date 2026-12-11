@@ -880,20 +880,29 @@ QVariantList TrafficIncidents::matchRoute(const QVariantList &items, const Coord
             double length=NavGeo::metersBetween(alat,alon,blat,blon);
             if (length<8) continue;
             double heading=NavGeo::bearingDegrees(alat,alon,blat,blon);
-            double lat=(alat+blat)/2, lon=(alon+blon)/2;
-            // Match midpoint and direction to a route segment; do not
-            // infer a road match merely from a nearby point.
-            double nearest=18, along=-1;
+            // Match the overlapping portion rather than just the incident
+            // midpoint (which can be behind the vehicle or beyond a turn).
+            double along=-1;
             for (int i=0;i+1<coords.size();++i) {
                 if (distances[i+1]<progress || distances[i]>progress+aheadMetres) continue;
                 const auto &x=coords[i], &y=coords[i+1];
-                if (distances[i+1]-distances[i]<1) continue;
+                const double routeLength=distances[i+1]-distances[i];
+                if (routeLength<1) continue;
                 if (NavGeo::angleDiff(heading,NavGeo::bearingDegrees(x.first,x.second,y.first,y.second))>35) continue;
-                auto p=NavGeo::projectOntoSegment(lat,lon,x.first,x.second,y.first,y.second);
-                if (p.perpDistance>=nearest) continue;
-                double d=distances[i]+p.t*(distances[i+1]-distances[i]);
-                if (d<progress || d>progress+aheadMetres) continue;
-                nearest=p.perpDistance; along=d;
+                const auto aOnRoute=NavGeo::projectOntoSegment(alat,alon,x.first,x.second,y.first,y.second);
+                const auto bOnRoute=NavGeo::projectOntoSegment(blat,blon,x.first,x.second,y.first,y.second);
+                const double lo=qMax(qMax(0.0,(progress-distances[i])/routeLength),aOnRoute.t);
+                const double hi=qMin(qMin(1.0,(progress+aheadMetres-distances[i])/routeLength),bOnRoute.t);
+                if ((hi-lo)*routeLength<qMin(8.0,routeLength*0.8)) continue;
+                // Both ends of the shared interval must be near the incident
+                // line, excluding crossings and divergent nearby roads.
+                auto near=[&](double t) {
+                    return NavGeo::projectOntoSegment(x.first+t*(y.first-x.first),
+                        x.second+t*(y.second-x.second),alat,alon,blat,blon).perpDistance<18;
+                };
+                if (!near(lo)||!near(hi)) continue;
+                const double d=distances[i]+lo*routeLength;
+                if (along<0||d<along) along=d;
             }
             if (along>=0 && (bestAlong<0 || along<bestAlong)) bestAlong=along;
         }

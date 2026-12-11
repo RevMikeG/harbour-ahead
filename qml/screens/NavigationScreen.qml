@@ -108,7 +108,9 @@ Item {
         var groups = [], spacing = 34 * M.dp
         if (h <= spacing) return groups
         for (var i=0; i<items.length; i++) {
-            var y = Math.max(0, Math.min(h-spacing, (1-items[i].fraction)*h-spacing/2))
+            var fraction = Number(items[i].fraction)
+            if (!isFinite(fraction) || fraction < 0 || fraction > 1) continue
+            var y = Math.max(0, Math.min(h-spacing, (1-fraction)*h-spacing/2))
             var last = groups.length ? groups[groups.length-1] : null
             if (last && Math.abs(last.y-y)<spacing) last.items.push(items[i])
             else groups.push({y:y, items:[items[i]]})
@@ -900,6 +902,7 @@ Item {
                     model: journeyBar.visible ? root.clusterIncidents(Navigator.journeyBarIncidents, track.height) : []
                     onCountChanged: console.info("Traffic incidents: journey bar clusters=" + count)
                     delegate: Rectangle {
+                        z: 2 // Keep incident symbols above traffic and position indicator.
                         width: 32 * M.dp
                         height: width
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -913,17 +916,25 @@ Item {
                             name: root.incidentIcon(modelData.items[0].type)
                             color: "#ffffff"
                             size: 23 * M.dp
-                            visible: modelData.items[0].type !== "nh_speed"
-                                     || !(Number(modelData.items[0].speed_mph) > 0)
+                            visible: !incidentSpeed.visible
                         }
                         MText {
+                            id: incidentSpeed
                             anchors.centerIn: parent
-                            visible: modelData.items[0].type === "nh_speed"
-                                     && Number(modelData.items[0].speed_mph) > 0
-                            text: visible ? String(modelData.items[0].speed_mph) : ""
+                            readonly property real limit: Number(modelData.items[0].type === "nh_signal" ? modelData.items[0].mandatory_mph : modelData.items[0].speed_mph)
+                            visible: (modelData.items[0].type === "nh_speed" || modelData.items[0].type === "nh_signal") && limit > 0
+                            text: visible ? String(limit) : ""
                             color: "#ffffff"
                             font.pixelSize: 14 * M.dp
                             font.bold: true
+                        }
+                        Rectangle {
+                            visible: modelData.items.length > 1
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            width: 15 * M.dp; height: width; radius: width / 2
+                            color: "#ffffff"
+                            Text { anchors.centerIn: parent; text: modelData.items.length > 9 ? "9+" : String(modelData.items.length); color: "#222222"; font.pixelSize: 9 * M.dp }
                         }
                         MouseArea {
                             anchors.fill: parent

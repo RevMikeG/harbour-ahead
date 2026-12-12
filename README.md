@@ -14,8 +14,9 @@ Ahead is an independent, native navigation and multimodal journey planner for Sa
 - Turn-by-turn navigation with automatic off-route recalculation and offline spoken guidance.
 - OpenFreeMap vector maps, optional HERE raster maps and independent selection of driving routing provider.
 - 3D driving view, speed-dependent zoom, day and night themes and free-drive mode.
-- Live HERE or TomTom traffic, journey traffic bar, updated arrival estimates and optional faster-route suggestions.
-- Junction and roundabout diagrams, with experimental TomTom lane guidance where supported.
+- Live HERE or TomTom traffic, journey traffic bar with incident symbols, updated arrival estimates and optional faster-route suggestions.
+- Independent controls for map traffic overlays and traffic incident collection.
+- Junction and roundabout diagrams, individual HERE roundabout guidance where detailed manoeuvres are available, and experimental TomTom lane guidance where supported.
 - Fastest and shortest cycling routes.
 - Public transport itineraries, walking connections, departure countdowns and stop information.
 - Downloadable speed-limit and speed-camera data packs, with optional warnings.
@@ -36,7 +37,7 @@ Ahead 0.9.4 and later target 64-bit ARM Sailfish OS devices. The mapping engine 
 4. Open **Menu → Settings** and enter your HERE API key.
 5. Optionally enter a TomTom API key and select TomTom as the driving route provider.
 
-Existing users can install updates over their current version.
+Existing users can install updates over their current version. If an optional development fixtures package is installed, remove it or upgrade it alongside the main RPM.
 
 ## Maps and routing
 
@@ -141,7 +142,7 @@ Alternatively, an owner-only Cloudflare Access tunnel can authenticate a service
 2. Enter your HTTPS origin in **Server URL**.
 3. Enter the access ID and access secret if your server requires them; otherwise leave both blank.
 4. Select **Save traffic server**, then **Test connection**. The test checks the Finnish snapshot specifically, so keep FI enabled even if you primarily use another country's feed.
-5. Enable **Custom traffic server** and the normal traffic setting.
+5. Enable **Custom traffic server** and **Traffic incidents**. The **Traffic map overlay** setting is independent and may remain disabled.
 6. Optionally enable **Private provider only for incidents** to use the custom FI/FR/NL feed instead of commercial incident requests. The UK private feed is retrieved separately when enabled and relevant to the route. Routing, map traffic and commercial travel-time estimates are unaffected by this switch.
 
 Enable the journey bar in navigation settings if you want route-related incident markers. Approximate open-feed matches are informational only.
@@ -171,7 +172,7 @@ python3 public_feed.py --country FI --country FR --enable-private-uk
 
 For the alternative trusted Access tunnel configuration, also follow the gateway's owner-access verification requirements (`AHEAD_NH_OWNER_ACCESS_VERIFIED=1` only after verifying access enforcement). Never publish port 8771. NTIS incidents and observed signals/fused traffic require the separate receiver, processing and reference-data pipeline described in the [companion README](https://github.com/RevMikeG/ahead-open-traffic); the subscription-key worker alone does not provide them.
 
-Ahead 0.9.6-7 development builds use the compact message-sign, speed-restriction and closure endpoints for informational journey bar markers. These feeds are private, approximate, non-navigation-authoritative and not for redistribution. They must not override legal speed limits or routing instructions. Availability depends on feed freshness, access permissions and geographic matching; on-road testing is ongoing.
+Ahead supports the compact message-sign, speed-restriction and closure endpoints for informational journey bar markers. It also supports an optional authenticated Street Manager roadworks endpoint for England, subject to authorised server access. These feeds are private, approximate, non-navigation-authoritative and not for redistribution. They must not override legal speed limits or routing instructions. Availability depends on feed freshness, access permissions and geographic matching; on-road testing is ongoing.
 
 ### API compatibility and data rights
 
@@ -191,7 +192,7 @@ Depending on the selected services, location, search terms, route endpoints and 
 
 | Version | Planned features |
 | --- | --- |
-| **1.0** | First stable ARM64 release, responsive portrait layouts and intended Jolla Store submission |
+| **1.0.0** | First stable ARM64 release milestone; intended Jolla Store submission |
 | **1.1** | Expanded journey planning, route exploration and public transport capabilities |
 | **1.2** | Further improvements to journey planning, travel information, map exploration and connectivity resilience |
 

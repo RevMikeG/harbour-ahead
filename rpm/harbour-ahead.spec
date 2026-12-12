@@ -1,8 +1,8 @@
 Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
-Version:    0.9.6
-Release:    14
+Version:    1.0.0
+Release:    1
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -36,7 +36,7 @@ BuildRequires:  desktop-file-utils
 
 %description
 Ahead provides navigation and multimodal trip planning for Sailfish OS.
-Version 0.9.6 is under beta development.
+Native navigation and multimodal journey planning for Sailfish OS.
 It is a fork of Driver.
 
 %package fixtures
@@ -186,6 +186,11 @@ echo "PASS: application resource permissions"
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Sat Dec 12 2026 RevMikeG - 1.0.0-1
+- First stable release based on 0.9.6-14.
+- Separate traffic map overlays from incident collection and journey bar markers.
+- Retain HERE roundabout guidance, rerouting fixes and independent traffic feeds.
+
 * Thu Dec 10 2026 RevMikeG - 0.9.6-7
 - Display direction-compatible private National Highways closures, speed restrictions and message signs in the journey bar.
 - Add non-modal approaching-information previews and conservative closure report deduplication.

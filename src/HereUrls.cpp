@@ -119,7 +119,18 @@ QUrl HereUrls::route(const QString &key, const QString &mode, LatLng from, LatLn
         q.addQueryItem(QStringLiteral("departureTime"), QStringLiteral("any"));
     q.addQueryItem(QStringLiteral("lang"), lang);
     q.addQueryItem(QStringLiteral("units"), units);
-    return make(QStringLiteral("https://router.hereapi.com/v8/routes"), q, key);
+    // HERE waypoint control delimiters must survive on the wire. QUrlQuery
+    // encodes embedded '=' as %3D; restore only the fixed numeric origin
+    // options, never decode arbitrary query values or credentials.
+    const auto url=make(QStringLiteral("https://router.hereapi.com/v8/routes"), q, key);
+    QByteArray encoded=url.toEncoded();
+    if (courseDegrees>=0 && courseDegrees<360) {
+        const QByteArray before="origin="+coord(from).toLatin1()+";course%3D"+QByteArray::number(courseDegrees)
+            +(car?QByteArray(";minCourseDistance%3D50"):QByteArray());
+        const QByteArray after="origin="+origin.toLatin1();
+        encoded.replace(before+"&",after+"&");
+    }
+    return QUrl::fromEncoded(encoded,QUrl::StrictMode);
 }
 
 QUrl HereUrls::valhallaBicycle(LatLng from, LatLng to, const QVector<LatLng> &vias, const QString &lang, const QString &units)

@@ -49,7 +49,7 @@ Item {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     variant: "subtitle"
-                    text: qsTr("Ahead %1 — Public Beta").arg(AppTools.appVersion)
+                    text: AppTools.appVersion.split("-")[0]
                 }
 
                 MText {
@@ -61,7 +61,7 @@ Item {
                 MText {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: qsTr("Ahead is an independent, native navigation and multimodal journey planner for Sailfish OS, developed by RevMikeG and based on Driver by defecador. This beta may contain bugs. Always follow road signs and traffic regulations.")
+                    text: qsTr("Ahead is an independent, native navigation and multimodal journey planner for Sailfish OS, developed by RevMikeG and based on Driver by defecador. Always follow road signs and traffic regulations.")
                 }
 
                 MText { variant: "subtitle"; text: qsTr("Data & maps") }

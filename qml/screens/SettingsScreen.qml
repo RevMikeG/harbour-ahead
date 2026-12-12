@@ -284,10 +284,16 @@ Item {
             }
             Silica.TextSwitch {
                 width: parent.width
-                text: AppSettings.drivingProvider === "tomtom" ? qsTr("Traffic (TomTom)") : qsTr("Traffic (HERE)")
+                text: qsTr("Traffic map overlay")
                 description: qsTr("Show live traffic on the map using the selected driving provider.")
                 checked: AppSettings.traffic
                 onClicked: AppSettings.traffic = checked
+            }
+            Silica.TextSwitch {
+                text: qsTr("Traffic incidents")
+                description: qsTr("Show incident symbols and warnings independently of the map traffic overlay.")
+                checked: AppSettings.trafficIncidents
+                onClicked: AppSettings.trafficIncidents = checked
             }
             Silica.SectionHeader { text: qsTr("Custom traffic server") }
             Silica.TextField {

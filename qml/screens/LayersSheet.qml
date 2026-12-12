@@ -35,7 +35,7 @@ Item {
         ListRow {
             width: parent.width
             iconName: "traffic"
-            title: AppSettings.drivingProvider === "tomtom" ? qsTr("Traffic (TomTom)") : qsTr("Traffic (HERE)")
+            title: qsTr("Traffic map overlay")
             showDivider: false
             SwitchM {
                 anchors.right: parent.right

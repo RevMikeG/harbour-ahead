@@ -294,6 +294,15 @@ void AppSettings::setTraffic(bool on)
     emit trafficChanged();
 }
 
+bool AppSettings::trafficIncidents() const { return m_s.value(QStringLiteral("nav/trafficIncidents"), true).toBool(); }
+void AppSettings::setTrafficIncidents(bool on)
+{
+    if (on == trafficIncidents()) return;
+    m_s.setValue(QStringLiteral("nav/trafficIncidents"), on);
+    m_s.sync();
+    emit trafficIncidentsChanged();
+}
+
 bool AppSettings::vibration() const { return m_s.value(QStringLiteral("nav/vibration"), false).toBool(); }
 void AppSettings::setVibration(bool on)
 {

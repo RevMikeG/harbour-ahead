@@ -238,6 +238,28 @@ void TstDriver::usage_trafficBudget()
         isolated.clear();
         isolated.sync();
         AppSettings settings;
+        QVERIFY(settings.traffic());
+        QVERIFY(settings.trafficIncidents());
+        QSignalSpy overlayChanged(&settings,&AppSettings::trafficChanged);
+        QSignalSpy incidentsChanged(&settings,&AppSettings::trafficIncidentsChanged);
+        settings.setTraffic(false);
+        QVERIFY(!settings.traffic());
+        QVERIFY(settings.trafficIncidents());
+        QCOMPARE(overlayChanged.count(),1);
+        QCOMPARE(incidentsChanged.count(),0);
+        settings.setTrafficIncidents(false);
+        QVERIFY(!settings.traffic());
+        QVERIFY(!settings.trafficIncidents());
+        settings.setTraffic(true);
+        QVERIFY(settings.traffic());
+        QVERIFY(!settings.trafficIncidents());
+        QCOMPARE(incidentsChanged.count(),1);
+        {
+            AppSettings persisted;
+            QVERIFY(persisted.traffic());
+            QVERIFY(!persisted.trafficIncidents());
+        }
+        settings.setTrafficIncidents(true);
         const auto defaults = settings.trafficBudget();
         QCOMPARE(defaults.value(QStringLiteral("here")).toMap().value(QStringLiteral("limit")).toInt(), 30000);
         QCOMPARE(defaults.value(QStringLiteral("tomtom")).toMap().value(QStringLiteral("limit")).toInt(), 200000);

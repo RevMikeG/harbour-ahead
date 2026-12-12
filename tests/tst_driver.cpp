@@ -860,7 +860,8 @@ void TstDriver::urls_routeAddsCourseWhenGiven()
 {
     const QUrl url = HereUrls::route(QStringLiteral("k"), QStringLiteral("car"), {52.0, 13.0}, {52.1, 13.1},
                                      QStringLiteral("en-GB"), QStringLiteral("metric"), 0, 270);
-    QVERIFY(url.toString().contains(QStringLiteral("course%3D270")) || url.toString().contains(QStringLiteral("course=270")));
+    QVERIFY(url.toEncoded().contains("origin=52.000000,13.000000;course=270;minCourseDistance=50&"));
+    QVERIFY(!url.toEncoded().contains("course%3D"));
     QVERIFY(QUrlQuery(url).queryItemValue(QStringLiteral("origin")).endsWith(QStringLiteral(";course=270;minCourseDistance=50")));
 }
 

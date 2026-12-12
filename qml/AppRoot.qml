@@ -726,6 +726,10 @@ Item {
             TripPlanner.selectedMode = "transit"
             root.startPlanning(root.devSamplePlace())
             root.openDetails()
+        } else if (name === "journeybar" && AppTools.fixtures) {
+            root.startPlanning(root.devSamplePlace())
+            TripPlanner.selectedMode = "car"
+            root.startNavigation(true)
         } else if (name === "navigate") {
             // Simulated car navigation over the sample fixture route, for
             // testing/screenshots without a real drive (--fixtures required

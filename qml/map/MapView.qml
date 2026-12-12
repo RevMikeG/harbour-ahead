@@ -384,7 +384,7 @@ Item {
 
     readonly property bool showNhOverlays:
         AppSettings.privateTrafficEnabled &&
-        AppSettings.traffic &&
+        AppSettings.trafficIncidents &&
         !root.simulating &&
         !root.gpsStale &&
         !root.arrivalPaused &&

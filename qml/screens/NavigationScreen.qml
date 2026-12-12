@@ -673,10 +673,11 @@ Item {
                 text: qsTr("Then")
             }
             Icon {
+                id: thenIcon
                 anchors.horizontalCenter: parent.horizontalCenter
                 readonly property var symbol: Fmt.turnSymbol(Navigator.thenAction, Navigator.thenDirection)
-                name: symbol.name
-                transform: Scale { origin.x: width / 2; xScale: symbol.mirror ? -1 : 1 }
+                name: thenIcon.symbol.name
+                transform: Scale { origin.x: thenIcon.width / 2; xScale: thenIcon.symbol.mirror ? -1 : 1 }
                 size: root.driving ? root.drivingText * 1.25 : root.cardSide * 0.2
                 color: "#ffffff"
             }

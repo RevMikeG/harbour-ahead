@@ -104,6 +104,22 @@ Item {
             rows.push(qsTr("Information only — follow roadside signs"))
         return rows.join("\n")
     }
+    // Synthetic visual-only reports are never passed to Navigator or speech.
+    // Require both fixture playback and an explicitly selected developer screen.
+    readonly property bool incidentPreview: AppTools.fixtures && root.simulate && AppTools.devScreen === "journeybar"
+    function previewIncidents() {
+        var types = ["accident","closure","roadworks","congestion","nh_speed","nh_signal","sm_roadworks"]
+        var out = []
+        for (var i=0; i<types.length; ++i) {
+            var fraction = (i+1)/8
+            out.push({id:"fixture:"+i,type:types[i],fraction:fraction,
+                      distance:fraction*Navigator.journeyBarLookAhead,approximate:true,
+                      speed_mph:40,mandatory_mph:50,
+                      description:"TEST ONLY — synthetic incident",attribution:"TEST ONLY"})
+        }
+        return out
+    }
+    readonly property var displayedIncidents: incidentPreview ? previewIncidents() : Navigator.journeyBarIncidents
     function clusterIncidents(items, h) {
         var groups = [], spacing = 34 * M.dp
         if (h <= spacing) return groups
@@ -125,7 +141,7 @@ Item {
             // Never keep a tapped report after it expires, is passed or
             // disappears on a replacement route.
             if (root.selectedIncidentGroup.length) {
-                var current = Navigator.journeyBarIncidents
+                var current = root.displayedIncidents
                 var fresh = []
                 var selected = root.selectedIncidentGroup[root.selectedIncidentIndex]
                 var selectedIndex = 0
@@ -864,7 +880,7 @@ Item {
         y: Math.max(banner.y + banner.height + M.spacingS, 64 * M.dp)
         width: 38 * M.dp
         height: Math.max(0, bottomBar.y - y - M.spacingS)
-        visible: AppSettings.journeyBar && root.driving && root.following && !povSlider.visible
+        visible: (AppSettings.journeyBar || root.incidentPreview) && root.driving && root.following && !povSlider.visible
                  && Navigator.state === "guiding" && !Navigator.offRoute && !Navigator.rerouting
                  && height >= 160 * M.dp && root.width >= 280 * M.dp
         Column {
@@ -900,7 +916,7 @@ Item {
                 }
                 Repeater {
                     id: incidentMarkers
-                    model: journeyBar.visible ? root.clusterIncidents(Navigator.journeyBarIncidents, track.height) : []
+                    model: journeyBar.visible ? root.clusterIncidents(root.displayedIncidents, track.height) : []
                     onCountChanged: console.info("Traffic incidents: journey bar clusters=" + count)
                     delegate: Rectangle {
                         z: 2 // Keep incident symbols above traffic and position indicator.
@@ -963,8 +979,8 @@ Item {
                 id: nextDelay
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                visible: Navigator.nextCongestionDistance >= 0
-                         && Navigator.nextCongestionDistance <= Navigator.journeyBarLookAhead
+                visible: root.incidentPreview || (Navigator.nextCongestionDistance >= 0
+                         && Navigator.nextCongestionDistance <= Navigator.journeyBarLookAhead)
                 wrapMode: Text.Wrap
                 variant: "caption"
                 font.pixelSize: 10 * M.dp
@@ -972,7 +988,7 @@ Item {
                 readonly property bool imperial: AppSettings.units === "imperial"
                 readonly property real distanceInUnits: Math.max(0, Navigator.nextCongestionDistance) / (imperial ? 1609.344 : 1000)
                 readonly property string distanceText: (distanceInUnits < 10 ? distanceInUnits.toFixed(1) : Math.round(distanceInUnits).toString())
-                text: qsTr("Traffic in %1 %2").arg(distanceText).arg(imperial ? qsTr("mi") : qsTr("km"))
+                text: root.incidentPreview ? "TEST" : qsTr("Traffic in %1 %2").arg(distanceText).arg(imperial ? qsTr("mi") : qsTr("km"))
             }
         }
     }

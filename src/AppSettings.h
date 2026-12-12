@@ -24,6 +24,7 @@ class AppSettings : public QObject
     Q_PROPERTY(QString privateTrafficPassword READ privateTrafficPassword NOTIFY privateTrafficChanged)
     Q_PROPERTY(bool openIncidentsOnly READ openIncidentsOnly WRITE setOpenIncidentsOnly NOTIFY openIncidentsOnlyChanged)
     Q_PROPERTY(bool traffic READ traffic WRITE setTraffic NOTIFY trafficChanged)
+    Q_PROPERTY(bool trafficIncidents READ trafficIncidents WRITE setTrafficIncidents NOTIFY trafficIncidentsChanged)
     Q_PROPERTY(bool vibration READ vibration WRITE setVibration NOTIFY vibrationChanged)
     Q_PROPERTY(bool speedLimitSign READ speedLimitSign WRITE setSpeedLimitSign NOTIFY speedLimitSignChanged)
     Q_PROPERTY(bool overspeedWarning READ overspeedWarning WRITE setOverspeedWarning NOTIFY overspeedWarningChanged)
@@ -77,6 +78,8 @@ public:
     void setOpenIncidentsOnly(bool on);
     bool traffic() const;
     void setTraffic(bool on);
+    bool trafficIncidents() const;
+    void setTrafficIncidents(bool on);
     bool vibration() const;
     void setVibration(bool on);
     bool overspeedWarning() const;
@@ -144,6 +147,7 @@ signals:
     void privateTrafficChanged();
     void openIncidentsOnlyChanged();
     void trafficChanged();
+    void trafficIncidentsChanged();
     void voiceGuidanceChanged();
     void currentRoadPanelChanged();
     void journeyBarChanged();

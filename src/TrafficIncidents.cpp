@@ -89,7 +89,7 @@ TrafficIncidents::TrafficIncidents(AppSettings *settings, HereClient *client, QO
         if (m_testReply) m_testReply->abort();
         clear(); m_lastRequest.invalidate(); m_ntisRequest.invalidate();
     });
-    connect(settings, &AppSettings::trafficChanged, this, [this] { if (!m_settings->traffic()) clear(); });
+    connect(settings, &AppSettings::trafficIncidentsChanged, this, [this] { if (!m_settings->trafficIncidents()) clear(); else { m_lastRequest.invalidate(); m_ntisRequest.invalidate(); } });
     connect(settings, &AppSettings::tomtomApiKeyChanged, this, [this] { m_tomtomRetry=QDateTime(); clear(); });
     connect(settings, &AppSettings::hereApiKeyChanged, this, [this] { m_hereRetry=QDateTime(); clear(); });
     connect(settings, &AppSettings::openIncidentsOnlyChanged, this, [this] { clear(); m_lastRequest.invalidate(); });
@@ -328,8 +328,8 @@ void TrafficIncidents::requestProvider(const QUrl &url,const QUrl &fallback,bool
 
 void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &distances,qreal progress)
 {
-    if (!m_settings->traffic() || m_client->fixtureMode()) {
-        const QString reason=m_client->fixtureMode()?QStringLiteral("fixture mode"):QStringLiteral("traffic disabled");
+    if (!m_settings->trafficIncidents() || m_client->fixtureMode()) {
+        const QString reason=m_client->fixtureMode()?QStringLiteral("fixture mode"):QStringLiteral("traffic incidents disabled");
         if (m_status!=reason) {
             clear();
             m_status=reason;
@@ -355,10 +355,10 @@ void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &di
 
     if (m_pending) return;
     // Refresh a cleared route cache without bypassing the monthly budget.
-    const int cooldown=(m_status==QLatin1String("idle") || m_status==QLatin1String("traffic disabled") || m_status==QLatin1String("fixture mode")) ? 30000 : intervalMs;
+    const int cooldown=(m_status==QLatin1String("idle") || m_status==QLatin1String("traffic incidents disabled") || m_status==QLatin1String("fixture mode")) ? 30000 : intervalMs;
     if (m_lastRequest.isValid() && m_lastRequest.elapsed()<cooldown) return;
     qInfo("Traffic incidents: configuration traffic=%d fixture=%d private enabled=%d configured=%d route points=%d distances=%d countries=%s HERE key present=%d TomTom key present=%d",
-          int(m_settings->traffic()),int(m_client->fixtureMode()),int(m_settings->privateTrafficEnabled()),int(m_settings->privateTrafficConfigured()),coords.size(),distances.size(),qPrintable(countries.join(",")),int(!m_settings->hereApiKey().isEmpty()),int(!m_settings->tomtomApiKey().isEmpty()));
+          int(m_settings->trafficIncidents()),int(m_client->fixtureMode()),int(m_settings->privateTrafficEnabled()),int(m_settings->privateTrafficConfigured()),coords.size(),distances.size(),qPrintable(countries.join(",")),int(!m_settings->hereApiKey().isEmpty()),int(!m_settings->tomtomApiKey().isEmpty()));
     m_openCountries=countries;
     m_openCountries.removeAll(QStringLiteral("GB"));
     const auto tomtom=providerAvailable(false)?requestUrl(m_settings->tomtomApiKey(),coords,distances,progress):QUrl();
@@ -957,7 +957,7 @@ QVariantList TrafficIncidents::significantAhead(const QVariantList &items, doubl
 }
 void TrafficIncidents::updateFreeDrive(double lat,double lon,double heading,double accuracy,double speed)
 {
-    if (!m_settings->traffic() || m_client->fixtureMode() ||
+    if (!m_settings->trafficIncidents() || m_client->fixtureMode() ||
         !qIsFinite(lat) || !qIsFinite(lon) || !qIsFinite(heading) ||
         !qIsFinite(accuracy) || !qIsFinite(speed) || qAbs(lat)>85 ||
         qAbs(lon)>180 || heading<0 || heading>=360 || accuracy<0 || accuracy>20 || speed<4) {
@@ -1304,7 +1304,7 @@ void TrafficIncidents::clearUkRoad()
 void TrafficIncidents::updateUkRoad(const QString &text)
 {
     const auto road=ukRoadNumber(text);
-    if(road.isEmpty() || !m_settings->traffic() || !m_settings->privateTrafficEnabled() || !m_settings->privateTrafficConfigured() || m_client->fixtureMode()) {
+    if(road.isEmpty() || !m_settings->trafficIncidents() || !m_settings->privateTrafficEnabled() || !m_settings->privateTrafficConfigured() || m_client->fixtureMode()) {
         if(!m_ukRoad.isEmpty()) clearUkRoad();
         return;
     }
@@ -1496,7 +1496,7 @@ void TrafficIncidents::refreshNhVms(
     qreal progress)
 {
     if (!wanted ||
-        !m_settings->traffic() ||
+        !m_settings->trafficIncidents() ||
         !m_settings->privateTrafficEnabled() ||
         !m_settings->privateTrafficConfigured() ||
         m_client->fixtureMode()) {
@@ -1889,7 +1889,7 @@ void TrafficIncidents::refreshNhRestriction(
     auto *feed = speeds ? &m_nhSpeeds : &m_nhClosures;
 
     if (!wanted ||
-        !m_settings->traffic() ||
+        !m_settings->trafficIncidents() ||
         !m_settings->privateTrafficEnabled() ||
         !m_settings->privateTrafficConfigured() ||
         m_client->fixtureMode()) {

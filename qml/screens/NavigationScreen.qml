@@ -223,7 +223,7 @@ Item {
     // show planned restrictions as active or compete with a nearby turn.
     readonly property bool nhPreviewAllowed: journeyBar.visible && !root.gpsStale
         && !root.simulate && Navigator.snapped && AppSettings.privateTrafficEnabled
-        && AppSettings.traffic && Navigator.distanceToManeuver > Math.max(500, Navigator.currentSpeed * 35)
+        && AppSettings.trafficIncidents && Navigator.distanceToManeuver > Math.max(500, Navigator.currentSpeed * 35)
     readonly property var approachingNh: nhPreviewAllowed ? nearestNh(Navigator.journeyBarIncidents) : null
     function nearestNh(items) {
         for (var i = 0; i < items.length; ++i) {
@@ -250,7 +250,7 @@ Item {
         interval: 5000; repeat: true
         running: root.driving && root.following && !root.simulate && !root.gpsStale
                  && Navigator.state === "guiding" && !Navigator.offRoute && !Navigator.rerouting
-                 && AppSettings.privateTrafficEnabled && AppSettings.traffic
+                 && AppSettings.privateTrafficEnabled && AppSettings.trafficIncidents
         triggeredOnStart: true
         onTriggered: TrafficIncidents.updateUkRoad(root.currentRoadText)
         onRunningChanged: if (!running) { TrafficIncidents.clearUkRoad(); root.ukDetailsOpen = false }
@@ -1135,7 +1135,7 @@ Item {
         height: ukColumn.implicitHeight + 2*M.spacingS
         visible: root.driving && root.following && !root.gpsStale && !root.simulate
                  && Navigator.state === "guiding" && !Navigator.offRoute && !Navigator.rerouting
-                 && AppSettings.privateTrafficEnabled
+                 && AppSettings.privateTrafficEnabled && AppSettings.trafficIncidents
                  && (TrafficIncidents.ukStatus === "ready"
                      || TrafficIncidents.nhVmsStatus === "ready"
                      || TrafficIncidents.nhSpeedStatus === "ready"

@@ -329,10 +329,13 @@ void TrafficIncidents::requestProvider(const QUrl &url,const QUrl &fallback,bool
 void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &distances,qreal progress)
 {
     if (!m_settings->traffic() || m_client->fixtureMode()) {
-        clearStreetWorks();
-        clearNhVms();
-        clearNhRestriction(m_nhSpeeds);
-        clearNhRestriction(m_nhClosures);
+        const QString reason=m_client->fixtureMode()?QStringLiteral("fixture mode"):QStringLiteral("traffic disabled");
+        if (m_status!=reason) {
+            clear();
+            m_status=reason;
+            qInfo("Traffic incidents: skipped: %s",qPrintable(reason));
+            emit changed();
+        }
         return;
     }
     const bool privateEnabled=m_settings->privateTrafficEnabled() && m_settings->privateTrafficConfigured();
@@ -352,8 +355,10 @@ void TrafficIncidents::update(const Coordinates &coords,const QVector<qreal> &di
 
     if (m_pending) return;
     // Refresh a cleared route cache without bypassing the monthly budget.
-    const int cooldown=m_status==QLatin1String("idle") ? 30000 : intervalMs;
+    const int cooldown=(m_status==QLatin1String("idle") || m_status==QLatin1String("traffic disabled") || m_status==QLatin1String("fixture mode")) ? 30000 : intervalMs;
     if (m_lastRequest.isValid() && m_lastRequest.elapsed()<cooldown) return;
+    qInfo("Traffic incidents: configuration traffic=%d fixture=%d private enabled=%d configured=%d route points=%d distances=%d countries=%s HERE key present=%d TomTom key present=%d",
+          int(m_settings->traffic()),int(m_client->fixtureMode()),int(m_settings->privateTrafficEnabled()),int(m_settings->privateTrafficConfigured()),coords.size(),distances.size(),qPrintable(countries.join(",")),int(!m_settings->hereApiKey().isEmpty()),int(!m_settings->tomtomApiKey().isEmpty()));
     m_openCountries=countries;
     m_openCountries.removeAll(QStringLiteral("GB"));
     const auto tomtom=providerAvailable(false)?requestUrl(m_settings->tomtomApiKey(),coords,distances,progress):QUrl();
@@ -619,12 +624,12 @@ void TrafficIncidents::refreshNtis(bool wanted)
     if(m_ntisReply || (m_ntisRequest.isValid() && m_ntisRequest.elapsed()<(m_ntisItems.isEmpty()?30000:90000))) return;
     m_ntisRequest.start();
     const auto generation=++m_ntisGeneration;
-    m_ntisReply=privateGet(QStringLiteral("GB"),[this,generation](bool ok,const QJsonObject &json,int) {
+    m_ntisReply=privateGet(QStringLiteral("GB"),[this,generation](bool ok,const QJsonObject &json,int status) {
         if(generation!=m_ntisGeneration) return;
         m_ntisReply.clear();
         QVariantList parsed; QDateTime expiry;
         const bool accepted=ok && parseOpen(json,QStringLiteral("GB"),parsed,expiry);
-        qInfo("Traffic incidents: NTIS response accepted=%d, %d records", int(accepted), parsed.size());
+        qInfo("Traffic incidents: NTIS HTTP %d response accepted=%d, %d records", status,int(accepted), parsed.size());
         if(accepted) {
             m_ntisItems=parsed;
             m_ntisExpiry.start(int(qBound(qint64(1),QDateTime::currentDateTimeUtc().msecsTo(expiry),qint64(120000))));
@@ -1146,16 +1151,18 @@ QPointer<QNetworkReply> TrafficIncidents::privateGetEndpoint(const QString &coun
         request.setRawHeader("CF-Access-Client-Secret",m_settings->privateTrafficPassword().toUtf8());
     }
     request.setRawHeader("Accept","application/json");
+    qInfo("Traffic incidents: private request %s",qPrintable(country));
     auto reply=m_privateNetwork.get(request);
     auto timer=new QTimer(reply); timer->setSingleShot(true);
     connect(timer,&QTimer::timeout,reply,&QNetworkReply::abort); timer->start(20000);
     // Bound downloaded data, including decoded content; no redirect or TLS bypass.
     connect(reply,&QNetworkReply::readyRead,reply,[reply]{if(reply->bytesAvailable()>8*1024*1024) reply->abort();});
-    connect(reply,&QNetworkReply::finished,this,[reply,cb]{
+    connect(reply,&QNetworkReply::finished,this,[reply,cb,country]{
         const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         QJsonObject json;
         const bool ok=reply->error()==QNetworkReply::NoError && status==200 && reply->bytesAvailable()<=8*1024*1024;
         if(ok) json=QJsonDocument::fromJson(reply->readAll()).object();
+        qInfo("Traffic incidents: private response %s HTTP %d network error=%d JSON=%d",qPrintable(country),status,int(reply->error()),int(!json.isEmpty()));
         reply->deleteLater(); cb(ok && !json.isEmpty(),json,status);
     });
     return reply;

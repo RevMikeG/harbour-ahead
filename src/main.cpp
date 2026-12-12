@@ -96,7 +96,7 @@ int main(int argc, char *argv[])
     TrafficIncidents incidents(&settings, &client);
     Navigator navigator(&settings, &client);
     navigator.setTrafficIncidents(&incidents);
-    QObject::connect(&navigator, &Navigator::rerouted, &incidents, &TrafficIncidents::clear);
+    // Navigator owns incident cache invalidation and refresh on route replacement.
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     SignPacks signPacks(dataDir + QStringLiteral("/signpacks"));
     if (fixtures)

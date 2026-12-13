@@ -305,6 +305,7 @@ Item {
                 root.povZoom = item.povZoom
                 mapView.setPovZoom(item.povZoom)
             })
+            item.manageJourneyRequested.connect(function() { root.openJourneyManager() })
             item.addStopRequested.connect(function() {
                 if (root.stopCandidate)
                     Navigator.addStop(root.stopCandidate)
@@ -315,6 +316,19 @@ Item {
                 mapView.setFollowActive(want, root.navTilt)
             })
         }
+    }
+
+    function openJourneyManager() {
+        if (!Navigator.canEditJourney || mapView.gpsStale || !mapView.hasFreshFix()) {
+            snackbar.show(qsTr("Stop safely with a reliable GPS fix to change your journey."), "", 4000)
+            return
+        }
+        var item = stack.push(Qt.resolvedUrl("screens/JourneyManager.qml"), {
+            "gpsReady": Qt.binding(function() { return mapView.hasFreshFix() && !mapView.gpsStale })
+        })
+        if (!item) return
+        item.closed.connect(function() { stack.pop() })
+        item.choosePlace.connect(function(field) { root.chooseJourneyPlace(field, true) })
     }
 
     // Tapping (or long-pressing) the map while walking or cycling offers to

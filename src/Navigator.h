@@ -331,6 +331,7 @@ private:
     QVariantMap m_itinerary;
     QVector<QVariantMap> m_stops;       // pending user stops, in visiting order
     QString m_variant;                  // bicycle: "fast" | "short" | "green" (route flavour to keep on reroutes)
+    QVector<qreal> m_stopDistances;
     QVector<int> m_stopManeuvers;       // maneuver index of each pending stop's arrival
     int m_addedStopIndex = 0;           // where the stop being added sits in m_stops
     bool m_addingStop = false;          // the reroute in flight is for a newly added stop

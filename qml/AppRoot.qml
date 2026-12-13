@@ -74,6 +74,38 @@ Item {
     }
 
     property var mapSelectionCallback: null
+    property int mapLabelRequest: 0
+    property var mapLabelCallback: null
+    property var mapLabelPlace: null
+    function lookupMapLabel(place, callback) {
+        var depth = stack.depth
+        var nav = root.navItem
+        root.mapLabelPlace = place
+        root.mapLabelCallback = function(p) { if (stack.depth === depth && root.navItem === nav) callback(p) }
+        root.mapLabelRequest += 1
+        mapLabelTimeout.restart()
+        SearchController.reverseForSelection(place.lat,place.lng,root.mapLabelRequest)
+    }
+    function finishMapLabel(place, request) {
+        if (request !== root.mapLabelRequest || !root.mapLabelCallback) return
+        mapLabelTimeout.stop()
+        var cb = root.mapLabelCallback
+        var p = root.mapLabelPlace
+        root.mapLabelCallback = null
+        root.mapLabelPlace = null
+        if (place && place.title) p.title = place.title
+        if (place && place.address) p.address = place.address
+        cb(p)
+    }
+    Timer {
+        id: mapLabelTimeout
+        interval: 2000
+        onTriggered: root.finishMapLabel(null,root.mapLabelRequest)
+    }
+    Connections {
+        target: SearchController
+        onSelectionReverseFinished: root.finishMapLabel(place,requestId)
+    }
     property string mapSelectionTitle: ""
     property bool mapSelectionWasFollowing: false
     function beginMapSelection(label, callback) {
@@ -95,9 +127,13 @@ Item {
             mapView.setFollowActive(true, root.navTilt)
         } else if (!root.navItem && root.mapSelectionWasFollowing && !root.planningActive)
             mapView.setFollowMe(true, false)
-        if (accept && cb) cb({"title": qsTr("Dropped pin"), "address": "",
-                            "lat": c.latitude, "lng": c.longitude,
-                            "navLat": c.latitude, "navLng": c.longitude})
+        if (accept && cb) {
+            var p = {"title": qsTr("Dropped pin"), "address": "",
+                     "lat": c.latitude, "lng": c.longitude,
+                     "navLat": c.latitude, "navLng": c.longitude}
+            // Label lookup is optional; no network dependency for selection.
+            root.lookupMapLabel(p,cb)
+        }
     }
     function applyPlannerPlace(field, place) {
         AppSettings.addRecent(place)
@@ -149,6 +185,50 @@ Item {
             })
             item.closed.connect(function() { stack.pop() })
         }
+    }
+
+    function openMapPoint(lat, lng) {
+        var place = {"title": qsTr("Dropped pin"), "address": "",
+                     "lat": lat, "lng": lng, "navLat": lat, "navLng": lng}
+        if (root.navItem) {
+            root.openJourneyManager(place)
+            return
+        }
+        var planning = root.planningActive
+        var item = stack.push(Qt.resolvedUrl("screens/PlaceCard.qml"), {
+            "place": place, "journeyActions": true, "planningJourney": planning,
+            "viaAvailable": planning && TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5
+        })
+        if (!item) return
+        item.closed.connect(function() { stack.pop(); mapView.removePin("mapchoice") })
+        item.directionsClicked.connect(function(p) {
+            mapView.removePin("mapchoice")
+            if (planning) { stack.pop(); root.applyPlannerPlace("to",p) }
+            else root.startPlanning(p)
+        })
+        item.journeyPointChosen.connect(function(field,p) {
+            mapView.removePin("mapchoice")
+            if (planning) { stack.pop(); root.applyPlannerPlace(field,p) }
+            else if (field === "from") {
+                stack.pop()
+                root.openSearchFrom(p)
+            } else root.startPlanning(p)
+        })
+        mapView.showPin("mapchoice",place,"place")
+        root.lookupMapLabel(place,function(p) { if (item) item.place=p })
+    }
+    function openSearchFrom(fromPlace) {
+        SearchController.query = ""
+        var item = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"),
+                              {"showSavedPlaces": true,"allowMapSelection": true})
+        if (!item) return
+        var chosen = function(p) {
+            root.startPlanning(p)
+            root.applyPlannerPlace("from",fromPlace)
+        }
+        item.placeChosen.connect(chosen)
+        item.mapSelectionRequested.connect(function() { root.beginMapSelection(qsTr("Select destination"),chosen) })
+        item.closed.connect(function() { stack.pop() })
     }
 
     function openPlaceCard(place, kind) {
@@ -318,14 +398,15 @@ Item {
         }
     }
 
-    function openJourneyManager() {
+    function openJourneyManager(selectedPlace) {
         Navigator.clearJourneyPassenger()
         if (!Navigator.journeyEditAvailable || mapView.gpsStale || !mapView.hasFreshFix()) {
             snackbar.show(qsTr("A reliable GPS fix and passenger confirmation when moving are required to change your journey."), "", 4000)
             return
         }
         var item = stack.push(Qt.resolvedUrl("screens/JourneyManager.qml"), {
-            "gpsReady": Qt.binding(function() { return mapView.hasFreshFix() && !mapView.gpsStale })
+            "gpsReady": Qt.binding(function() { return mapView.hasFreshFix() && !mapView.gpsStale }),
+            "selectedPlace": selectedPlace || null
         })
         if (!item) return
         item.closed.connect(function() {
@@ -396,6 +477,9 @@ Item {
             mapView.removePin("stop" + i)
         root.stopPinCount = 0
         root.navItinerary = null
+        root.mapSelectionCallback = null
+        root.mapLabelCallback = null
+        mapLabelTimeout.stop()
         Navigator.stop()
         Navigator.setSimulationClock(false)
         RoadAlerts.clearRoute()
@@ -530,8 +614,11 @@ Item {
             if (root.mapSelectionCallback) return
             if (root.mapTappedDuringNav(coordinate))
                 return
+            if (root.navItem && Navigator.mode !== "car") return
+            if (root.navItem && stack.depth !== 1) return
+            if (!root.navItem && stack.depth > (root.planningActive ? 1 : 0)) return
             var c = coordinate
-            SearchController.reverse(c.latitude, c.longitude)
+            root.openMapPoint(c.latitude, c.longitude)
         }
     }
 

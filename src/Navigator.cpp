@@ -364,6 +364,14 @@ void Navigator::checkStopsReached(double lat, double lng)
         if (qAbs(m_traveled-m_stopDistances.first()) <= 100 &&
             NavGeo::metersBetween(lat,lng,slat,slng) <= 75) {
             const QString title=stop.value("title").toString();
+            // A stop reached while an edit is pending invalidates its snapshot.
+            if (m_editingJourney) {
+                ++m_rerouteGeneration;
+                m_rerouting = false;
+                m_rerouteCount = qMax(0, m_rerouteCount - 1);
+                cancelJourneyEdit();
+                emit stateChanged();
+            }
             m_stops.removeFirst();
             m_stopDistances.removeFirst();
             if (!m_stopManeuvers.isEmpty()) m_stopManeuvers.removeFirst();
@@ -755,6 +763,7 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
     const qint64 ts = timestampMs >= 0 ? timestampMs : now();
     m_lastLat = lat; m_lastLng = lng; m_lastHeading = headingDeg;
     m_lastSpeed = speedMps; m_lastAccuracy = accuracyM;
+    if (accuracyM < 0 || accuracyM > 35 || speedMps < 0) clearJourneyPassenger();
 
     if (m_mode == QStringLiteral("transit")) {
         updateTransitPosition(lat, lng, accuracyM, speedMps, ts);

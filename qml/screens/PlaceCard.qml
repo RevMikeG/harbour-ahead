@@ -15,6 +15,7 @@ Item {
     signal directionsClicked(var place)
     signal closed()
     signal chargingDetailsRequested(var station)
+    signal transitBoardRequested(var stop, bool arrivals)
 
     RoundIconButton {
         anchors.left: parent.left
@@ -68,6 +69,20 @@ Item {
                 onClicked: root.chargingDetailsRequested(root.place)
             }
 
+            ListRow {
+                visible: !!root.place.stopId && root.place.provider === "transitous"
+                height: visible ? 52*M.dp : 0
+                title: qsTr("Live departures")
+                showChevron: true
+                onClicked: root.transitBoardRequested(root.place,false)
+            }
+            ListRow {
+                visible: !!root.place.stopId && root.place.provider === "transitous"
+                height: visible ? 52*M.dp : 0
+                title: qsTr("Live arrivals")
+                showChevron: true
+                onClicked: root.transitBoardRequested(root.place,true)
+            }
             Item { width: 1; height: M.spacingXs }
 
             ListRow {

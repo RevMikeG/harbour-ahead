@@ -30,6 +30,21 @@ QVariantMap usable(const QJsonObject &json,bool tomtom,const QVariantList &stops
 ChargingDetour::ChargingDetour(AppSettings *settings,HereClient *client,QObject *parent)
     : QObject(parent),m_settings(settings),m_client(client) {}
 
+ChargingDetour::~ChargingDetour()
+{
+    ++m_generation;
+    if(m_reply) m_reply->abort();
+}
+
+QVariantMap ChargingDetour::compareRoutes(const QVariantMap &baseline,const QVariantMap &proposed,const QDateTime &departure)
+{
+    const double baseLength=baseline.value("length").toDouble(), length=proposed.value("length").toDouble();
+    const int baseSeconds=baseline.value("duration").toInt(), seconds=proposed.value("duration").toInt();
+    if(baseLength<=0 || length<=0 || baseSeconds<=0 || seconds<=0 || !departure.isValid()) return {};
+    return {{"extraMetres",length-baseLength},{"extraSeconds",seconds-baseSeconds},
+            {"duration",seconds},{"length",length},{"arrivalTime",departure.addSecs(seconds).toString(Qt::ISODate)}};
+}
+
 void ChargingDetour::clear()
 {
     ++m_generation;
@@ -44,7 +59,7 @@ void ChargingDetour::preview(const QVariantMap &from,const QVariantMap &destinat
 {
     clear();
     HereUrls::LatLng a,b,c;
-    if(stops.size()>=5 || !point(from,a) || !point(destination,b) || !point(charger,c)
+    if(stops.size()>=5 || from.value("locationSource").toString()==QLatin1String("pending") || !point(from,a) || !point(destination,b) || !point(charger,c)
         || m_client->fixtureMode()) {
         m_error=tr("A live driving route with space for another stop is required.");
         emit changed(); return;
@@ -83,11 +98,7 @@ void ChargingDetour::preview(const QVariantMap &from,const QVariantMap &destinat
             const auto route=ok?usable(json,tomtom,proposed):QVariantMap();
             if(route.isEmpty()) m_error=tr("Could not calculate a route through this charging station.");
             else {
-                const int seconds=route.value("duration").toInt();
-                m_result={{"extraMetres",route.value("length").toDouble()-base.value("length").toDouble()},
-                    {"extraSeconds",seconds-base.value("duration").toInt()},
-                    {"duration",seconds},{"length",route.value("length")},
-                    {"arrivalTime",QDateTime::currentDateTime().addSecs(seconds).toString(Qt::ISODate)}};
+                m_result=compareRoutes(base,route,QDateTime::currentDateTime());
             }
             emit changed();
         });

@@ -10,7 +10,7 @@ Item {
     property var currentOrigin: null
     property bool closing: false
     readonly property bool previewAllowed: viaPreview && !!selected &&
-        (activeJourney ? Navigator.canEditJourney && !Navigator.rerouting && Navigator.stopCount < 5 :
+        (activeJourney ? Navigator.canEditJourney && !Navigator.rerouting && !Navigator.offRoute && Navigator.stopCount < 5 :
                          TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5)
     function previewDetour() {
         if (!previewAllowed) return
@@ -22,6 +22,11 @@ Item {
             activeJourney ? Navigator.drivingAvoidSegments() : (TripPlanner.selected.avoidSegments || []))
     }
     onSelectedChanged: ChargingDetour.clear()
+    Connections {
+        target: Navigator
+        onStopsChanged: if (root.activeJourney) ChargingDetour.clear()
+        onStateChanged: if (root.activeJourney && (Navigator.rerouting || Navigator.offRoute || Navigator.state !== "guiding")) ChargingDetour.clear()
+    }
     onPreviewAllowedChanged: {
         if (!previewAllowed) ChargingDetour.clear()
     }
@@ -226,7 +231,8 @@ Item {
                 }
                 PrimaryButton {
                     text: root.viaPreview ? qsTr("Add charging stop") : qsTr("Use this charging station")
-                    enabled: !!root.selected && (!root.activeJourney || Navigator.canEditJourney)
+                    enabled: !!root.selected && (!root.activeJourney || Navigator.canEditJourney) &&
+                        (!root.viaPreview || (root.activeJourney ? Navigator.stopCount < 5 : TripPlanner.vias.length < 5))
                     onClicked: if(root.selected) root.finish(root.selected)
                 }
             }

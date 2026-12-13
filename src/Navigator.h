@@ -179,6 +179,9 @@ public:
     // reroute counter/limit with car/walk/bike rerouting, but has no cooldown
     // since it's only ever user-triggered (the "Find next connection" button).
     Q_INVOKABLE void replanTransit();
+    Q_PROPERTY(QVariantList transitAlternatives READ transitAlternatives NOTIFY transitChanged)
+    QVariantList transitAlternatives() const { return m_transitAlternatives; }
+    Q_INVOKABLE void dismissTransitAlternatives();
 
     // Walk/bike only: adds `place` as the next stop and reroutes through it
     // from the current position (one routing request). Does nothing in other
@@ -309,6 +312,7 @@ private:
     bool transitousJourney() const;
     void replanTransitous();
     TransitousClient m_transitousNavigation;
+    QVariantList m_transitAlternatives;
     void maybeRerouteWalkLeg(double lat, double lng, qint64 tsMs);
     void emitTransitArrived();
 

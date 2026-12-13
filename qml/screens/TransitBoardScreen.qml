@@ -6,6 +6,7 @@ import "../theme/Fmt.js" as Fmt
 Item {
     id: root
     signal closed()
+    signal serviceChosen(var service)
     function statusText(service) {
         switch (service.status) {
         case "cancelled": return qsTr("Cancelled")
@@ -115,7 +116,7 @@ Item {
             Column {
                 id: details
                 anchors.left: times.right; anchors.right: parent.right
-                anchors.leftMargin: M.spacingS; anchors.rightMargin: M.spacingM
+                anchors.leftMargin: M.spacingS; anchors.rightMargin: M.spacingM + (serviceRow.service.tripId ? 22*M.dp : 0)
                 y: M.spacingM
                 spacing: M.spacingXs
                 MText {
@@ -149,7 +150,18 @@ Item {
                     color: serviceRow.service.status === "scheduled" ? M.inkMuted : M.ink
                 }
             }
+            Icon {
+                anchors.right: parent.right; anchors.rightMargin: M.spacingS
+                anchors.verticalCenter: parent.verticalCenter
+                name: "chevron_right"; size: 20*M.dp; color: M.inkMuted
+                visible: !!serviceRow.service.tripId
+            }
             Divider { anchors.bottom: parent.bottom; width: parent.width }
+            Ripple {
+                enabled: !!serviceRow.service.tripId
+                rippleColor: Qt.rgba(0,0,0,0.06)
+                onClicked: root.serviceChosen(serviceRow.service)
+            }
         }
     }
     MText {

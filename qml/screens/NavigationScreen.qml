@@ -10,6 +10,7 @@ import "../theme/Fmt.js" as Fmt
 Item {
     id: root
     signal closed()
+    signal manageJourneyRequested()
     // Emitted each simulated tick so AppRoot can steer the map's follow
     // camera (which lives outside this screen, alongside MapView).
     signal positionSimulated(real lat, real lng, real heading)
@@ -1514,6 +1515,28 @@ Item {
                 font.pixelSize: root.drivingText
                 font.bold: true
                 text: qsTr("Arrive %1").arg(Navigator.arrivalText)
+            }
+            Item {
+                width: parent.width
+                height: 44 * M.dp
+                visible: Navigator.state === "guiding"
+                MText {
+                    anchors.left: parent.left
+                    anchors.right: manageJourney.left
+                    anchors.rightMargin: M.spacingS
+                    anchors.verticalCenter: parent.verticalCenter
+                    variant: "caption"
+                    color: M.inkMuted
+                    text: Navigator.stopCount > 0 ? qsTr("Next: %1").arg(Navigator.stops[0].title || qsTr("Intermediate stop")) : ""
+                }
+                TextButton {
+                    id: manageJourney
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Manage stops")
+                    opacity: Navigator.canEditJourney && !root.gpsStale ? 1 : 0.45
+                    onClicked: root.manageJourneyRequested()
+                }
             }
             Row {
                 width: parent.width

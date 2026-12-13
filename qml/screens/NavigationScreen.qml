@@ -852,7 +852,9 @@ Item {
                     font.family: M.navigationFontFamily
                     variant: "title"
                     color: "#ffffff"
-                    text: Navigator.transitPhase === "alight"
+                    text: Navigator.stayOnVehicle && Navigator.stopsRemaining <= 1
+                          ? qsTr("Stay on board")
+                          : Navigator.transitPhase === "alight"
                           ? qsTr("Get off at the next stop")
                           : (Navigator.stopsRemaining === 1 ? qsTr("1 stop to %1").arg(Navigator.alightStopName)
                                                              : qsTr("%1 stops to %2").arg(Navigator.stopsRemaining).arg(Navigator.alightStopName))

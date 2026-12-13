@@ -78,10 +78,10 @@ Item {
     property var mapLabelCallback: null
     property var mapLabelPlace: null
     function lookupMapLabel(place, callback) {
-        var depth = stack.depth
+        var revision = stack.revision
         var nav = root.navItem
         root.mapLabelPlace = place
-        root.mapLabelCallback = function(p) { if (stack.depth === depth && root.navItem === nav) callback(p) }
+        root.mapLabelCallback = function(p) { if (stack.revision === revision && root.navItem === nav) callback(p) }
         root.mapLabelRequest += 1
         mapLabelTimeout.restart()
         SearchController.reverseForSelection(place.lat,place.lng,root.mapLabelRequest)
@@ -880,6 +880,12 @@ Item {
     Connections {
         target: stack
         onDepthChanged: {
+            if (root.mapSelectionCallback) root.finishMapSelection(false)
+            if (root.mapLabelCallback) {
+                root.mapLabelCallback = null
+                root.mapLabelPlace = null
+                mapLabelTimeout.stop()
+            }
             if (stack.depth > 0) {
                 if (mapView.followMe)
                     root._resumeFollow = true

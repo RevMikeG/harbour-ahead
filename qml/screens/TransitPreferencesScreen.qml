@@ -6,7 +6,7 @@ Item {
     id: root
     signal closed()
     property var groups: [
-        {name:qsTr("Train"), modes:["RAIL"], icon:"train"},
+        {name:qsTr("Train"), modes:["RAIL","SUBURBAN"], icon:"train"},
         {name:qsTr("Bus and coach"), modes:["BUS","COACH"], icon:"directions_bus"},
         {name:qsTr("Tram"), modes:["TRAM"], icon:"tram"},
         {name:qsTr("Underground and metro"), modes:["SUBWAY"], icon:"subway"},

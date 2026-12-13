@@ -37,6 +37,7 @@
 #include "ChargingDetour.h"
 #include "SignPacks.h"
 #include "TripPlanner.h"
+#include "TransitBoardController.h"
 #include "VoiceClips.h"
 #include "NavigationSpeech.h"
 
@@ -94,6 +95,7 @@ int main(int argc, char *argv[])
     if (fixtures)
         client.setFixtureDir(SailfishApp::pathTo(QStringLiteral("fixtures")).toLocalFile());
     TripPlanner planner(&settings, &client);
+    TransitBoardController transitBoard;
     SearchController search(&settings, &client);
     ChargingStations charging;
     ChargingStations chargingMap;
@@ -118,6 +120,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("NavigationSpeech"), &speech);
     ctx->setContextProperty(QStringLiteral("AppSettings"), &settings);
     ctx->setContextProperty(QStringLiteral("TripPlanner"), &planner);
+    ctx->setContextProperty(QStringLiteral("TransitBoard"), &transitBoard);
     ctx->setContextProperty(QStringLiteral("SearchController"), &search);
     ctx->setContextProperty(QStringLiteral("ChargingStations"), &charging);
     ctx->setContextProperty(QStringLiteral("ChargingMap"), &chargingMap);

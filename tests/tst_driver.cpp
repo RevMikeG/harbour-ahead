@@ -68,6 +68,7 @@ private slots:
     void navigator_drivingVias();
     void navigator_passengerPermission();
     void navigator_journeyEditTransaction();
+    void navigator_journeyEditInvalidatedByArrival();
     void urls_valhallaRequestCarriesViasAndNoKey();
     void parser_valhallaRouteBecomesAnItinerary();
     void navigator_stopIsReachedByWalkingUpToIt();
@@ -1157,6 +1158,37 @@ void TstDriver::navigator_passengerPermission()
     QVERIFY(nav.confirmJourneyPassenger());
     nav.stop();
     QVERIFY(!nav.canEditJourney());
+}
+
+void TstDriver::navigator_journeyEditInvalidatedByArrival()
+{
+    auto route=makeItinerary("car",{onTestRoute(0),onTestRoute(400),onTestRoute(1000)},
+        {makeAction("depart","","",60,0),makeAction("arrive","","",60,1),makeAction("arrive","","",0,2)});
+    const auto stop=destOf(onTestRoute(400));
+    const auto dest=destOf(onTestRoute(1000));
+    route["vias"]=QVariantList{stop};
+    route["stopOffsets"]=QVariantList{1};
+    Navigator nav(nullptr,nullptr);
+    nav.start(route,dest);
+    const auto p=onTestRoute(10);
+    nav.updatePosition(p.latitude(),p.longitude(),5,10,90,1000);
+    QVERIFY(nav.confirmJourneyPassenger());
+    nav.m_proposedStops.append(stop);
+    nav.m_proposedDestination=dest;
+    nav.m_editingJourney=true;
+    nav.m_rerouting=true;
+    const auto generation=nav.m_rerouteGeneration;
+    // Isolate the arrival handling from GPS matching and network I/O.
+    QVERIFY(!nav.m_stopDistances.isEmpty());
+    nav.m_traveled=nav.m_stopDistances.first();
+    const auto reached=onTestRoute(400);
+    nav.checkStopsReached(reached.latitude(),reached.longitude());
+    QCOMPARE(nav.stopCount(),0);
+    QVERIFY(!nav.m_editingJourney);
+    QVERIFY(!nav.rerouting());
+    QVERIFY(nav.m_proposedStops.isEmpty());
+    QVERIFY(nav.m_rerouteGeneration>generation);
+    QCOMPARE(nav.destination(),dest);
 }
 
 void TstDriver::navigator_journeyEditTransaction()

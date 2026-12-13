@@ -11,6 +11,7 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QHash>
+#include <QStringList>
 #include <functional>
 
 // User-initiated journey and service requests; foreground board refresh only.
@@ -21,7 +22,8 @@ public:
     using Callback = std::function<void(bool, const QJsonObject &, const QString &)>;
     explicit TransitousClient(QObject *parent = nullptr);
     static QUrl planUrl(const QGeoCoordinate &from, const QGeoCoordinate &to,
-                        const QDateTime &time = QDateTime(), bool arriveBy = false);
+                        const QDateTime &time = QDateTime(), bool arriveBy = false,
+                        const QStringList &transitModes = QStringList());
     static QUrl walkUrl(const QGeoCoordinate &from, const QGeoCoordinate &to);
     static QUrl stopSearchUrl(const QString &text);
     static QUrl stopsUrl(const QGeoCoordinate &minimum, const QGeoCoordinate &maximum);

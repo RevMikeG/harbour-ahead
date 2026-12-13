@@ -343,6 +343,78 @@ Item {
         }
     }
 
+    Rectangle {
+        z: 101
+        visible: Navigator.mode === "transit" && Navigator.state === "guiding"
+                 && Navigator.transitAlternatives.length > 0
+        anchors.centerIn: parent
+        width: parent.width - 2 * M.spacingM
+        height: Math.min(parent.height * 0.75, alternativeContent.height + 2 * M.spacingM)
+        radius: M.radiusCard
+        color: M.surface
+        clip: true
+        MouseArea { anchors.fill: parent }
+        Flickable {
+            anchors.fill: parent
+            anchors.margins: M.spacingM
+            contentHeight: alternativeContent.height
+            clip: true
+            Column {
+                id: alternativeContent
+                width: parent.width
+                spacing: M.spacingS
+                MText {
+                    width: parent.width
+                    variant: "subtitle"
+                    text: qsTr("Alternative connections")
+                }
+                Repeater {
+                    model: Navigator.transitAlternatives
+                    delegate: Column {
+                        width: alternativeContent.width
+                        spacing: M.spacingS
+                        MText {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: qsTr("%1 – %2 · %3").arg(modelData.departureText)
+                                .arg(modelData.arrivalText).arg(Fmt.duration(modelData.duration))
+                        }
+                        MText {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: qsTr("%1 changes · %2 walking").arg(modelData.transfers)
+                                .arg(Fmt.duration(modelData.walkDuration))
+                        }
+                        MText {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: {
+                                var names = []
+                                for (var i = 0; i < modelData.legs.length; ++i) {
+                                    var leg = modelData.legs[i]
+                                    if (leg.type === "transit")
+                                        names.push((leg.lineName || leg.transportMode) + " " + (leg.headsign || ""))
+                                }
+                                return names.join(" · ")
+                            }
+                        }
+                        PrimaryButton {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: qsTr("Use this connection")
+                            enabled: !root.gpsStale && !Navigator.rerouting
+                            onClicked: Navigator.acceptTransitAlternative(index)
+                        }
+                    }
+                }
+                TextButton {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTr("Keep current journey")
+                    onClicked: Navigator.dismissTransitAlternatives()
+                }
+            }
+        }
+    }
+
     Haptics { id: haptics }
 
     // Keeps the CPU, the 1s transit tick and GPS running with the screen off,

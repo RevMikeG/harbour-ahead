@@ -6,6 +6,47 @@ TransitBoardController::TransitBoardController(QObject *parent) : QObject(parent
 {
 }
 
+void TransitBoardController::openService(const QVariantMap &service)
+{
+    closeService();
+    m_service = service;
+    refreshService();
+}
+
+void TransitBoardController::refreshService()
+{
+    if (m_serviceBusy || m_service.isEmpty()) return;
+    const QString id = m_service.value("tripId").toString();
+    const auto url = TransitousClient::tripUrl(id);
+    if (url.isEmpty()) {
+        m_serviceError = tr("Service details are unavailable.");
+        emit serviceChanged();
+        return;
+    }
+    const auto generation = ++m_serviceGeneration;
+    m_serviceBusy = true;
+    m_serviceError.clear();
+    emit serviceChanged();
+    m_serviceClient.plan(url, [this,generation,id](bool ok, const QJsonObject &json, const QString &error) {
+        if (generation != m_serviceGeneration) return;
+        m_serviceBusy = false;
+        const auto details = ok ? ItineraryParser::parseTransitousTrip(json,id) : QVariantMap();
+        if (!details.isEmpty()) m_serviceDetails = details;
+        m_serviceError = !ok ? error : details.isEmpty() ? tr("No calling points available for this service.") : QString();
+        emit serviceChanged();
+    });
+}
+
+void TransitBoardController::closeService()
+{
+    ++m_serviceGeneration;
+    m_serviceBusy = false;
+    m_service.clear();
+    m_serviceDetails.clear();
+    m_serviceError.clear();
+    emit serviceChanged();
+}
+
 void TransitBoardController::searchStops(const QString &text)
 {
     if (m_searchBusy) return;
@@ -94,6 +135,7 @@ void TransitBoardController::refreshBoard()
 
 void TransitBoardController::closeBoard()
 {
+    closeService();
     ++m_boardGeneration;
     m_boardBusy = false;
     m_stop.clear();

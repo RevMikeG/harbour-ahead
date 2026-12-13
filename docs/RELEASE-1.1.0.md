@@ -18,7 +18,7 @@ Install the aarch64 RPM. Existing stable 1.0.0 users can upgrade without resetti
 
 ## Acknowledgements
 
-Charging information is provided by Open Charge Map and its data contributors, under the individual licences displayed in station details. Ahead is based on Driver by defecador.
+Charging information is provided by Open Charge Map and its data contributors, under the individual licences displayed in station details. See the project’s credits and licences for upstream acknowledgements.
 
 See the README for service requirements, credits and licences, and the building guide for source build instructions.
 

@@ -230,6 +230,9 @@ Item {
         var page=stack.push(Qt.resolvedUrl("screens/TransitStopSearch.qml"), {})
         if (!page) return
         page.closed.connect(function() { stack.pop() })
+        page.gpsAvailable=Qt.binding(function() { return mapView.hasFix && mapView.fixAccuracy>=0 && mapView.fixAccuracy<=mapView.maxFixAccuracy })
+        page.gpsLat=Qt.binding(function() { return mapView.myLat })
+        page.gpsLng=Qt.binding(function() { return mapView.myLng })
         page.stopChosen.connect(function(stop) { root.openTransitBoard(stop,false) })
     }
 

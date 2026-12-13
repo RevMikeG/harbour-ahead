@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QPair>
 #include <QTimer>
+#include "TransitousClient.h"
 #include <QVariantMap>
 #include <QVector>
 #include <functional>
@@ -305,6 +306,9 @@ private:
     void checkMissedConnection(qint64 tsMs);
     void maybeRefreshDelay(double lat, double lng, qint64 tsMs);
     void applyDelayRefresh(bool ok, const QVariantList &items);
+    bool transitousJourney() const;
+    void replanTransitous();
+    TransitousClient m_transitousNavigation;
     void maybeRerouteWalkLeg(double lat, double lng, qint64 tsMs);
     void emitTransitArrived();
 

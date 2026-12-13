@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import "../theme/Fmt.js" as Fmt
 import QtPositioning 5.4
 import MapboxMap 1.0
 import "../theme"
@@ -227,9 +228,7 @@ Item {
             var seg=segments[i], coords=seg.coordinates || []
             if (coords.length<2) continue
             var id="service-preview-"+i
-            var color=String(seg.lineColor || "")
-            if (/^[0-9a-fA-F]{6}$/.test(color)) color="#"+color
-            if (!/^#[0-9a-fA-F]{6}$/.test(color)) color="#225c9b"
+            var color=Fmt.transitServiceColor(seg)
             map.addSourceLine(id,coords)
             map.addLayer(id+"-outline",{"type":"line","source":id,"layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"#ffffff","line-width":9}})
             map.addLayer(id,{"type":"line","source":id,"layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":color,"line-width":6}})

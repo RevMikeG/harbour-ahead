@@ -668,8 +668,8 @@
         <translation>La guida vocale offline usa PicoTTS (Apache License 2.0). Il rendering usa Mapbox GL QML 3.2.1 (LGPLv3) e QMapLibre 3.0.0+git2 (BSD-2-Clause), con ulteriori licenze. Il pacchetto ARM64 include il motore e le relative note. Il codice sorgente corrispondente è disponibile con la versione GitHub.</translation>
     </message>
     <message>
-        <source>Licence</source>
-        <translation>Licenza</translation>
+        <source>Credits and licences</source>
+        <translation>Crediti e licenze</translation>
     </message>
     <message>
         <source>Original Driver: defecador and contributors. Ahead modifications: RevMikeG and contributors. Licensed under GNU GPL v3.0 or later, without warranty.</source>
@@ -690,6 +690,10 @@
     <message>
         <source>Charging information is supplied by Open Charge Map and its data contributors. Reported status may not reflect live availability. Check access and compatibility before travelling.</source>
         <translation>Le informazioni di ricarica provengono da Open Charge Map e dai suoi fornitori di dati. Lo stato segnalato potrebbe non riflettere la disponibilità in tempo reale. Verifica accesso e compatibilità prima di partire.</translation>
+    </message>
+    <message>
+        <source>Ahead is an independent, native navigation and multimodal journey planner for Sailfish OS, developed by RevMikeG. Always follow road signs and traffic regulations.</source>
+        <translation>Ahead è un'applicazione indipendente e nativa per la navigazione e la pianificazione di viaggi multimodali per Sailfish OS, sviluppata da RevMikeG. Rispetta sempre la segnaletica e le norme stradali.</translation>
     </message>
 </context>
 <context>

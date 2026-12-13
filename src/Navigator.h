@@ -95,6 +95,7 @@ class Navigator : public QObject
     Q_PROPERTY(int stopsRemaining READ stopsRemaining NOTIFY transitChanged)
     Q_PROPERTY(QString nextStopName READ nextStopName NOTIFY transitChanged)
     Q_PROPERTY(bool missedConnection READ missedConnection NOTIFY transitChanged)
+    Q_PROPERTY(bool stayOnVehicle READ stayOnVehicle NOTIFY transitChanged)
     Q_PROPERTY(bool hurry READ hurry NOTIFY transitChanged)
     // Walk/bike only: stops the user added along the way, nearest first. Each
     // is a place map (title, lat, lng, ...).
@@ -229,6 +230,7 @@ public:
     int stopsRemaining() const { return m_stopsRemaining; }
     QString nextStopName() const;
     bool missedConnection() const { return m_missedConnection; }
+    bool stayOnVehicle() const;
     bool hurry() const { return m_hurry; }
 
 signals:
@@ -288,6 +290,7 @@ private:
     };
     struct TransitLeg {
         QString type;               // "pedestrian" | "transit"
+        bool stayOnVehicle = false;
         QString transportMode, lineName, headsign, lineColor, lineTextColor, agency;
         QString fromName, toName;
         qint64 fromExpectedMs = -1, toExpectedMs = -1;

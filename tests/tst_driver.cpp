@@ -126,6 +126,7 @@ private slots:
     void parser_stopExpectedMsEqualsTime();
     void transitous_requestContracts();
     void transitous_boardContracts();
+    void transitous_tripContracts();
     void transitous_parserContracts();
     void transit_walksWaitsRidesAlightsAndArrives();
     void transit_countsStopsByTimetableWithNoGpsFix();
@@ -3558,6 +3559,68 @@ void TstDriver::charging_detourValidation()
 }
 
 // Synthetic MOTIS-shaped fixtures: no live API calls or credentials.
+void TstDriver::transitous_tripContracts()
+{
+    const QString id = "20261213_19:37_gb-national-rail_Y46514_20261213_20270509";
+    const QJsonObject from{{"name","Skipton"},{"stopId","gb-national-rail_9100SKPT1"},
+        {"lat",53.958687},{"lon",-2.025872},{"tz","Europe/London"},
+        {"departure","2026-12-13T19:37:00Z"},{"scheduledDeparture","2026-12-13T19:37:00Z"},
+        {"track","1"},{"pickupType","NORMAL"},{"dropoffType","NOT_ALLOWED"},{"departureTimestampReason","NO_RT_DATA"}};
+    QJsonObject intermediate{{"name","Cononley"},{"stopId","gb-national-rail_9100CONONLY1"},
+        {"parentId","gb-national-rail_910GCONONLY"},{"lat",53.917572},{"lon",-2.0120676},{"tz","Europe/London"},
+        {"arrival","2026-12-13T19:42:00Z"},{"departure","2026-12-13T19:42:00Z"},
+        {"scheduledArrival","2026-12-13T19:42:00Z"},{"scheduledDeparture","2026-12-13T19:42:00Z"},
+        {"track","1"},{"pickupType","NORMAL"},{"dropoffType","NORMAL"},
+        {"arrivalTimestampReason","NO_RT_DATA"},{"departureTimestampReason","NO_RT_DATA"}};
+    const QJsonObject to{{"name","Bradford Forster Square"},{"stopId","gb-national-rail_9100BRADFS1"},
+        {"lat",53.796925},{"lon",-1.752961},{"tz","Europe/London"},
+        {"arrival","2026-12-13T20:15:00Z"},{"scheduledArrival","2026-12-13T20:15:00Z"},
+        {"track","1"},{"pickupType","NOT_ALLOWED"},{"dropoffType","NORMAL"},{"arrivalTimestampReason","NO_RT_DATA"}};
+    // Reduced live-response fixture; geometry is synthetic, encoded at precision 6.
+    QJsonObject leg{{"tripId",id},{"mode","REGIONAL_RAIL"},{"agencyName","Northern"},
+        {"from",from},{"to",to},{"intermediateStops",QJsonArray{intermediate}},
+        {"realTime",false},{"routeColor","0f0d78"},
+        {"legGeometry",QJsonObject{{"points","}`k|eB~wszBthoAw}YlsjFeayN"},{"precision",6}}}};
+    auto parse = [&leg,&id]() {
+        return ItineraryParser::parseTransitousTrip(QJsonObject{{"legs",QJsonArray{leg}}},id);
+    };
+    auto result = parse();
+    QCOMPARE(result.value("origin").toString(),QStringLiteral("Skipton"));
+    QCOMPARE(result.value("destination").toString(),QStringLiteral("Bradford Forster Square"));
+    auto stops = result.value("stops").toList();
+    QCOMPARE(stops.size(),3);
+    QVERIFY(stops.first().toMap().value("arrivalText").toString().isEmpty());
+    QVERIFY(!stops.first().toMap().value("dropoffAllowed").toBool());
+    auto middle = stops.at(1).toMap();
+    QCOMPARE(middle.value("departureScheduled").toString(),QStringLiteral("19:42"));
+    QVERIFY(!middle.value("departureLive").toBool());
+    QVERIFY(middle.value("departureExpected").toString().isEmpty());
+    QCOMPARE(middle.value("platform").toString(),QStringLiteral("1"));
+    QVERIFY(qAbs(middle.value("lat").toDouble()-53.917572)<0.000001);
+    QVERIFY(stops.last().toMap().value("departureText").toString().isEmpty());
+    QVERIFY(!stops.last().toMap().value("pickupAllowed").toBool());
+    auto segments = result.value("segments").toList();
+    QCOMPARE(segments.size(),1);
+    auto coords = segments.first().toMap().value("coordinates").toList();
+    QCOMPARE(coords.size(),3);
+    QVERIFY(qAbs(coords.at(1).value<QGeoCoordinate>().latitude()-53.917572)<0.000001);
+    leg["realTime"]=true;
+    intermediate["departure"]="2026-12-13T19:46:00Z";
+    intermediate["departureTimestampReason"]="REALTIME";
+    leg["intermediateStops"]=QJsonArray{intermediate};
+    middle=parse().value("stops").toList().at(1).toMap();
+    QVERIFY(middle.value("departureLive").toBool());
+    QCOMPARE(middle.value("departureExpected").toString(),QStringLiteral("19:46"));
+    intermediate["cancelled"]=true;
+    leg["intermediateStops"]=QJsonArray{intermediate};
+    QVERIFY(parse().value("stops").toList().at(1).toMap().value("cancelled").toBool());
+    QVERIFY(ItineraryParser::parseTransitousTrip(QJsonObject{{"legs",QJsonArray{leg}}},"wrong-trip").isEmpty());
+    const auto url=TransitousClient::tripUrl(id);
+    QCOMPARE(url.path(),QStringLiteral("/api/v6/trip"));
+    QCOMPARE(QUrlQuery(url).queryItemValue("tripId"),id);
+    QVERIFY(TransitousClient::tripUrl("").isEmpty());
+}
+
 void TstDriver::transitous_boardContracts()
 {
     QJsonObject place{{"name","Cononley"},{"stopId","platform-2"},{"parentId","station"},

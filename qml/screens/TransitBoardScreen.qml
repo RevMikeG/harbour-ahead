@@ -162,8 +162,8 @@ Item {
                 LineBadge {
                     label: serviceRow.service.lineName || Fmt.transitLabel(serviceRow.service.transportMode)
                     iconName: Fmt.transitIcon(serviceRow.service.transportMode)
-                    lineColor: Fmt.hexColor(serviceRow.service.lineColor, "#225c9b")
-                    textColor: Fmt.hexColor(serviceRow.service.lineTextColor, "#ffffff")
+                    lineColor: Fmt.transitServiceColor(serviceRow.service)
+                    textColor: Fmt.contrastingText(Fmt.transitServiceColor(serviceRow.service))
                     visible: width <= details.width
                 }
                 MText {

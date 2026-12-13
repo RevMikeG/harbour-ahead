@@ -182,6 +182,7 @@ public:
     Q_PROPERTY(QVariantList transitAlternatives READ transitAlternatives NOTIFY transitChanged)
     QVariantList transitAlternatives() const { return m_transitAlternatives; }
     Q_INVOKABLE void dismissTransitAlternatives();
+    Q_INVOKABLE void acceptTransitAlternative(int index);
 
     // Walk/bike only: adds `place` as the next stop and reroutes through it
     // from the current position (one routing request). Does nothing in other
@@ -313,6 +314,8 @@ private:
     void replanTransitous();
     TransitousClient m_transitousNavigation;
     QVariantList m_transitAlternatives;
+    qint64 m_transitAlternativesAt = -1;
+    double m_transitAlternativeLat = 0, m_transitAlternativeLng = 0;
     void maybeRerouteWalkLeg(double lat, double lng, qint64 tsMs);
     void emitTransitArrived();
 

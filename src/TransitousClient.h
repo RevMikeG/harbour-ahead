@@ -23,7 +23,8 @@ public:
     explicit TransitousClient(QObject *parent = nullptr);
     static QUrl planUrl(const QGeoCoordinate &from, const QGeoCoordinate &to,
                         const QDateTime &time = QDateTime(), bool arriveBy = false,
-                        const QStringList &transitModes = QStringList());
+                        const QStringList &transitModes = QStringList(),
+                        const QString &pageCursor = QString());
     static QUrl walkUrl(const QGeoCoordinate &from, const QGeoCoordinate &to);
     static QUrl stopSearchUrl(const QString &text);
     static QUrl stopsUrl(const QGeoCoordinate &minimum, const QGeoCoordinate &maximum);

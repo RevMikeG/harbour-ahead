@@ -67,7 +67,7 @@ QVariantList ChargingStations::parse(const QJsonArray &items,const QVariantList 
         seen.insert(id);
         out.append(QVariantMap{{"ocmId",id},{"title",title},{"address",lines.join(", ")},{"lat",lat},{"lng",lng},
             {"navLat",lat},{"navLng",lng},{"connections",connections},{"maxPowerKw",maxPower},
-            {"operator",o.value("OperatorInfo").toObject().value("Title").toString()},
+            {"operatorId",o.value("OperatorID").toInt()},{"operator",o.value("OperatorInfo").toObject().value("Title").toString()},
             {"status",o.value("StatusType").toObject().value("Title").toString()},
             {"usage",o.value("UsageType").toObject().value("Title").toString()},
             {"cost",o.value("UsageCost").toString()},

@@ -124,6 +124,12 @@ QUrl TransitousClient::refreshUrl(const QString &itineraryId)
     return url;
 }
 
+int TransitousClient::requestWaitMs() const
+{
+    const qint64 now = m_clock.elapsed();
+    return int(qMax(qint64(0),qMax(m_blockUntil-now,m_lastRequest+kMinIntervalMs-now)));
+}
+
 QPointer<QNetworkReply> TransitousClient::plan(const QUrl &url, Callback callback)
 {
     auto fail = [this, callback](const QString &message) {

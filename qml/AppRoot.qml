@@ -394,8 +394,8 @@ Item {
             }
         }
         var itin = TripPlanner.selected
-        if (itin && (itin.previewOnly || itin.provider === "transitous")) {
-            snackbar.show(qsTr("Transitous journey preview only. Guided navigation is not yet available."), "", 4000)
+        if (itin && itin.previewOnly) {
+            snackbar.show(qsTr("This journey has incomplete navigation information and is available for preview only."), "", 4000)
             return
         }
         // Same emptiness check as updateRoutePreview() below: a QVariantMap

@@ -292,6 +292,9 @@ void Navigator::start(const QVariantMap &itinerary, const QVariantMap &destinati
     invalidateTraffic();
     m_lastTrafficCheck = -1;
     m_lastTrafficFix = -1;
+    m_editingJourney = false;
+    m_proposedStops.clear();
+    m_proposedDestination.clear();
     m_destination = destination;
     m_stops.clear();
     for (const auto &v : itinerary.value(QStringLiteral("vias")).toList()) m_stops.append(v.toMap());
@@ -334,6 +337,9 @@ void Navigator::stop()
     invalidateTraffic();
     ++m_rerouteGeneration;
     ++m_transitRefreshGeneration;
+    m_editingJourney = false;
+    m_proposedStops.clear();
+    m_proposedDestination.clear();
     m_state = QStringLiteral("idle");
     m_rerouting = false;
     m_tickTimer.stop();
@@ -399,6 +405,71 @@ QVariantList Navigator::stops() const
     for (const QVariantMap &m : m_stops)
         out.append(m);
     return out;
+}
+
+bool Navigator::canEditJourney() const
+{
+    return m_mode == QLatin1String("car") && m_state == QLatin1String("guiding")
+            && !m_rerouting && m_lastAccuracy >= 0 && m_lastAccuracy <= 35
+            && m_lastSpeed >= 0 && m_lastSpeed < 1.0;
+}
+
+static bool validJourneyPlace(const QVariantMap &p)
+{
+    bool a=false,b=false;
+    const double lat=p.value("navLat",p.value("lat")).toDouble(&a);
+    const double lng=p.value("navLng",p.value("lng")).toDouble(&b);
+    return a && b && QGeoCoordinate(lat,lng).isValid() &&
+            p.value("locationSource").toString()!=QLatin1String("pending");
+}
+
+bool Navigator::editDrivingJourney(const QVector<QVariantMap> &stops, const QVariantMap &destination)
+{
+    if (!canEditJourney() || !validJourneyPlace(destination) || stops.size()>5) return false;
+    for (const auto &p:stops) if (!validJourneyPlace(p)) return false;
+    m_proposedStops=stops;
+    m_proposedDestination=destination;
+    m_editingJourney=true;
+    maybeReroute(m_lastLat,m_lastLng,m_lastHeading,now(),true);
+    return true;
+}
+
+bool Navigator::appendDrivingStop(const QVariantMap &place)
+{
+    auto proposed=m_stops;
+    proposed.append(place);
+    return editDrivingJourney(proposed,m_destination);
+}
+
+bool Navigator::removeDrivingStop(int index)
+{
+    if(index<0 || index>=m_stops.size()) return false;
+    auto proposed=m_stops;
+    proposed.removeAt(index);
+    return editDrivingJourney(proposed,m_destination);
+}
+
+bool Navigator::moveDrivingStop(int from,int to)
+{
+    if(from<0 || to<0 || from>=m_stops.size() || to>=m_stops.size() || from==to) return false;
+    auto proposed=m_stops;
+    const auto place=proposed.takeAt(from);
+    proposed.insert(to,place);
+    return editDrivingJourney(proposed,m_destination);
+}
+
+bool Navigator::changeDrivingDestination(const QVariantMap &place)
+{
+    return editDrivingJourney(m_stops,place);
+}
+
+void Navigator::cancelJourneyEdit()
+{
+    if(!m_editingJourney) return;
+    m_editingJourney=false;
+    m_proposedStops.clear();
+    m_proposedDestination.clear();
+    emit announce(tr("Couldn't update journey. Keeping your current route."),QStringLiteral("stopFailed"));
 }
 
 void Navigator::addStop(const QVariantMap &place)
@@ -806,25 +877,28 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
         // above already observed the attempt, nothing else to do.
         m_rerouting = false;
         dropFailedStop();
+        cancelJourneyEdit();
         emit stateChanged();
         return;
     }
     if (!m_client->fixtureMode() && (tomtom ? m_settings->tomtomApiKey().isEmpty() : !m_settings->hasHereKey())) {
         m_rerouting = false;
         dropFailedStop();
+        cancelJourneyEdit();
         emit stateChanged();
         return;
     }
 
     const int gen = ++m_rerouteGeneration;
     const HereUrls::LatLng from{lat, lng};
+    const auto &target=m_editingJourney ? m_proposedDestination : m_destination;
     const HereUrls::LatLng to{
-        m_destination.value(QStringLiteral("navLat"), m_destination.value(QStringLiteral("lat"))).toDouble(),
-        m_destination.value(QStringLiteral("navLng"), m_destination.value(QStringLiteral("lng"))).toDouble()
+        target.value(QStringLiteral("navLat"), target.value(QStringLiteral("lat"))).toDouble(),
+        target.value(QStringLiteral("navLng"), target.value(QStringLiteral("lng"))).toDouble()
     };
     const QString mode = m_mode;
     QVector<HereUrls::LatLng> vias;
-    for (const QVariantMap &stop : m_stops) {
+    for (const QVariantMap &stop : (m_editingJourney ? m_proposedStops : m_stops)) {
         vias.append({stop.value(QStringLiteral("navLat"), stop.value(QStringLiteral("lat"))).toDouble(),
                      stop.value(QStringLiteral("navLng"), stop.value(QStringLiteral("lng"))).toDouble()});
     }
@@ -1115,9 +1189,25 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
 {
     ok = ok && !items.isEmpty()
             && items.first().toMap().value(QStringLiteral("coordinates")).toList().size() >= 2;
-    if (ok && m_mode == QLatin1String("car") && !m_stops.isEmpty()) {
-        ok = ItineraryParser::matchesVias(items.first().toMap(),stops());
+    if (ok && m_mode == QLatin1String("car") && (m_editingJourney || !m_stops.isEmpty())) {
+        QVariantList expected;
+        for (const auto &p : (m_editingJourney ? m_proposedStops : m_stops)) expected.append(p);
+        ok = ItineraryParser::matchesVias(items.first().toMap(),expected);
+        if (ok && m_editingJourney) {
+            const auto coords=items.first().toMap().value("coordinates").toList();
+            const QGeoCoordinate dest(m_proposedDestination.value("navLat",m_proposedDestination.value("lat")).toDouble(),
+                                      m_proposedDestination.value("navLng",m_proposedDestination.value("lng")).toDouble());
+            const auto end=coords.last().value<QGeoCoordinate>();
+            ok=end.isValid() && dest.distanceTo(end)<=75;
+        }
         if (!ok) qWarning("Navigation: replacement route omitted requested stops");
+    }
+    if (!ok && m_editingJourney) {
+        m_rerouteCount=qMax(0,m_rerouteCount-1);
+        cancelJourneyEdit();
+        m_rerouting=false;
+        emit stateChanged();
+        return;
     }
     if (!ok && m_rerouting && !m_addingStop) {
         // Both transport failures and empty/unusable successful responses
@@ -1135,12 +1225,21 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
         m_failedReroutes = 0;
         m_retryAfterMs = -1;
         m_routeRetryPending = false;
+        const bool editedJourney=m_editingJourney;
+        if (editedJourney) {
+            m_stops=m_proposedStops;
+            m_destination=m_proposedDestination;
+            m_editingJourney=false;
+            m_proposedStops.clear();
+            m_proposedDestination.clear();
+        }
         QVariantMap newItinerary = items.first().toMap();
         if (m_mode == QLatin1String("car")) newItinerary[QStringLiteral("vias")]=stops();
         const bool addedStop = m_addingStop;
         m_addingStop = false;
         if (m_incidents) m_incidents->clear();
         rebuildFromItinerary(newItinerary);
+        if (editedJourney) emit stopsChanged();
         // If a successful reroute still leaves the car outside the same
         // matching corridor, avoid repeatedly buying equivalent routes.
         // Do not change the snap threshold or mark the vehicle on-route.

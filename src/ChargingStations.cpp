@@ -19,6 +19,7 @@ QUrl ChargingStations::requestUrl(double lat,double lng,double radiusKm,const QV
     QUrl url(QStringLiteral("https://api.openchargemap.io/v3/poi/"));
     QUrlQuery q;
     q.addQueryItem("output","json");
+    q.addQueryItem("opendata","true");
     q.addQueryItem("latitude",QString::number(lat,'f',6));
     q.addQueryItem("longitude",QString::number(lng,'f',6));
     q.addQueryItem("distance",QString::number(qMin(radiusKm,100.0),'f',2));
@@ -28,7 +29,11 @@ QUrl ChargingStations::requestUrl(double lat,double lng,double radiusKm,const QV
     q.addQueryItem("verbose","true");
     q.addQueryItem("includecomments","false");
     QStringList ids;
-    for (const auto &v:connectorIds) if(v.toInt()>0) ids.append(QString::number(v.toInt()));
+    for (const auto &v:connectorIds) if(v.toInt()>0) {
+        ids.append(QString::number(v.toInt()));
+        if(v.toInt()==25) ids.append(QStringLiteral("1036"));
+    }
+    ids.removeDuplicates();
     if (!ids.isEmpty()) q.addQueryItem("connectiontypeid",ids.join(","));
     if (operatorId>0) q.addQueryItem("operatorid",QString::number(operatorId));
     url.setQuery(q);
@@ -39,11 +44,17 @@ QVariantList ChargingStations::parse(const QJsonArray &items,const QVariantList 
 {
     QVariantList out;
     QSet<int> seen, wanted;
-    for (const auto &v:connectorIds) if(v.toInt()>0) wanted.insert(v.toInt());
+    for (const auto &v:connectorIds) if(v.toInt()>0) {
+        wanted.insert(v.toInt());
+        if(v.toInt()==25) wanted.insert(1036);
+    }
     for(const auto &v:items) {
         const auto o=v.toObject();
         const int id=o.value("ID").toInt();
         if(id<=0 || seen.contains(id) || (operatorId>0 && o.value("OperatorID").toInt()!=operatorId)) continue;
+        const auto provider=o.value("DataProvider").toObject();
+        if(!provider.value("IsOpenDataLicensed").toBool() ||
+           provider.value("Title").toString().isEmpty() || provider.value("License").toString().isEmpty()) continue;
         const auto address=o.value("AddressInfo").toObject();
         if(!address.value("Latitude").isDouble() || !address.value("Longitude").isDouble()) continue;
         const double lat=address.value("Latitude").toDouble(), lng=address.value("Longitude").toDouble();

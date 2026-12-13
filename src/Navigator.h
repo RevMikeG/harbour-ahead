@@ -184,6 +184,7 @@ public:
     // modes or while not guiding. On failure the stop is dropped again.
     Q_INVOKABLE void addStop(const QVariantMap &place);
     Q_INVOKABLE QVariantList remainingRouteCoordinates() const;
+    Q_INVOKABLE QStringList drivingAvoidSegments() const { return m_itinerary.value(QStringLiteral("avoidSegments")).toStringList(); }
     Q_PROPERTY(QVariantMap destination READ destination NOTIFY stopsChanged)
     QVariantMap destination() const { return m_destination; }
     Q_INVOKABLE bool appendDrivingStop(const QVariantMap &place);

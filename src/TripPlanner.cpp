@@ -23,7 +23,7 @@ QVector<HereUrls::LatLng> navVias(const QVariantList &places)
     return out;
 }
 
-const QStringList kTransitModes{"RAIL","BUS","COACH","TRAM","SUBWAY","METRO","FERRY","AIRPLANE","FUNICULAR","CABLE_CAR","AERIAL_LIFT","OTHER"};
+const QStringList kTransitModes{"RAIL","BUS","COACH","TRAM","SUBWAY","SUBURBAN","FERRY","AIRPLANE","FUNICULAR","CABLE_CAR","AERIAL_LIFT","OTHER"};
 
 QStringList normalizeTransitModes(const QStringList &modes)
 {
@@ -424,7 +424,7 @@ void TripPlanner::request(const QString &mode)
             const double lng = place.value("navLng", place.value("lng")).toDouble(&lngOk);
             return latOk && lngOk ? QGeoCoordinate(lat, lng) : QGeoCoordinate();
         };
-        if (m_transitTime.isValid() && m_transitTime < QDateTime::currentDateTime().addSecs(-60)) {
+        if (m_requestedCursor.isEmpty() && m_transitTime.isValid() && m_transitTime < QDateTime::currentDateTime().addSecs(-60)) {
             finish(mode, false, {}, tr("The selected journey time has passed. Choose a new time or leave now."));
             return;
         }

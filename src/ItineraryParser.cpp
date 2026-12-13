@@ -1065,6 +1065,67 @@ QVariantList motisGeometry(const QJsonObject &geometry)
     return coords;
 }
 
+// Map only documented step directions, keeping station-level information.
+QVariantList motisWalkActions(const QJsonArray &steps, const QVariantList &geometry,
+                              const QVariantMap &destination)
+{
+    if (steps.isEmpty() || geometry.size() < 2) return {};
+    QVariantList actions;
+    int cursor = 0;
+    for (const auto &v : steps) {
+        const auto step = v.toObject();
+        const auto path = motisGeometry(step.value("polyline").toObject());
+        if (path.isEmpty()) return {};
+        const auto start = path.first().value<QGeoCoordinate>();
+        int offset = -1;
+        // Match in sequence rather than searching the whole route for a
+        // possibly repeated coordinate at a station or interchange.
+        for (int i = cursor; i < geometry.size(); ++i) {
+            if (start.distanceTo(geometry.at(i).value<QGeoCoordinate>()) <= 2.0) {
+                offset = i;
+                break;
+            }
+        }
+        if (offset < 0) return {};
+        cursor = offset;
+        const QString direction = step.value("relativeDirection").toString();
+        QString action = "continue", side, instruction;
+        auto tr = [](const char *text) { return QCoreApplication::translate("TransitousWalking", text); };
+        if (direction == "DEPART") { action = "depart"; instruction = tr("Start walking"); }
+        else if (direction == "LEFT" || direction == "HARD_LEFT" || direction == "SLIGHTLY_LEFT") {
+            action = "turn"; side = "left";
+            instruction = direction == "SLIGHTLY_LEFT" ? tr("Bear left") :
+                direction == "HARD_LEFT" ? tr("Turn sharply left") : tr("Turn left");
+        } else if (direction == "RIGHT" || direction == "HARD_RIGHT" || direction == "SLIGHTLY_RIGHT") {
+            action = "turn"; side = "right";
+            instruction = direction == "SLIGHTLY_RIGHT" ? tr("Bear right") :
+                direction == "HARD_RIGHT" ? tr("Turn sharply right") : tr("Turn right");
+        } else if (direction == "UTURN_LEFT" || direction == "UTURN_RIGHT") {
+            action = "uTurn"; side = direction == "UTURN_LEFT" ? "left" : "right";
+            instruction = tr("Turn back");
+        } else if (direction == "STAIRS") {
+            const double from = step.value("fromLevel").toDouble(), to = step.value("toLevel").toDouble();
+            instruction = to > from ? tr("Take the stairs up") :
+                to < from ? tr("Take the stairs down") : tr("Take the stairs");
+        } else if (direction == "ELEVATOR") instruction = tr("Take the lift");
+        else if (direction == "CIRCLE_CLOCKWISE" || direction == "CIRCLE_COUNTERCLOCKWISE")
+            instruction = tr("Follow the circular path");
+        else if (direction == "CONTINUE") instruction = tr("Continue walking");
+        else return {}; // Unknown direction: do not invent a manoeuvre.
+        const QString street = step.value("streetName").toString();
+        if (!street.isEmpty()) instruction += tr(" — %1").arg(street);
+        actions.append(QVariantMap{{"action", action}, {"direction", side},
+            {"instruction", instruction}, {"offset", offset},
+            {"length", qMax(0, step.value("distance").toInt())}, {"duration", 0},
+            {"fromLevel", step.value("fromLevel").toDouble()},
+            {"toLevel", step.value("toLevel").toDouble()}, {"motisDirection", direction}});
+    }
+    actions.append(QVariantMap{{"action", "arrive"}, {"offset", geometry.size()-1},
+        {"instruction", QCoreApplication::translate("TransitousWalking", "Arrive at %1").arg(destination.value("name").toString())},
+        {"length", 0}, {"duration", 0}});
+    return actions;
+}
+
 QString motisMode(const QString &mode)
 {
     if (mode == "WALK" || mode == "FOOT") return "pedestrian";
@@ -1146,12 +1207,14 @@ QVariantList ItineraryParser::parseTransitous(const QJsonObject &root)
             QString line = l.value("displayName").toString();
             if (line.isEmpty()) line = l.value("routeShortName").toString();
             if (line.isEmpty()) line = l.value("routeLongName").toString();
+            const auto actions = walking ? motisWalkActions(l.value("steps").toArray(), geometry, to) : QVariantList();
             QVariantMap leg{{"type", walking ? "pedestrian" : "transit"},
                 {"transportMode", mode}, {"lineName", line}, {"headsign", l.value("headsign").toString()},
                 {"lineColor", l.value("routeColor").toString()}, {"lineTextColor", l.value("routeTextColor").toString()},
                 {"agency", l.value("agencyName").toString()}, {"tripId", l.value("tripId").toString()},
                 {"realTime", realtime}, {"from", from}, {"to", to}, {"duration", duration},
-                {"length", metres}, {"coordinates", geometry}, {"stops", stops}, {"actions", QVariantList()},
+                {"length", metres}, {"coordinates", geometry}, {"stops", stops}, {"actions", actions},
+                {"walkingInstructionsAvailable", walking && !actions.isEmpty()},
                 {"geometryAvailable", geometry.size() >= 2}};
             legs.append(leg);
             if (walking) walk += duration; else ++rides;

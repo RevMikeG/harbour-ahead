@@ -111,6 +111,11 @@ Item {
                     variant: "subtitle"
                     text: root.selectedPlace ? (root.selectedPlace.title || qsTr("Dropped pin")) : ""
                 }
+                ChargingDetails {
+                    width: parent.width
+                    visible: !!root.selectedPlace && !!root.selectedPlace.ocmId
+                    station: visible ? root.selectedPlace : null
+                }
                 ListRow {
                     iconName: "place"
                     title: qsTr("Add selected location as via point")

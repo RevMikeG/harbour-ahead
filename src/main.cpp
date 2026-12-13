@@ -95,6 +95,7 @@ int main(int argc, char *argv[])
     TripPlanner planner(&settings, &client);
     SearchController search(&settings, &client);
     ChargingStations charging;
+    ChargingStations chargingMap;
     TrafficIncidents incidents(&settings, &client);
     Navigator navigator(&settings, &client);
     navigator.setTrafficIncidents(&incidents);
@@ -117,6 +118,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("TripPlanner"), &planner);
     ctx->setContextProperty(QStringLiteral("SearchController"), &search);
     ctx->setContextProperty(QStringLiteral("ChargingStations"), &charging);
+    ctx->setContextProperty(QStringLiteral("ChargingMap"), &chargingMap);
     ctx->setContextProperty(QStringLiteral("Navigator"), &navigator);
     ctx->setContextProperty(QStringLiteral("TrafficIncidents"), &incidents);
     ctx->setContextProperty(QStringLiteral("AppTools"), &tools);

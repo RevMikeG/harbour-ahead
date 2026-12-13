@@ -8,6 +8,10 @@ import "../theme/Fmt.js" as Fmt
 Item {
     id: root
     property var place: ({})
+    property bool journeyActions: false
+    property bool planningJourney: false
+    property bool viaAvailable: false
+    signal journeyPointChosen(string field, var place)
     signal directionsClicked(var place)
     signal closed()
 
@@ -56,8 +60,22 @@ Item {
 
             Item { width: 1; height: M.spacingXs }
 
+            ListRow {
+                visible: root.journeyActions
+                height: visible ? 52 * M.dp : 0
+                iconName: "my_location"
+                title: qsTr("Set as starting point")
+                onClicked: root.journeyPointChosen("from",root.place)
+            }
+            ListRow {
+                visible: root.journeyActions && root.viaAvailable
+                height: visible ? 52 * M.dp : 0
+                iconName: "place"
+                title: qsTr("Add via point")
+                onClicked: root.journeyPointChosen("via",root.place)
+            }
             PrimaryButton {
-                text: qsTr("Directions")
+                text: root.journeyActions ? qsTr("Set as destination") : qsTr("Directions")
                 iconName: "directions"
                 onClicked: root.directionsClicked(root.place)
             }

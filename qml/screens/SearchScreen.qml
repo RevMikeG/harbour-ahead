@@ -7,6 +7,8 @@ Item {
     id: root
     signal placeChosen(var place)
     signal closed()
+    signal mapSelectionRequested()
+    property bool allowMapSelection: false
     property bool showSavedPlaces: false
     property bool choosingCountry: false
     readonly property var countries: [
@@ -160,6 +162,20 @@ Item {
             }
         }
 
+        ListRow {
+            id: mapSelectionRow
+            width: parent.width
+            visible: root.allowMapSelection
+            height: visible ? 52 * M.dp : 0
+            iconName: "place"
+            title: qsTr("Select on map")
+            onClicked: {
+                pill.focus = false
+                Qt.inputMethod.hide()
+                root.mapSelectionRequested()
+            }
+        }
+
         MText {
             id: errorLabel
             visible: SearchController.query.length > 0 && SearchController.error.length > 0
@@ -193,7 +209,7 @@ Item {
         ListView {
             id: list
             width: parent.width
-            height: Math.max(0, parent.height - 56 * M.dp - countryRow.height - searchStatus.height - root.topGap - (errorLabel.visible ? errorLabel.height : 0))
+            height: Math.max(0, parent.height - 56 * M.dp - countryRow.height - mapSelectionRow.height - searchStatus.height - root.topGap - (errorLabel.visible ? errorLabel.height : 0))
             clip: true
             model: SearchController.query.length === 0
                    ? root.destinationRows(AppSettings.home, AppSettings.work, AppSettings.savedPlaces, AppSettings.recents, root.showSavedPlaces)

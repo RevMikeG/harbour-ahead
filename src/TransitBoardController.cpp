@@ -1,0 +1,83 @@
+#include "TransitBoardController.h"
+#include "ItineraryParser.h"
+#include <QDateTime>
+
+TransitBoardController::TransitBoardController(QObject *parent) : QObject(parent)
+{
+}
+
+void TransitBoardController::loadStops(double south, double west, double north, double east)
+{
+    if (m_stopsBusy) return;
+    const auto url = TransitousClient::stopsUrl(QGeoCoordinate(south,west), QGeoCoordinate(north,east));
+    if (url.isEmpty()) {
+        clearStops();
+        m_stopsError = tr("Zoom in to see public transport stops.");
+        emit stopsChanged();
+        return;
+    }
+    const auto generation = ++m_stopGeneration;
+    m_stopsBusy = true;
+    m_stopsError.clear();
+    emit stopsChanged();
+    m_mapClient.plan(url, [this,generation](bool ok, const QJsonObject &json, const QString &error) {
+        if (generation != m_stopGeneration) return;
+        m_stopsBusy = false;
+        m_stops = ok ? ItineraryParser::parseTransitousStops(json) : QVariantList();
+        m_stopsError = ok ? QString() : error;
+        emit stopsChanged();
+    });
+}
+
+void TransitBoardController::clearStops()
+{
+    ++m_stopGeneration;
+    m_stopsBusy = false;
+    m_stops.clear();
+    m_stopsError.clear();
+    emit stopsChanged();
+}
+
+void TransitBoardController::openBoard(const QVariantMap &stop, bool arrivals)
+{
+    if (m_boardBusy) return;
+    if (TransitousClient::boardUrl(stop.value("stopId").toString(), arrivals).isEmpty()) return;
+    m_stop = stop;
+    m_arrivals = arrivals;
+    m_rows.clear();
+    m_updatedText.clear();
+    refreshBoard();
+}
+
+void TransitBoardController::refreshBoard()
+{
+    if (m_boardBusy || m_stop.isEmpty()) return;
+    const auto url = TransitousClient::boardUrl(m_stop.value("stopId").toString(), m_arrivals);
+    if (url.isEmpty()) return;
+    const auto generation = ++m_boardGeneration;
+    m_boardBusy = true;
+    m_boardError.clear();
+    emit boardChanged();
+    const bool arrivals = m_arrivals;
+    m_boardClient.plan(url, [this,generation,arrivals](bool ok, const QJsonObject &json, const QString &error) {
+        if (generation != m_boardGeneration) return;
+        m_boardBusy = false;
+        if (ok) {
+            m_rows = ItineraryParser::parseTransitousBoard(json, arrivals);
+            m_updatedText = QDateTime::currentDateTime().toString("HH:mm");
+        }
+        m_boardError = ok ? QString() : error;
+        emit boardChanged();
+    });
+}
+
+void TransitBoardController::closeBoard()
+{
+    ++m_boardGeneration;
+    m_boardBusy = false;
+    m_stop.clear();
+    m_rows.clear();
+    m_boardError.clear();
+    m_updatedText.clear();
+    emit boardChanged();
+}

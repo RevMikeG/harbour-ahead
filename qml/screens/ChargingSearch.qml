@@ -1,0 +1,131 @@
+import QtQuick 2.6
+import "../theme"
+import "../components"
+import "../theme/Fmt.js" as Fmt
+
+Item {
+    id: root
+    property var nearPlace: null
+    property var destination: null
+    property var selected: null
+    property var searchOrigin: nearPlace
+    property int radiusKm: 25
+    property int networkId: 0
+    signal closed()
+    signal placeChosen(var place)
+    function refresh() {
+        selected = null
+        if (!searchOrigin || searchOrigin.lat === undefined || searchOrigin.lng === undefined) return
+        ChargingStations.search(AppSettings.chargingApiKey, searchOrigin.lat, searchOrigin.lng,
+            radiusKm, AppSettings.chargingConnector > 0 ? [AppSettings.chargingConnector] : [],
+            AppSettings.chargingMinPower, networkId)
+    }
+    Component.onCompleted: refresh()
+    Rectangle { anchors.fill: parent; color: M.surface; MouseArea { anchors.fill: parent } }
+    Column {
+        anchors.fill: parent
+        Item { width: 1; height: M.topInset }
+        Item {
+            width: parent.width; height: 56*M.dp
+            RoundIconButton {
+                id: back
+                iconName: "arrow_back"
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                onClicked: root.selected ? root.selected=null : root.closed()
+            }
+            MText {
+                anchors.left: back.right; anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                variant: "title"; text: qsTr("EV charging")
+            }
+        }
+        Row {
+            id: scopes
+            width: parent.width
+            visible: !root.selected
+            height: visible ? 48*M.dp : 0
+            TextButton { width: parent.width/2; text: qsTr("Near me"); onClicked: { root.searchOrigin=root.nearPlace; root.refresh() } }
+            TextButton { width: parent.width/2; text: qsTr("Near destination"); enabled: !!root.destination; opacity: enabled ? 1 : 0.4
+                onClicked: { root.searchOrigin=root.destination; root.refresh() } }
+        }
+        Row {
+            id: radii
+            width: parent.width
+            visible: !root.selected
+            height: visible ? 44*M.dp : 0
+            Repeater {
+                model: [10,25,50,100]
+                TextButton {
+                    width: radii.width/4
+                    color_: root.radiusKm===modelData ? M.primary : M.inkMuted
+                    text: qsTr("%1 km").arg(modelData)
+                    onClicked: { root.radiusKm=modelData; root.refresh() }
+                }
+            }
+        }
+        MText {
+            id: status
+            width: parent.width-2*M.spacingM; x: M.spacingM
+            wrapMode: Text.WordWrap
+            visible: !root.selected
+            text: AppSettings.chargingApiKey.length===0 ? qsTr("Add your Open Charge Map API key in Settings.") :
+                !root.searchOrigin ? qsTr("No search location available.") :
+                ChargingStations.busy ? qsTr("Finding charging stations…") :
+                ChargingStations.error.length ? ChargingStations.error :
+                qsTr("%1 charging stations · %2").arg(ChargingStations.stations.length).arg(root.searchOrigin.title || qsTr("Selected location"))
+        }
+        ListView {
+            width: parent.width
+            height: Math.max(0,parent.height-M.topInset-56*M.dp-scopes.height-radii.height-(status.visible?status.height:0)-attribution.height)
+            visible: !root.selected
+            clip: true
+            model: ChargingStations.stations
+            delegate: ListRow {
+                width: ListView.view.width
+                iconName: "place"
+                title: modelData.title
+                subtitle: (modelData.operator || "") + (modelData.maxPowerKw>0 ? " · "+qsTr("%1 kW").arg(modelData.maxPowerKw) : "")
+                showChevron: true
+                onClicked: root.selected=modelData
+            }
+        }
+        Flickable {
+            width: parent.width
+            height: Math.max(0,parent.height-M.topInset-56*M.dp-attribution.height)
+            visible: !!root.selected
+            contentWidth: width; contentHeight: details.height+2*M.spacingM
+            clip: true
+            Column {
+                id: details
+                x: M.spacingM; y: M.spacingM
+                width: parent.width-2*M.spacingM
+                spacing: M.spacingS
+                MText { width: parent.width; variant: "title"; wrapMode: Text.WordWrap; text: root.selected ? root.selected.title : "" }
+                MText { width: parent.width; wrapMode: Text.WordWrap; text: root.selected ? root.selected.address : "" }
+                MText { width: parent.width; wrapMode: Text.WordWrap; text: root.selected ? root.selected.operator : "" }
+                MText { width: parent.width; wrapMode: Text.WordWrap; text: root.selected ? qsTr("Reported status: %1").arg(root.selected.status || qsTr("Unknown")) : "" }
+                MText { width: parent.width; wrapMode: Text.WordWrap; text: root.selected ? root.selected.usage : "" }
+                MText { width: parent.width; wrapMode: Text.WordWrap; text: root.selected ? root.selected.cost : "" }
+                Repeater {
+                    model: root.selected ? root.selected.connections : []
+                    MText {
+                        width: details.width; wrapMode: Text.WordWrap
+                        color: modelData.compatible ? M.ink : M.inkMuted
+                        text: (modelData.type || qsTr("Connector")) +
+                              (modelData.powerKw>0 ? " · "+qsTr("%1 kW").arg(modelData.powerKw) : "") +
+                              (modelData.quantity>0 ? " × "+modelData.quantity : "")
+                    }
+                }
+                MText { width: parent.width; wrapMode: Text.WordWrap; variant: "caption"; text: root.selected ? root.selected.dataProvider+" "+root.selected.dataLicense : "" }
+                PrimaryButton { text: qsTr("Use this charging station"); onClicked: if(root.selected) root.placeChosen(root.selected) }
+            }
+        }
+        MText {
+            id: attribution
+            width: parent.width-2*M.spacingM; x: M.spacingM
+            variant: "caption"; wrapMode: Text.WordWrap; color: M.inkMuted
+            text: qsTr("Open Charge Map and its data contributors. Availability is not guaranteed.")
+        }
+    }
+}

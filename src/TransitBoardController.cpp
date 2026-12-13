@@ -5,6 +5,8 @@
 
 TransitBoardController::TransitBoardController(QObject *parent) : QObject(parent)
 {
+    m_serviceRetry.setSingleShot(true);
+    connect(&m_serviceRetry,&QTimer::timeout,this,&TransitBoardController::fetchService);
     m_boardRetry.setSingleShot(true);
     connect(&m_boardRetry,&QTimer::timeout,this,&TransitBoardController::fetchBoard);
     const auto saved = QSettings().value("transit/favouriteStops").toList();
@@ -62,18 +64,35 @@ void TransitBoardController::openService(const QVariantMap &service)
 void TransitBoardController::refreshService()
 {
     if (m_serviceBusy || m_service.isEmpty()) return;
+    m_serviceBusy = true;
+    m_serviceError.clear();
+    emit serviceChanged();
+    fetchService();
+}
+
+void TransitBoardController::fetchService()
+{
+    if (m_service.isEmpty()) return;
     const QString id = m_service.value("tripId").toString();
     const auto url = TransitousClient::tripUrl(id);
     if (url.isEmpty()) {
+        m_serviceBusy = false;
         m_serviceError = tr("Service details are unavailable.");
         emit serviceChanged();
         return;
     }
+    const int wait = m_serviceClient.requestWaitMs();
+    if (wait > 0) {
+        if (wait <= 5000) m_serviceRetry.start(wait+50);
+        else {
+            m_serviceBusy = false;
+            m_serviceError = tr("Service updates temporarily limited. Please try again later.");
+            emit serviceChanged();
+        }
+        return;
+    }
     const auto generation = ++m_serviceGeneration;
-    m_serviceBusy = true;
-    m_serviceError.clear();
-    emit serviceChanged();
-    m_serviceClient.plan(url, [this,generation,id](bool ok, const QJsonObject &json, const QString &error) {
+    m_serviceReply = m_serviceClient.plan(url, [this,generation,id](bool ok, const QJsonObject &json, const QString &error) {
         if (generation != m_serviceGeneration) return;
         m_serviceBusy = false;
         const auto details = ok ? ItineraryParser::parseTransitousTrip(json,id) : QVariantMap();
@@ -86,6 +105,9 @@ void TransitBoardController::refreshService()
 void TransitBoardController::closeService()
 {
     ++m_serviceGeneration;
+    m_serviceRetry.stop();
+    if (m_serviceReply) m_serviceReply->abort();
+    m_serviceReply.clear();
     m_serviceBusy = false;
     m_service.clear();
     m_serviceDetails.clear();

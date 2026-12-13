@@ -126,6 +126,7 @@ QVariantMap TripPlanner::selected() const
 
 void TripPlanner::clear()
 {
+    m_earlierCursor.clear(); m_laterCursor.clear(); m_currentCursor.clear(); m_requestedCursor.clear();
     m_planning = false;
     ++m_generation;
     for (auto &r : m_pending)
@@ -377,6 +378,30 @@ void TripPlanner::requestCar(int gen, int carGen, int round)
         m_pending.append(m_client->post(url, HereUrls::avoidSegmentsBody(avoidSegs), QStringLiteral("route_car_avoid"), done));
 }
 
+void TripPlanner::earlierJourneys()
+{
+    if (earlierJourneysAvailable()) requestJourneyPage(m_earlierCursor);
+}
+void TripPlanner::laterJourneys()
+{
+    if (laterJourneysAvailable()) requestJourneyPage(m_laterCursor);
+}
+void TripPlanner::originalJourneys()
+{
+    requestJourneyPage(QString());
+}
+void TripPlanner::requestJourneyPage(const QString &cursor)
+{
+    if (!m_planning || m_mode != QLatin1String("transit") ||
+        m_settings->transitProvider() != QLatin1String("transitous") ||
+        m_status.value("transit").toString() == QLatin1String("loading")) return;
+    m_requestedCursor=cursor;
+    m_status["transit"]=QStringLiteral("loading");
+    m_errors.remove("transit");
+    emit resultsChanged();
+    request(QStringLiteral("transit"));
+}
+
 void TripPlanner::request(const QString &mode)
 {
     if (mode == QLatin1String("transit") && !m_client->fixtureMode()
@@ -403,14 +428,21 @@ void TripPlanner::request(const QString &mode)
             finish(mode, false, {}, tr("The selected journey time has passed. Choose a new time or leave now."));
             return;
         }
-        const auto url = TransitousClient::planUrl(coordinate(m_from), coordinate(m_to), m_transitTime, m_transitArriveBy, m_transitModes);
-        m_pending.append(m_transitous.plan(url, [this, gen, mode](bool ok, const QJsonObject &json, const QString &err) {
+        const auto url = TransitousClient::planUrl(coordinate(m_from), coordinate(m_to), m_transitTime, m_transitArriveBy, m_transitModes, m_requestedCursor);
+        const QString cursor=m_requestedCursor;
+        m_pending.append(m_transitous.plan(url, [this, gen, mode, cursor](bool ok, const QJsonObject &json, const QString &err) {
             if (gen != m_generation) return;
             auto items = ok ? ItineraryParser::parseTransitous(json) : QVariantList();
             for (int i = 0; i < items.size(); ++i) {
                 auto item = items.at(i).toMap();
                 item["previewOnly"] = !ItineraryParser::transitousGuidanceEligible(item);
                 items[i] = item;
+            }
+            if (ok) {
+                m_currentCursor=cursor;
+                m_earlierCursor=json.value("previousPageCursor").toString();
+                m_laterCursor=json.value("nextPageCursor").toString();
+                if (m_mode==mode) m_index=0;
             }
             finish(mode, ok, items, err);
         }));

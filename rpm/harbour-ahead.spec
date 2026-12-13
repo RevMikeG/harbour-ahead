@@ -186,6 +186,9 @@ echo "PASS: application resource permissions"
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Sun Dec 13 2026 RevMikeG - 1.1.0-1
+- Alpha 1: ordered driving via points and waypoint-preserving rerouting.
+
 * Sat Dec 12 2026 RevMikeG - 1.0.0-1
 - First stable release based on 0.9.6-14.
 - Separate traffic map overlays from incident collection and journey bar markers.

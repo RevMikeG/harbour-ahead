@@ -6,6 +6,7 @@ import "../theme/Fmt.js" as Fmt
 Item {
     id: root
     signal openDetails()
+    signal transitPreferencesRequested()
     signal closed()
     signal editField(string field)
     // The expanded card's map window, in window coordinates. AppRoot frames
@@ -269,6 +270,18 @@ Item {
             results: TripPlanner.results
             status: TripPlanner.status
             onModeSelected: TripPlanner.selectedMode = mode
+        }
+        Item {
+            width:parent.width
+            visible:TripPlanner.selectedMode === "transit" && AppSettings.transitProvider === "transitous"
+            height:visible ? 44*M.dp : 0
+            ListRow {
+                anchors.fill:parent
+                title:qsTr("Transport modes")
+                trailingText:TripPlanner.transitModes.length ? qsTr("Custom") : qsTr("All")
+                showChevron:true
+                onClicked:root.transitPreferencesRequested()
+            }
         }
         Divider { width: parent.width }
     }

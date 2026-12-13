@@ -461,9 +461,6 @@ void Navigator::applyDelayRefresh(bool ok, const QVariantList &items)
 // any faster than car navigation can.
 void Navigator::maybeRerouteWalkLeg(double lat, double lng, qint64 tsMs)
 {
-    // No automatic cross-provider walking request. A native walking endpoint
-    // and manoeuvre mapping are required before enabling this path.
-    if (transitousJourney()) return;
     if (m_rerouteCount >= 15)
         return;
     if (m_lastRerouteMs >= 0 && tsMs - m_lastRerouteMs < 10000)
@@ -475,6 +472,52 @@ void Navigator::maybeRerouteWalkLeg(double lat, double lng, qint64 tsMs)
     m_rerouting = true;
     emit stateChanged();
     emit announce(tr("Recalculating route…"), QStringLiteral("rerouting"));
+
+    if (transitousJourney()) {
+        const int gen = ++m_rerouteGeneration;
+        const int legIndex = m_legIndex;
+        const auto &leg = m_legs[legIndex];
+        const auto url = TransitousClient::walkUrl(QGeoCoordinate(lat, lng),
+                                                   QGeoCoordinate(leg.toLat, leg.toLng));
+        m_transitousNavigation.plan(url, [this, gen, legIndex](bool ok, const QJsonObject &json, const QString &) {
+            if (gen != m_rerouteGeneration || !transitousJourney() ||
+                m_state != QLatin1String("guiding")) return;
+            m_rerouting = false;
+            if (legIndex != m_legIndex || m_transitPhase != QLatin1String("walk")) {
+                emit stateChanged();
+                return;
+            }
+            const auto items = ok ? ItineraryParser::parseTransitousWalking(json) : QVariantList();
+            bool updated = false;
+            for (const auto &item : items) {
+                const auto legs = item.toMap().value("legs").toList();
+                if (legs.size() != 1) continue;
+                const auto map = legs.first().toMap();
+                if (!map.value("geometryAvailable").toBool() ||
+                    !map.value("walkingInstructionsAvailable").toBool()) continue;
+                const auto replacement = parseTransitLeg(map);
+                auto &current = m_legs[legIndex];
+                if (replacement.coords.size() < 2 || replacement.maneuvers.isEmpty() ||
+                    QGeoCoordinate(replacement.toLat, replacement.toLng).distanceTo(
+                        QGeoCoordinate(current.toLat, current.toLng)) > 100) continue;
+                current.coords = replacement.coords;
+                current.cumDist = replacement.cumDist;
+                current.maneuvers = replacement.maneuvers;
+                current.totalLength = replacement.totalLength;
+                loadWalkLegIntoRouteState(current);
+                m_curLegDistanceAlong = 0;
+                updated = true;
+                emit announce(tr("Route updated"), QStringLiteral("rerouted"));
+                emit maneuverChanged();
+                emit transitChanged();
+                break;
+            }
+            if (!updated)
+                emit announce(tr("Unable to update walking directions"), QStringLiteral("stopFailed"));
+            emit stateChanged();
+        });
+        return;
+    }
 
     if (m_requester)
         m_requester(lat, lng, -1);

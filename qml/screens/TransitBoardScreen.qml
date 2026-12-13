@@ -55,6 +55,11 @@ Item {
             width: parent.width; variant: "title"; wrapMode: Text.WordWrap
             text: TransitBoard.selectedStop.name || TransitBoard.selectedStop.title || ""
         }
+        TextButton {
+            text: TransitBoard.selectedFavourite ? qsTr("Remove favourite") : qsTr("Add to favourites")
+            enabled: !!TransitBoard.selectedStop.stopId
+            onClicked: TransitBoard.toggleFavourite(TransitBoard.selectedStop)
+        }
         Row {
             spacing: M.spacingS
             Chip {

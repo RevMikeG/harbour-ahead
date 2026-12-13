@@ -121,7 +121,7 @@ Item {
             if (active) {
                 if (!mapView.hasFreshFix() || mapView.gpsStale ||
                     !(field === "via" ? Navigator.appendDrivingStop(place) : Navigator.changeDrivingDestination(place)))
-                    snackbar.show(qsTr("Stop safely with a reliable GPS fix to change your journey."), "", 4000)
+                    snackbar.show(qsTr("A reliable GPS fix and passenger confirmation when moving are required to change your journey."), "", 4000)
                 else AppSettings.addRecent(place)
             } else root.applyPlannerPlace(field, place)
         }
@@ -319,15 +319,19 @@ Item {
     }
 
     function openJourneyManager() {
-        if (!Navigator.canEditJourney || mapView.gpsStale || !mapView.hasFreshFix()) {
-            snackbar.show(qsTr("Stop safely with a reliable GPS fix to change your journey."), "", 4000)
+        Navigator.clearJourneyPassenger()
+        if (!Navigator.journeyEditAvailable || mapView.gpsStale || !mapView.hasFreshFix()) {
+            snackbar.show(qsTr("A reliable GPS fix and passenger confirmation when moving are required to change your journey."), "", 4000)
             return
         }
         var item = stack.push(Qt.resolvedUrl("screens/JourneyManager.qml"), {
             "gpsReady": Qt.binding(function() { return mapView.hasFreshFix() && !mapView.gpsStale })
         })
         if (!item) return
-        item.closed.connect(function() { stack.pop() })
+        item.closed.connect(function() {
+            Navigator.clearJourneyPassenger()
+            stack.pop()
+        })
         item.choosePlace.connect(function(field) { root.chooseJourneyPlace(field, true) })
     }
 

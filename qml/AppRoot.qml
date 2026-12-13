@@ -226,6 +226,13 @@ Item {
         if (page) page.closed.connect(function() { stack.pop() })
     }
 
+    function openTransitSearch() {
+        var page=stack.push(Qt.resolvedUrl("screens/TransitStopSearch.qml"), {})
+        if (!page) return
+        page.closed.connect(function() { stack.pop() })
+        page.stopChosen.connect(function(stop) { root.openTransitBoard(stop,false) })
+    }
+
     function openTransitBoard(stop, arrivals) {
         TransitBoard.openBoard(stop, arrivals)
         var page=stack.push(Qt.resolvedUrl("screens/TransitBoardScreen.qml"), {})
@@ -794,6 +801,11 @@ Item {
             width: 56 * M.dp; height: width
             iconName: "search"
             onClicked: root.openSearch(false)
+        }
+        RoundIconButton {
+            width: 56 * M.dp; height: width
+            iconName: "train"
+            onClicked: root.openTransitSearch()
         }
         RoundIconButton {
             width: 56 * M.dp; height: width

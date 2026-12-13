@@ -14,7 +14,7 @@
 
 ## Getting started
 
-Install the aarch64 RPM. Existing stable 1.0.0 users can upgrade without resetting preferences. For EV charging, obtain your own Open Charge Map API key and enter it under Settings → EV charging. Charging data is not guaranteed live; verify compatibility and availability before travelling.
+Install the aarch64 RPM (1.1.0-8). Existing stable 1.0.0 users can upgrade without resetting preferences. For EV charging, obtain your own Open Charge Map API key and enter it under Settings → EV charging. Charging data is not guaranteed live; verify compatibility and availability before travelling.
 
 ## Acknowledgements
 
@@ -24,4 +24,4 @@ See the README for service requirements, credits and licences, and the building 
 
 ## Release checks
 
-RC1 passed all 21 reported acceptance checks, including automated tests and Harbour validation. The final stable package must be rebuilt and validated before publication. Publish corresponding application and mapping source and required third-party licence notices with the binary.
+RC1 passed all 21 reported acceptance checks, including automated tests and Harbour validation. The final stable RPM (1.1.0-8) has been validated and approved by the maintainer. The release includes the aarch64 RPM and must be accompanied by corresponding application and mapping source, third-party licence notices and SHA-256 checksums.

@@ -1218,7 +1218,7 @@ QVariantMap motisStop(const QJsonObject &p, const QString &expected,
     const QString iso = local.toString(Qt::ISODate);
     return {{"name", p.value("name").toString()}, {"lat", c.latitude()},
         {"lng", c.longitude()}, {"stopId", p.value("stopId").toString()},
-        {"time", iso}, {"timeText", ItineraryParser::timeText(iso)},
+        {"time", iso}, {"timeText", local.toString("HH:mm")}, {"localDate",local.date().toString(Qt::ISODate)},
         {"timeMs", e.toMSecsSinceEpoch()}, {"expectedMs", e.toMSecsSinceEpoch()},
         {"scheduledMs", s.isValid() ? s.toMSecsSinceEpoch() : qint64(-1)},
         {"scheduledTime", scheduled}, {"realTime", realtime},
@@ -1301,6 +1301,7 @@ static QVariantList parseTransitousJourneys(const QJsonArray &journeys, bool wal
             {"duration", int(total)}, {"baseDuration", int(total)}, {"trafficDelay", 0},
             {"length", length}, {"departureTime", from.value("time")}, {"arrivalTime", to.value("time")},
             {"departureText", from.value("timeText")}, {"arrivalText", to.value("timeText")},
+            {"departureDate",from.value("localDate")},{"arrivalDate",to.value("localDate")},
             {"transfers", qMax(0, boardings-1)}, {"walkDuration", walk}, {"coordinates", coords},
             {"legs", legs}, {"actions", walkingOnly && legs.size() == 1 ? legs.first().toMap().value("actions").toList() : QVariantList()}, {"attributions", attribution},
             {"geometryComplete", completeGeometry}, {"walkingInstructionsComplete", completeWalking}, {"itineraryId", journey.value("id").toString(journey.value("itineraryId").toString())}});
@@ -1435,6 +1436,8 @@ QVariantMap ItineraryParser::parseTransitousTrip(const QJsonObject &root, const 
                 }
                 const bool live = leg.value("realTime").toBool() && expected.isValid() &&
                     place.value(kind + "TimestampReason").toString() != QLatin1String("NO_RT_DATA");
+                const auto shown=live ? expected : scheduled.isValid() ? scheduled : expected;
+                stop[kind+"Date"]=shown.isValid() ? (zone.isValid() ? shown.toTimeZone(zone) : shown.toLocalTime()).date().toString(Qt::ISODate) : QString();
                 stop[kind + "Scheduled"] = clock(scheduled);
                 stop[kind + "Expected"] = live ? clock(expected) : QString();
                 stop[kind + "Text"] = clock(live ? expected : scheduled.isValid() ? scheduled : expected);
@@ -1493,6 +1496,7 @@ QVariantList ItineraryParser::parseTransitousBoard(const QJsonObject &root, bool
             {"lineColor", event.value("routeColor").toString()}, {"lineTextColor", event.value("routeTextColor").toString()},
             {"scheduledText", clock(scheduled)}, {"expectedText", live ? clock(expected) : QString()},
             {"timeText", clock(shown)}, {"timeMs", shown.toMSecsSinceEpoch()},
+            {"localDate",(zone.isValid() ? shown.toTimeZone(zone) : shown.toLocalTime()).date().toString(Qt::ISODate)},
             {"realTime", live}, {"cancelled", cancelled}, {"delayKnown", delayKnown},
             {"delaySeconds", delay}, {"status", status},
             {"platform", place.value("track").toString(place.value("scheduledTrack").toString())},

@@ -33,7 +33,7 @@ QUrl TransitousClient::planUrl(const QGeoCoordinate &from, const QGeoCoordinate 
     q.addQueryItem("detailedTransfers", "true");
     q.addQueryItem("useRoutedTransfers", "true");
     q.addQueryItem("joinInterlinedLegs", "false");
-    const QStringList allowed{"RAIL","BUS","COACH","TRAM","SUBWAY","METRO","FERRY","AIRPLANE","FUNICULAR","CABLE_CAR","AERIAL_LIFT","OTHER"};
+    const QStringList allowed{"RAIL","BUS","COACH","TRAM","SUBWAY","SUBURBAN","FERRY","AIRPLANE","FUNICULAR","CABLE_CAR","AERIAL_LIFT","OTHER"};
     QStringList modes;
     for (const auto &mode : transitModes) {
         if (!allowed.contains(mode)) return {};

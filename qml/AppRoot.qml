@@ -30,6 +30,16 @@ Item {
 
     property bool planningActive: false
     property var planningDetails: null
+    property bool routeMapPreview: false
+    function closeRouteMapPreview() { root.routeMapPreview=false }
+    function openRouteMapPreview() {
+        var it=TripPlanner.selected
+        if (!root.planningActive || !it.coordinates || it.coordinates.length<2) return
+        root.routeMapPreview=true
+        mapView.setFollowMe(false,false)
+        mapView.showRoutes([it],0)
+        mapView.fitInRect(it.coordinates,0, M.topInset+88*M.dp,root.width,Math.max(80*M.dp,root.height-M.topInset-190*M.dp))
+    }
 
     function meAsPlace() {
         if (mapView.hasFreshFix() || AppTools.fixtures || AppTools.devScreen !== "") {
@@ -67,6 +77,7 @@ Item {
         if (toPending) TripPlanner.to = live
         // An open details page must not start an itinerary being replaced.
         if (root.planningDetails && stack._stack[stack._stack.length - 1] === root.planningDetails) {
+            root.closeRouteMapPreview()
             root.planningDetails = null
             stack.pop()
         }
@@ -460,6 +471,7 @@ Item {
         if (item) {
             root.planningDetails = item
             item.closed.connect(function() { root.planningDetails = null; stack.pop() })
+            item.previewRequested.connect(root.openRouteMapPreview)
             item.startNavigation.connect(function() { root.startNavigation(false) })
         }
     }
@@ -513,6 +525,7 @@ Item {
             TripPlanner.resultsChanged.connect(conn)
             return
         }
+        root.closeRouteMapPreview()
         root.planningActive = false
         root.planningDetails = null
         root.navItinerary = itin
@@ -789,7 +802,7 @@ Item {
         onUsableFixReceived: root.refreshPlanningLocation()
         onMapClicked: if (!root.mapSelectionCallback) root.mapTappedDuringNav(coordinate)
         onMapLongPressed: {
-            if (root.mapSelectionCallback || root.serviceMapPreview) return
+            if (root.mapSelectionCallback || root.serviceMapPreview || root.routeMapPreview) return
             if (root.mapTappedDuringNav(coordinate))
                 return
             if (root.navItem && Navigator.mode !== "car") return
@@ -832,8 +845,8 @@ Item {
 
     Connections {
         target: TripPlanner
-        onResultsChanged: root.updateRoutePreview()
-        onSelectionChanged: root.updateRoutePreview()
+        onResultsChanged: { root.closeRouteMapPreview(); root.updateRoutePreview() }
+        onSelectionChanged: { root.closeRouteMapPreview(); root.updateRoutePreview() }
     }
 
     MapControls {
@@ -883,11 +896,46 @@ Item {
 
     ScreenStack {
         id: stack
-        visible: !root.mapSelectionCallback && !root.serviceMapPreview
+        visible: !root.mapSelectionCallback && !root.serviceMapPreview && !root.routeMapPreview
         z: 30
         panelWidth: root.mapLeftInset
     }
 
+    Card {
+        visible: root.routeMapPreview
+        z: 35
+        anchors.top:parent.top; anchors.left:parent.left; anchors.right:parent.right
+        anchors.margins:M.spacingM
+        anchors.topMargin:M.topInset+M.spacingM
+        height:64*M.dp
+        Row {
+            anchors.fill:parent; anchors.margins:M.spacingS; spacing:M.spacingS
+            RoundIconButton {
+                anchors.verticalCenter:parent.verticalCenter
+                iconName:"arrow_back"
+                onClicked: { root.closeRouteMapPreview(); root.updateRoutePreview() }
+            }
+            MText {
+                anchors.verticalCenter:parent.verticalCenter
+                width:parent.width-64*M.dp
+                variant:"subtitle"; text:qsTr("Route preview")
+            }
+        }
+    }
+    Card {
+        visible:root.routeMapPreview
+        z:35
+        anchors.bottom:parent.bottom; anchors.left:parent.left; anchors.right:parent.right
+        anchors.margins:M.spacingM
+        height:72*M.dp
+        PrimaryButton {
+            anchors.centerIn:parent
+            text:TripPlanner.selected.previewOnly ? qsTr("Preview only") : root.provisional(TripPlanner.from) || root.provisional(TripPlanner.to) ? qsTr("Waiting for GPS") : qsTr("Start navigation")
+            enabled:!TripPlanner.selected.previewOnly && !root.provisional(TripPlanner.from) && !root.provisional(TripPlanner.to)
+            iconName:"navigation"
+            onClicked:root.startNavigation(false)
+        }
+    }
     Card {
         visible: root.serviceMapPreview
         z: 35

@@ -431,7 +431,7 @@ void TripPlanner::finish(const QString &mode, bool ok, const QVariantList &items
     for (const auto &v : items) {
         auto it=v.toMap();
         if (mode == QLatin1String("car") && !m_vias.isEmpty()) {
-            if (it.value("stopOffsets").toList().size() != m_vias.size()) continue;
+            if (!ItineraryParser::matchesVias(it,m_vias)) continue;
             it["vias"]=m_vias;
         }
         accepted.append(it);

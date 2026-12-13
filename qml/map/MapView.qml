@@ -97,6 +97,49 @@ Item {
     property real _showHeading: 0
     property real _lastTickMs: 0
 
+    signal chargingStationClicked(var station)
+    property bool chargingMapAllowed: false
+    property var lastChargingCenter: null
+    property double lastChargingRequest: 0
+    function refreshChargingMap(force) {
+        if (!AppSettings.chargingLayer || !chargingMapAllowed || !AppSettings.chargingApiKey.length
+                || AppTools.fixtures || AppTools.devScreen !== "" || !mapLoader.item
+                || mapLoader.item.zoomLevel < 11) {
+            if (lastChargingCenter || ChargingMap.busy || ChargingMap.stations.length) ChargingMap.clear()
+            lastChargingCenter=null
+            lastChargingRequest=0
+            if (mapLoader.item) mapLoader.item.clearChargingStations()
+            return
+        }
+        var c=selectionCenter()
+        if (!c || !c.isValid) return
+        var t=new Date().getTime()
+        if (!force && (ChargingMap.busy || t-lastChargingRequest<30000)) return
+        if (!force && lastChargingCenter && c.distanceTo(lastChargingCenter)<4000 && t-lastChargingRequest<300000) return
+        lastChargingCenter=c
+        lastChargingRequest=t
+        ChargingMap.search(AppSettings.chargingApiKey,c.latitude,c.longitude,15,
+            AppSettings.chargingConnector>0 ? [AppSettings.chargingConnector] : [],
+            AppSettings.chargingMinPower,0)
+    }
+    onChargingMapAllowedChanged: refreshChargingMap(true)
+    Timer {
+        interval: 5000; repeat: true
+        running: AppSettings.chargingLayer && root.chargingMapAllowed
+        onTriggered: root.refreshChargingMap(false)
+    }
+    Connections {
+        target: AppSettings
+        onChargingChanged: root.refreshChargingMap(true)
+    }
+    Connections {
+        target: ChargingMap
+        onChanged: if (mapLoader.item) {
+            if (AppSettings.chargingLayer && root.chargingMapAllowed)
+                mapLoader.item.setChargingStations(ChargingMap.stations)
+            else mapLoader.item.clearChargingStations()
+        }
+    }
     signal mapClicked(var coordinate)
     signal mapLongPressed(var coordinate)
     signal followInterrupted()
@@ -753,6 +796,7 @@ Item {
         Connections {
             target: mapLoader.item
             ignoreUnknownSignals: true
+            onChargingStationClicked: root.chargingStationClicked(station)
             onMapClicked: root.mapClicked(coordinate)
             onMapLongPressed: root.mapLongPressed(coordinate)
             onFollowInterrupted: root.followInterrupted()

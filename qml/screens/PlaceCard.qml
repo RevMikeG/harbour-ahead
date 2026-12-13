@@ -14,6 +14,7 @@ Item {
     signal journeyPointChosen(string field, var place)
     signal directionsClicked(var place)
     signal closed()
+    signal chargingDetailsRequested(var station)
 
     RoundIconButton {
         anchors.left: parent.left
@@ -56,6 +57,15 @@ Item {
                 variant: "caption"
                 color: M.inkMuted
                 text: Fmt.distance(root.place.distance || 0, AppSettings.units)
+            }
+
+            ListRow {
+                visible: !!root.place.ocmId
+                height: visible ? 64*M.dp : 0
+                title: qsTr("Charging station details")
+                subtitle: (root.place.operator || "") + (root.place.maxPowerKw > 0 ? " · " + qsTr("%1 kW").arg(root.place.maxPowerKw) : "")
+                showChevron: true
+                onClicked: root.chargingDetailsRequested(root.place)
             }
 
             Item { width: 1; height: M.spacingXs }

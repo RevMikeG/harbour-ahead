@@ -151,11 +151,11 @@ Item {
                                 text: qsTr("Via %1: %2").arg(index + 1).arg(modelData.title || qsTr("Intermediate stop"))
                             }
                             RoundIconButton {
-                                iconName: "arrow_upward"; enabled: index > 0
+                                iconName: "expand_less"; enabled: index > 0
                                 onClicked: TripPlanner.moveVia(index, index - 1)
                             }
                             RoundIconButton {
-                                iconName: "arrow_downward"; enabled: index + 1 < TripPlanner.vias.length
+                                iconName: "expand_more"; enabled: index + 1 < TripPlanner.vias.length
                                 onClicked: TripPlanner.moveVia(index, index + 1)
                             }
                             RoundIconButton {

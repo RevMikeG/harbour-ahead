@@ -10,6 +10,18 @@ Ahead is an independent, native navigation and multimodal journey planner for Sa
 
 ## Features
 
+### New in Ahead 1.1
+
+- Plan driving journeys with up to five intermediate stops, using saved places, search or a point selected on the map.
+- Add, skip, remove or reorder stops and change the destination during a journey.
+- Find EV charging stations nearby, near your destination or along your route, with connector, power and network filters.
+- Preview the additional driving time and distance before adding a charging stop.
+- Switch the charging map layer on independently of traffic.
+- Navigate Settings using expandable sections, with only one open at a time.
+- Passenger confirmation protects journey editing while moving; unanswered prompts close after ten seconds.
+
+### Other features
+
 - Driving, walking, cycling and public transport journey planning.
 - Turn-by-turn navigation with automatic off-route recalculation and offline spoken guidance.
 - OpenFreeMap vector maps, optional HERE raster maps and independent selection of driving routing provider.
@@ -34,8 +46,9 @@ Ahead 0.9.4 and later target 64-bit ARM Sailfish OS devices. The mapping engine 
 1. Enable installation of untrusted software in Sailfish OS Settings.
 2. Open the downloaded RPM and install it.
 3. Launch Ahead and review the service terms.
-4. Open **Menu → Settings** and enter your HERE API key.
+4. Open **Menu → Settings → Routing and API keys** and enter your HERE API key.
 5. Optionally enter a TomTom API key and select TomTom as the driving route provider.
+6. For charging station discovery, enter your own Open Charge Map API key under **Settings → EV charging**.
 
 Existing users can install updates over their current version. If an optional development fixtures package is installed, remove it or upgrade it alongside the main RPM.
 
@@ -51,12 +64,15 @@ The map background and driving route provider can be selected independently.
 | Place and address search | HERE |
 | Walking and cycling | HERE |
 | Public transport | HERE |
+| EV charging locations | Open Charge Map and its data contributors |
 | Downloadable speed limits and camera data | Ahead road-data packs, derived from OpenStreetMap via Geofabrik |
 
 ### API keys
 
 - **HERE:** Obtain your own key from the [HERE developer portal](https://developer.here.com/). HERE is used for search, walking, cycling, public transport and optional driving, traffic and raster maps.
 - **TomTom (optional):** Obtain a key from the [TomTom developer portal](https://developer.tomtom.com/) with access to the Routing API and, for traffic overlays, the Traffic API.
+
+- **Open Charge Map (optional):** Register for your own API key at [Open Charge Map](https://openchargemap.org/).
 
 OpenFreeMap vector maps do not require an API key. Selecting TomTom for driving does not remove the need for HERE for other services.
 
@@ -68,11 +84,15 @@ Select your preferred language in **Settings**: System language, English (UK), E
 
 The language selection controls the interface, routing requests and bundled PicoTTS voice. Both English variants share the British English interface. Unsupported system languages fall back to British English. Speech synthesis works offline and does not require a system text-to-speech service. Map labels and provider-supplied text depend on their sources.
 
+## EV charging
+
+Open **Settings → EV charging** to save your key and choose a preferred connector and minimum power. Enable the charging overlay from Map appearance or Settings. Zoom in to see nearby charging stations. Tap a marker for station details, or choose charging stations in place search or the journey planner. Along-route searches cover a limited corridor and distance; results are not exhaustive. Detour previews estimate additional driving time and distance, excluding charging time. Reported availability is not a live guarantee; verify connector compatibility, access, pricing and availability before travelling. Station details identify the original data provider and applicable licence. Ahead requests openly licensed records only.
+
 ## Navigation and road alerts
 
 Ahead supports traffic-aware driving routes, automatic recalculation, and optional proactive traffic checks. Faster-route suggestions can be disabled, offered for confirmation or accepted automatically. When enabled, proactive checks may generate up to 12 additional routing requests per hour.
 
-Download speed-limit and camera data for supported areas through **Settings → Speed limits & camera data**. Ahead publishes its own [European road-data packs](https://github.com/RevMikeG/harbour-ahead/releases/tag/signpacks), currently covering 47 European regions. The packs are derived from Geofabrik OpenStreetMap extracts, with automated rebuilds scheduled for the first day of each month. Once downloaded, the data is available offline.
+Download speed-limit and camera data for supported areas through **Settings → Warnings while driving → Speed limits & camera data**. Ahead publishes its own [European road-data packs](https://github.com/RevMikeG/harbour-ahead/releases/tag/signpacks), currently covering 47 European regions. The packs are derived from Geofabrik OpenStreetMap extracts, with automated rebuilds scheduled for the first day of each month. Once downloaded, the data is available offline.
 
 Opening the road-data settings checks the published country index and displays available updates where detected. Existing users upgrading to 0.9.5 should re-download their road-data packs to ensure they have the latest data.
 
@@ -182,18 +202,18 @@ Retain provider attribution and comply with each dataset's terms. The software l
 
 ## Connectivity and privacy
 
-Ahead requires audio permission solely for spoken navigation instructions and audible alerts. Sailfish OS describes this permission as allowing both playback and recording, but Ahead does not use the microphone or record audio.
+Ahead uses audio permission for spoken navigation, audible alerts and optional custom voice warnings. The microphone is used when you explicitly record a custom warning in Settings.
 
 Ahead is primarily an online navigation application. Map tiles, place search and route calculation normally require internet access. Offline voice guidance and downloaded road-alert data remain available without connectivity. Guidance on an existing route can continue with a usable GPS fix, but new routes require a connection.
 
-Depending on the selected services, location, search terms, route endpoints and API credentials are sent to the relevant providers. Review their privacy policies and keep API keys private.
+Depending on the selected services, location, search terms, route endpoints, charging-search coordinates and API credentials are sent to the relevant providers. Review their privacy policies and keep API keys private.
 
 ## Roadmap
 
 | Version | What's coming |
 | --- | --- |
 | **1.0** | First stable release. |
-| **1.1** | More flexible journeys with multiple stops, the freedom to change plans along the way, and easier discovery of EV charging stations. |
+| **1.1 (current)** | More flexible journeys with multiple stops, the freedom to change plans along the way, and easier discovery of EV charging stations. |
 | **1.2** | Better public transport planning, with more journey choices and up-to-date departure information where available. |
 | **1.3** | Easier discovery of places to eat, shop and visit, with map-based search results and opening-hours filters. |
 | **1.4** | Greater freedom to travel without an internet connection, with downloadable maps, offline search and navigation. |
@@ -215,6 +235,7 @@ Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver
 - Vector maps: [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 - Map palette inspiration: [Pure Maps HERE Vector](https://github.com/RevMikeG/pure-maps-here-vector).
 - HERE services: © HERE, subject to [terms](https://legal.here.com/en-gb/terms) and [privacy policy](https://legal.here.com/en-gb/privacy).
+- Charging locations: [Open Charge Map](https://openchargemap.org/) and its data contributors, under the individual data-provider licences shown in station details; see [terms](https://openchargemap.org/about/terms).
 - TomTom services: © TomTom, subject to [developer terms](https://developer.tomtom.com/terms-and-conditions).
 - Map rendering: [Mapbox GL QML](https://github.com/rinigus/mapbox-gl-qml) and QMapLibre (MapLibre GL Native). Corresponding mapping source archives accompany the ARM64 release RPMs.
 - Offline speech: PicoTTS, Apache 2.0; upstream notices are in `third_party/picotts/`.
@@ -223,4 +244,4 @@ Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver
 
 Ahead is licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) and [COPYRIGHT](COPYRIGHT). Third-party components, services and data remain subject to their respective licences and terms.
 
-Ahead is independent and is not affiliated with HERE, TomTom or OpenFreeMap.
+Ahead is independent and is not affiliated with HERE, TomTom, OpenFreeMap or Open Charge Map.

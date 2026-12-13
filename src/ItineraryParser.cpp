@@ -9,6 +9,7 @@
 #include <cmath>
 
 #include <QDateTime>
+#include <QTimeZone>
 #include <QGeoCoordinate>
 #include <QJsonArray>
 #include <QRegularExpression>
@@ -1025,6 +1026,151 @@ QVariantList ItineraryParser::parseTransit(const QJsonObject &root)
         it[QStringLiteral("actions")] = QVariantList();
         it[QStringLiteral("attributions")] = attributions;
         out.append(it);
+    }
+    return out;
+}
+
+
+namespace {
+// MOTIS v6 uses Google encoded polylines with six decimal places.
+QVariantList motisGeometry(const QJsonObject &geometry)
+{
+    const QString points = geometry.value("points").toString();
+    const int precision = geometry.value("precision").toInt(6);
+    if (precision != 6 || points.size() > 2000000) return {};
+    int pos = 0;
+    qint64 lat = 0, lon = 0;
+    auto read = [&points, &pos](qint64 &delta) {
+        quint64 value = 0;
+        for (int shift = 0; shift <= 30 && pos < points.size(); shift += 5) {
+            const int c = points.at(pos++).unicode() - 63;
+            if (c < 0 || c > 63) return false;
+            value |= quint64(c & 31) << shift;
+            if (!(c & 32)) {
+                delta = (value & 1) ? -qint64((value >> 1) + 1) : qint64(value >> 1);
+                return true;
+            }
+        }
+        return false;
+    };
+    QVariantList coords;
+    while (pos < points.size()) {
+        qint64 dy, dx;
+        if (!read(dy) || !read(dx)) return {};
+        lat += dy; lon += dx;
+        const QGeoCoordinate c(lat / 1e6, lon / 1e6);
+        if (!c.isValid() || coords.size() >= 100000) return {};
+        coords.append(QVariant::fromValue(c));
+    }
+    return coords;
+}
+
+QString motisMode(const QString &mode)
+{
+    if (mode == "WALK" || mode == "FOOT") return "pedestrian";
+    if (mode == "BUS" || mode == "COACH") return "bus";
+    if (mode == "TRAM") return "lightRail";
+    if (mode == "SUBWAY") return "subway";
+    if (mode == "SUBURBAN") return "regionalTrain";
+    if (mode == "RAIL" || mode == "REGIONAL_RAIL" || mode == "REGIONAL_FAST_RAIL"
+        || mode == "LONG_DISTANCE" || mode == "HIGHSPEED_RAIL" || mode == "NIGHT_RAIL")
+        return "train";
+    if (mode == "FERRY") return "ferry";
+    return QString();
+}
+
+QVariantMap motisStop(const QJsonObject &p, const QString &expected,
+                     const QString &scheduled, bool realtime)
+{
+    if (!p.value("lat").isDouble() || !p.value("lon").isDouble()) return {};
+    const QGeoCoordinate c(p.value("lat").toDouble(), p.value("lon").toDouble());
+    const auto e = QDateTime::fromString(expected, Qt::ISODate);
+    const auto s = QDateTime::fromString(scheduled, Qt::ISODate);
+    if (!c.isValid() || !e.isValid()) return {};
+    QDateTime local = e;
+    const QTimeZone zone(p.value("tz").toString().toUtf8());
+    if (zone.isValid()) local = e.toTimeZone(zone);
+    const QString iso = local.toString(Qt::ISODate);
+    return {{"name", p.value("name").toString()}, {"lat", c.latitude()},
+        {"lng", c.longitude()}, {"stopId", p.value("stopId").toString()},
+        {"time", iso}, {"timeText", ItineraryParser::timeText(iso)},
+        {"timeMs", e.toMSecsSinceEpoch()}, {"expectedMs", e.toMSecsSinceEpoch()},
+        {"scheduledMs", s.isValid() ? s.toMSecsSinceEpoch() : qint64(-1)},
+        {"scheduledTime", scheduled}, {"realTime", realtime},
+        {"delay", realtime && s.isValid() ? int(s.secsTo(e)) : -1},
+        {"platform", p.value("track").toString(p.value("scheduledTrack").toString())},
+        {"scheduledPlatform", p.value("scheduledTrack").toString()}};
+}
+}
+
+QVariantList ItineraryParser::parseTransitous(const QJsonObject &root)
+{
+    QVariantList out;
+    for (const auto &value : root.value("itineraries").toArray()) {
+        const auto journey = value.toObject();
+        QVariantList legs, coords;
+        int rides = 0, walk = 0, length = 0;
+        bool valid = true, completeGeometry = true;
+        qint64 previousEnd = -1;
+        for (const auto &lv : journey.value("legs").toArray()) {
+            const auto l = lv.toObject();
+            const QString mode = motisMode(l.value("mode").toString());
+            if (mode.isEmpty() || l.value("cancelled").toBool()) { valid = false; break; }
+            const bool walking = mode == "pedestrian";
+            const bool realtime = !walking && l.value("realTime").toBool();
+            const auto from = motisStop(l.value("from").toObject(), l.value("startTime").toString(),
+                                       l.value("scheduledStartTime").toString(), realtime);
+            const auto to = motisStop(l.value("to").toObject(), l.value("endTime").toString(),
+                                     l.value("scheduledEndTime").toString(), realtime);
+            if (from.isEmpty() || to.isEmpty()) { valid = false; break; }
+            const qint64 start = from.value("expectedMs").toLongLong();
+            const qint64 end = to.value("expectedMs").toLongLong();
+            if (end < start || (previousEnd >= 0 && start < previousEnd) ||
+                end - start > 7LL * 86400000) { valid = false; break; }
+            previousEnd = end;
+            const int duration = int((end - start) / 1000);
+            const auto geometry = motisGeometry(l.value("legGeometry").toObject());
+            if (geometry.size() < 2) completeGeometry = false;
+            coords.append(geometry);
+            double distance = 0;
+            for (int i = 1; i < geometry.size(); ++i)
+                distance += geometry.at(i-1).value<QGeoCoordinate>().distanceTo(geometry.at(i).value<QGeoCoordinate>());
+            const int metres = qMax(0, l.value("distance").toInt(int(distance)));
+            QVariantList stops;
+            for (const auto &sv : l.value("intermediateStops").toArray()) {
+                const auto p = sv.toObject();
+                const auto stop = motisStop(p, p.value("departure").toString(p.value("arrival").toString()),
+                    p.value("scheduledDeparture").toString(p.value("scheduledArrival").toString()), realtime);
+                if (!stop.isEmpty()) stops.append(stop);
+            }
+            QString line = l.value("displayName").toString();
+            if (line.isEmpty()) line = l.value("routeShortName").toString();
+            if (line.isEmpty()) line = l.value("routeLongName").toString();
+            QVariantMap leg{{"type", walking ? "pedestrian" : "transit"},
+                {"transportMode", mode}, {"lineName", line}, {"headsign", l.value("headsign").toString()},
+                {"lineColor", l.value("routeColor").toString()}, {"lineTextColor", l.value("routeTextColor").toString()},
+                {"agency", l.value("agencyName").toString()}, {"tripId", l.value("tripId").toString()},
+                {"realTime", realtime}, {"from", from}, {"to", to}, {"duration", duration},
+                {"length", metres}, {"coordinates", geometry}, {"stops", stops}, {"actions", QVariantList()},
+                {"geometryAvailable", geometry.size() >= 2}};
+            legs.append(leg);
+            if (walking) walk += duration; else ++rides;
+            length += metres;
+        }
+        if (!valid || legs.isEmpty() || !rides) continue;
+        const auto from = legs.first().toMap().value("from").toMap();
+        const auto to = legs.last().toMap().value("to").toMap();
+        const qint64 total = (to.value("expectedMs").toLongLong() - from.value("expectedMs").toLongLong()) / 1000;
+        if (total < 0 || total > 7LL * 86400) continue;
+        QVariantList attribution{QVariantMap{{"text", "Transitous / OpenStreetMap contributors"},
+            {"href", "https://transitous.org/sources/"}, {"type", "data"}}};
+        out.append(QVariantMap{{"provider", "transitous"}, {"mode", "transit"},
+            {"duration", int(total)}, {"baseDuration", int(total)}, {"trafficDelay", 0},
+            {"length", length}, {"departureTime", from.value("time")}, {"arrivalTime", to.value("time")},
+            {"departureText", from.value("timeText")}, {"arrivalText", to.value("timeText")},
+            {"transfers", rides-1}, {"walkDuration", walk}, {"coordinates", coords},
+            {"legs", legs}, {"actions", QVariantList()}, {"attributions", attribution},
+            {"geometryComplete", completeGeometry}, {"itineraryId", journey.value("itineraryId").toString()}});
     }
     return out;
 }

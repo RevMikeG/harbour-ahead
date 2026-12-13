@@ -178,12 +178,35 @@ void TransitBoardController::openBoard(const QVariantMap &stop, bool arrivals)
     m_rows.clear();
     m_updatedText.clear();
     m_boardUpdatedMs = 0;
+    m_pageCursor.clear(); m_requestedCursor.clear();
+    m_previousCursor.clear(); m_nextCursor.clear();
     refreshBoard();
 }
 
 void TransitBoardController::refreshBoard()
 {
+    requestPage(m_pageCursor);
+}
+
+void TransitBoardController::earlierBoard()
+{
+    if (!m_previousCursor.isEmpty()) requestPage(m_previousCursor);
+}
+
+void TransitBoardController::laterBoard()
+{
+    if (!m_nextCursor.isEmpty()) requestPage(m_nextCursor);
+}
+
+void TransitBoardController::currentBoard()
+{
+    requestPage(QString());
+}
+
+void TransitBoardController::requestPage(const QString &cursor)
+{
     if (m_boardBusy || m_stop.isEmpty()) return;
+    m_requestedCursor = cursor;
     m_boardBusy = true;
     m_boardError.clear();
     emit boardChanged();
@@ -202,7 +225,7 @@ void TransitBoardController::setBoardForeground(bool foreground)
 
 void TransitBoardController::refreshBoardIfStale()
 {
-    if (m_boardForeground && !m_boardBusy && !m_stop.isEmpty() &&
+    if (m_boardForeground && currentPage() && !m_boardBusy && !m_stop.isEmpty() &&
         (m_boardUpdatedMs == 0 || QDateTime::currentMSecsSinceEpoch()-m_boardUpdatedMs >= 60000))
         refreshBoard();
 }
@@ -210,7 +233,7 @@ void TransitBoardController::refreshBoardIfStale()
 void TransitBoardController::fetchBoard()
 {
     if (m_stop.isEmpty()) return;
-    const auto url = TransitousClient::boardUrl(m_stop.value("stopId").toString(), m_arrivals);
+    const auto url = TransitousClient::boardUrl(m_stop.value("stopId").toString(), m_arrivals,20,m_requestedCursor);
     if (url.isEmpty()) { m_boardBusy = false; emit boardChanged(); return; }
     const int wait = m_boardClient.requestWaitMs();
     if (wait > 0) {
@@ -225,11 +248,15 @@ void TransitBoardController::fetchBoard()
     }
     const auto generation = ++m_boardGeneration;
     const bool arrivals = m_arrivals;
-    m_boardReply = m_boardClient.plan(url, [this,generation,arrivals](bool ok, const QJsonObject &json, const QString &error) {
+    const QString cursor = m_requestedCursor;
+    m_boardReply = m_boardClient.plan(url, [this,generation,arrivals,cursor](bool ok, const QJsonObject &json, const QString &error) {
         if (generation != m_boardGeneration) return;
         m_boardBusy = false;
         if (ok) {
             m_rows = ItineraryParser::parseTransitousBoard(json, arrivals);
+            m_pageCursor = cursor;
+            m_previousCursor = json.value("previousPageCursor").toString();
+            m_nextCursor = json.value("nextPageCursor").toString();
             m_updatedText = QDateTime::currentDateTime().toString("HH:mm");
             m_boardUpdatedMs = QDateTime::currentMSecsSinceEpoch();
         }
@@ -249,6 +276,8 @@ void TransitBoardController::closeBoard()
     m_boardUpdatedMs = 0;
     m_boardBusy = false;
     m_stop.clear();
+    m_pageCursor.clear(); m_requestedCursor.clear();
+    m_previousCursor.clear(); m_nextCursor.clear();
     emit favouritesChanged();
     m_rows.clear();
     m_boardError.clear();

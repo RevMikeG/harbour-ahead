@@ -1376,7 +1376,8 @@ QVariantMap ItineraryParser::parseTransitousTrip(const QJsonObject &root, const 
         const auto leg = value.toObject();
         const QString mode = motisMode(leg.value("mode").toString());
         if (mode.isEmpty() || mode == QLatin1String("pedestrian")) continue;
-        if (leg.value("tripId").toString() == tripId) matched = true;
+        if (leg.value("tripId").toString() != tripId) continue;
+        matched = true;
         if (result.isEmpty()) {
             result["agency"] = leg.value("agencyName").toString();
             result["lineName"] = leg.value("routeShortName").toString();

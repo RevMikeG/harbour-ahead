@@ -47,6 +47,32 @@ Item {
             onClicked: AppSettings.traffic = !AppSettings.traffic
         }
 
+        ListRow {
+            width: parent.width
+            iconName: "bolt"
+            title: qsTr("EV charging map layer")
+            showDivider: false
+            SwitchM {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.rightMargin: M.spacingM
+                checked: AppSettings.chargingLayer
+                onToggled: AppSettings.chargingLayer = checked
+            }
+            onClicked: AppSettings.chargingLayer = !AppSettings.chargingLayer
+        }
+        MText {
+            x: M.spacingM
+            width: parent.width - 2 * M.spacingM
+            variant: "caption"
+            color: M.inkMuted
+            wrapMode: Text.WordWrap
+            visible: AppSettings.chargingLayer
+            text: AppSettings.chargingApiKey.length === 0 ?
+                qsTr("Add your Open Charge Map API key in Settings.") :
+                qsTr("Zoom in to see charging stations.")
+        }
+
         Item { width: 1; height: M.spacingM }
         Divider { width: parent.width }
 

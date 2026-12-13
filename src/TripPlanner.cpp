@@ -23,6 +23,16 @@ QVector<HereUrls::LatLng> navVias(const QVariantList &places)
     return out;
 }
 
+const QStringList kTransitModes{"RAIL","BUS","COACH","TRAM","SUBWAY","METRO","FERRY","AIRPLANE","FUNICULAR","CABLE_CAR","AERIAL_LIFT","OTHER"};
+
+QStringList normalizeTransitModes(const QStringList &modes)
+{
+    QStringList normalized;
+    for (const auto &mode : kTransitModes)
+        if (modes.contains(mode)) normalized.append(mode);
+    return normalized;
+}
+
 const QStringList kModes = {QStringLiteral("car"), QStringLiteral("transit"),
                             QStringLiteral("pedestrian"), QStringLiteral("bicycle")};
 
@@ -31,6 +41,7 @@ const QStringList kModes = {QStringLiteral("car"), QStringLiteral("transit"),
 TripPlanner::TripPlanner(AppSettings *settings, HereClient *client, QObject *parent)
     : QObject(parent), m_settings(settings), m_client(client)
 {
+    m_transitModes = normalizeTransitModes(m_settings->transitModes());
     connect(m_settings, &AppSettings::transitProviderChanged, this, [this]() {
         // Discard in-flight and cached planner results; never send the old provider's
         // reply to the newly selected provider. Replan only on an explicit action.
@@ -74,13 +85,11 @@ void TripPlanner::resetTransitTime()
 
 void TripPlanner::setTransitModes(const QStringList &modes)
 {
-    const QStringList allowed{"RAIL","BUS","COACH","TRAM","SUBWAY","METRO","FERRY","AIRPLANE","FUNICULAR","CABLE_CAR","AERIAL_LIFT","OTHER"};
-    QStringList normalized;
-    for (const auto &mode : allowed)
-        if (modes.contains(mode)) normalized.append(mode);
+    const QStringList normalized = normalizeTransitModes(modes);
     if (!modes.isEmpty() && normalized.isEmpty()) return;
     if (normalized == m_transitModes) return;
     m_transitModes = normalized;
+    m_settings->setTransitModes(normalized);
     emit transitModesChanged();
     if (m_planning && m_mode == QLatin1String("transit") &&
         m_settings->transitProvider() == QLatin1String("transitous")) plan();

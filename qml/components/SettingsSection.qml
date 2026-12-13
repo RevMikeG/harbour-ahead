@@ -12,6 +12,7 @@ Column {
     signal toggleRequested()
 
     spacing: 0
+    data: [
     Silica.BackgroundItem {
         width: root.width
         height: Math.max(Silica.Theme.itemSizeMedium, heading.implicitHeight + 2 * Silica.Theme.paddingMedium)
@@ -44,17 +45,18 @@ Column {
             color: Silica.Theme.secondaryColor
         }
     }
-    Rectangle {
+    , Rectangle {
         width: root.width
         height: 1
         color: Silica.Theme.secondaryColor
         opacity: 0.15
     }
-    Column {
+    , Column {
         id: body
         width: root.width
         visible: root.expanded
         enabled: root.expanded
         spacing: Silica.Theme.paddingMedium
     }
+    ]
 }

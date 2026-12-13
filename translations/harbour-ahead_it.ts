@@ -687,6 +687,10 @@
         <source>Release Candidate 1</source>
         <translation>Release Candidate 1</translation>
     </message>
+    <message>
+        <source>Charging information is supplied by Open Charge Map and its data contributors. Reported status may not reflect live availability. Check access and compatibility before travelling.</source>
+        <translation>Le informazioni di ricarica provengono da Open Charge Map e dai suoi fornitori di dati. Lo stato segnalato potrebbe non riflettere la disponibilità in tempo reale. Verifica accesso e compatibilità prima di partire.</translation>
+    </message>
 </context>
 <context>
     <name>FirstRunTerms</name>

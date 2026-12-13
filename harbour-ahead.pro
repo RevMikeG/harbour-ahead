@@ -19,6 +19,7 @@ SOURCES += \
     src/HereUrls.cpp \
     src/FlexiblePolyline.cpp \
     src/ItineraryParser.cpp \
+    src/TransitBoardController.cpp \
     src/TransitousClient.cpp \
     src/TripPlanner.cpp \
     src/SearchController.cpp \
@@ -43,6 +44,7 @@ HEADERS += \
     src/HereUrls.h \
     src/FlexiblePolyline.h \
     src/ItineraryParser.h \
+    src/TransitBoardController.h \
     src/TransitousClient.h \
     src/TripPlanner.h \
     src/SearchController.h \

@@ -15,6 +15,9 @@ class HereClient;
 class TripPlanner : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(bool earlierJourneysAvailable READ earlierJourneysAvailable NOTIFY resultsChanged)
+    Q_PROPERTY(bool laterJourneysAvailable READ laterJourneysAvailable NOTIFY resultsChanged)
+    Q_PROPERTY(bool browsingJourneys READ browsingJourneys NOTIFY resultsChanged)
     Q_PROPERTY(bool transitTimeSet READ transitTimeSet NOTIFY transitTimeChanged)
     Q_PROPERTY(QDateTime transitTime READ transitTime NOTIFY transitTimeChanged)
     Q_PROPERTY(bool transitArriveBy READ transitArriveBy NOTIFY transitTimeChanged)
@@ -35,6 +38,12 @@ class TripPlanner : public QObject
 public:
     TripPlanner(AppSettings *settings, HereClient *client, QObject *parent = nullptr);
 
+    bool earlierJourneysAvailable() const { return !m_earlierCursor.isEmpty(); }
+    bool laterJourneysAvailable() const { return !m_laterCursor.isEmpty(); }
+    bool browsingJourneys() const { return !m_currentCursor.isEmpty(); }
+    Q_INVOKABLE void earlierJourneys();
+    Q_INVOKABLE void laterJourneys();
+    Q_INVOKABLE void originalJourneys();
     bool transitTimeSet() const { return m_transitTime.isValid(); }
     QDateTime transitTime() const { return m_transitTime; }
     bool transitArriveBy() const { return m_transitArriveBy; }
@@ -89,6 +98,8 @@ private:
     void bicyclePartDone(int gen, const QString &variant, bool ok, const QVariantList &items, const QString &error);
     void finish(const QString &mode, bool ok, const QVariantList &items, const QString &error);
 
+    void requestJourneyPage(const QString &cursor);
+    QString m_earlierCursor, m_laterCursor, m_currentCursor, m_requestedCursor;
     QDateTime m_transitTime;
     bool m_transitArriveBy = false;
     QStringList m_transitModes;

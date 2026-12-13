@@ -52,6 +52,18 @@ QUrl TransitousClient::walkUrl(const QGeoCoordinate &from, const QGeoCoordinate 
     return url;
 }
 
+QUrl TransitousClient::stopSearchUrl(const QString &text)
+{
+    const QString term = text.trimmed();
+    if (term.size() < 2 || term.size() > 120) return {};
+    QUrl url("https://api.transitous.org/api/v1/geocode");
+    QUrlQuery query;
+    query.addQueryItem("text", term);
+    query.addQueryItem("type", "STOP");
+    url.setQuery(query);
+    return url;
+}
+
 QUrl TransitousClient::stopsUrl(const QGeoCoordinate &minimum, const QGeoCoordinate &maximum)
 {
     if (!minimum.isValid() || !maximum.isValid() ||
@@ -111,7 +123,8 @@ QPointer<QNetworkReply> TransitousClient::plan(const QUrl &url, Callback callbac
         (url.path() != QLatin1String("/api/v6/plan") &&
          url.path() != QLatin1String("/api/v6/refresh-itinerary") &&
          url.path() != QLatin1String("/api/v6/stoptimes") &&
-         url.path() != QLatin1String("/api/v6/map/stops")) ||
+         url.path() != QLatin1String("/api/v6/map/stops") &&
+         url.path() != QLatin1String("/api/v1/geocode")) ||
         !url.userInfo().isEmpty() || url.port(-1) != -1)
         return fail(tr("Invalid public transport request."));
 
@@ -120,7 +133,8 @@ QPointer<QNetworkReply> TransitousClient::plan(const QUrl &url, Callback callbac
         if (now - it.value().stamp >= kCacheMs) it = m_cache.erase(it);
         else ++it;
     }
-    const bool stops = url.path() == QLatin1String("/api/v6/map/stops");
+    const bool stops = url.path() == QLatin1String("/api/v6/map/stops") ||
+                       url.path() == QLatin1String("/api/v1/geocode");
     const bool board = url.path() == QLatin1String("/api/v6/stoptimes");
     const bool refresh = url.path() == QLatin1String("/api/v6/refresh-itinerary");
     const auto cached = m_cache.constFind(url);

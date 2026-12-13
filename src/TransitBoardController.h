@@ -9,6 +9,9 @@
 class TransitBoardController : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(bool hasEarlier READ hasEarlier NOTIFY boardChanged)
+    Q_PROPERTY(bool hasLater READ hasLater NOTIFY boardChanged)
+    Q_PROPERTY(bool currentPage READ currentPage NOTIFY boardChanged)
     Q_PROPERTY(QVariantList favouriteStops READ favouriteStops NOTIFY favouritesChanged)
     Q_PROPERTY(bool selectedFavourite READ selectedFavourite NOTIFY favouritesChanged)
     Q_PROPERTY(QVariantMap service READ service NOTIFY serviceChanged)
@@ -57,6 +60,12 @@ public:
     Q_INVOKABLE void clearStops();
     Q_INVOKABLE void openBoard(const QVariantMap &stop, bool arrivals = false);
     Q_INVOKABLE void refreshBoard();
+    Q_INVOKABLE void earlierBoard();
+    Q_INVOKABLE void laterBoard();
+    Q_INVOKABLE void currentBoard();
+    bool hasEarlier() const { return !m_previousCursor.isEmpty(); }
+    bool hasLater() const { return !m_nextCursor.isEmpty(); }
+    bool currentPage() const { return m_pageCursor.isEmpty(); }
     Q_INVOKABLE void setBoardForeground(bool foreground);
     Q_INVOKABLE void refreshBoardIfStale();
     Q_INVOKABLE void closeBoard();
@@ -87,6 +96,8 @@ private:
     bool m_boardForeground = false;
     qint64 m_boardUpdatedMs = 0;
     void fetchBoard();
+    void requestPage(const QString &cursor);
+    QString m_pageCursor, m_requestedCursor, m_previousCursor, m_nextCursor;
     QVariantList m_stops, m_rows;
     QVariantMap m_stop;
     QString m_stopsError, m_boardError, m_updatedText;

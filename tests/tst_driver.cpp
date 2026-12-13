@@ -3708,6 +3708,11 @@ void TstDriver::transitous_requestContracts()
     QVERIFY(!page.hasQueryItem("direction"));
     QCOMPARE(QUrlQuery(TransitousClient::boardUrl("station")).queryItemValue("direction"),QStringLiteral("LATER"));
     QVERIFY(TransitousClient::boardUrl("station",false,20,QString(8193,'x')).isEmpty());
+    const QUrlQuery journeyPage(TransitousClient::planUrl(a,b,future,true,QStringList{"RAIL","SUBURBAN"},cursor));
+    QCOMPARE(journeyPage.queryItemValue("pageCursor"),cursor);
+    QCOMPARE(journeyPage.queryItemValue("transitModes"),QStringLiteral("RAIL,SUBURBAN"));
+    QCOMPARE(journeyPage.queryItemValue("arriveBy"),QStringLiteral("true"));
+    QVERIFY(TransitousClient::planUrl(a,b,future,false,QStringList(),QString(8193,'x')).isEmpty());
     const QUrlQuery walk(TransitousClient::walkUrl(a,b));
     QCOMPARE(walk.queryItemValue("directModes"),QStringLiteral("WALK"));
     const QUrl refresh = TransitousClient::refreshUrl("id-123");

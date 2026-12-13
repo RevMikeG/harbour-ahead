@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QSettings>
+#include <QStringList>
 #include <QTimer>
 #include <QUrl>
 #include <QGeoCoordinate>
@@ -61,6 +62,8 @@ public:
 
     QString tomtomApiKey() const;
     void setTomtomApiKey(const QString &key);
+    QStringList transitModes() const;
+    void setTransitModes(const QStringList &modes);
     QString transitProvider() const;
     void setTransitProvider(const QString &provider);
     QString drivingProvider() const;

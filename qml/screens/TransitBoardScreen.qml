@@ -125,12 +125,17 @@ Item {
             id: serviceRow
             property var service: modelData
             width: services.width
-            height: details.height + 2*M.spacingM + 1
+            height: Math.max(details.height,times.height) + 2*M.spacingM + 1
             Column {
                 id: times
                 x: M.spacingM; y: M.spacingM
                 width: 76*M.dp
                 spacing: M.spacingXs
+                MText {
+                    width: parent.width; variant: "caption"; color: M.inkMuted
+                    visible: !!serviceRow.service.localDate
+                    text: serviceRow.service.localDate ? Qt.formatDate(new Date(serviceRow.service.localDate+"T12:00:00"),"ddd d MMM") : ""
+                }
                 MText {
                     width: parent.width; variant: "title"
                     text: serviceRow.service.scheduledText || serviceRow.service.timeText || "—"

@@ -14,6 +14,7 @@ Item {
     property real zoomLevel: 2
     property bool ready: false
 
+    signal transitStopClicked(var stop)
     signal chargingStationClicked(var station)
     signal mapClicked(var coordinate)
     signal mapLongPressed(var coordinate)
@@ -685,6 +686,50 @@ Item {
         }
     }
 
+    property var _transitMarkers: ({})
+    function clearTransitStops() {
+        for (var id in _transitMarkers) {
+            map.removeLocationTracking("pt-marker-"+id)
+            _transitMarkers[id].destroy()
+        }
+        _transitMarkers = ({})
+    }
+    function setTransitStops(items) {
+        clearTransitStops()
+        for (var i=0; i<items.length; i++) {
+            var stop=items[i], id=String(i)
+            var marker=transitMarkerComponent.createObject(root, {"stop":stop})
+            if (!marker) continue
+            _transitMarkers[id]=marker
+            map.trackLocation("pt-marker-"+id, QtPositioning.coordinate(stop.lat,stop.lng))
+        }
+    }
+    Component {
+        id: transitMarkerComponent
+        Rectangle {
+            id: ptMarker
+            property var stop: null
+            property var modes: stop ? (stop.modes || []) : []
+            property bool rail: modes.indexOf("train") >= 0 || modes.indexOf("regionalTrain") >= 0
+            width: 30*M.dp; height: width
+            radius: width/2
+            color: rail ? "#225c9b" : "#6450a1"
+            border.color: "white"; border.width: 2*M.dp
+            visible: false; z: 6
+            Text {
+                anchors.centerIn: parent
+                text: ptMarker.rail ? "🚆" : ptMarker.modes.indexOf("ferry") >= 0 ? "⛴" :
+                    ptMarker.modes.indexOf("lightRail") >= 0 ? "🚊" :
+                    ptMarker.modes.indexOf("subway") >= 0 ? "Ⓜ" : "🚌"
+                color: "white"; font.pixelSize: 16*M.dp
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: if (ptMarker.stop) root.transitStopClicked(ptMarker.stop)
+            }
+        }
+    }
+
     // --- Pins --------------------------------------------------------
     property var _pinItems: ({})
 
@@ -750,6 +795,13 @@ Item {
                     smItem.visible=visible
                     smItem.x=pixel.x-smItem.width/2
                     smItem.y=pixel.y-smItem.height/2
+                }
+            } else if (id.indexOf("pt-marker-") === 0) {
+                var pt=root._transitMarkers[id.substring(10)]
+                if (pt) {
+                    pt.visible=visible
+                    pt.x=pixel.x-pt.width/2
+                    pt.y=pixel.y-pt.height/2
                 }
             } else if (id.indexOf("ev-marker-") === 0) {
                 var ev=root._chargingMarkers[id.substring(10)]

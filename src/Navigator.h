@@ -180,6 +180,9 @@ public:
     // reroute counter/limit with car/walk/bike rerouting, but has no cooldown
     // since it's only ever user-triggered (the "Find next connection" button).
     Q_INVOKABLE void replanTransit();
+    Q_INVOKABLE void confirmTransitBoarding();
+    Q_PROPERTY(QVariantList activeTransitLegs READ activeTransitLegs NOTIFY transitChanged)
+    QVariantList activeTransitLegs() const { return m_itinerary.value("legs").toList(); }
     Q_PROPERTY(QVariantList transitAlternatives READ transitAlternatives NOTIFY transitChanged)
     QVariantList transitAlternatives() const { return m_transitAlternatives; }
     Q_INVOKABLE void dismissTransitAlternatives();

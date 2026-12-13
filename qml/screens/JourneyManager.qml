@@ -5,12 +5,14 @@ import "../components"
 Item {
     id: root
     property bool gpsReady: false
-    readonly property bool editable: gpsReady && Navigator.canEditJourney
-        && Navigator.currentSpeed >= 0 && Navigator.currentSpeed < 1
+    readonly property bool editable: gpsReady && Navigator.canEditJourney && !Navigator.rerouting && Navigator.state === "guiding"
+    readonly property bool needsPassenger: gpsReady && Navigator.journeyEditAvailable && !Navigator.canEditJourney && !Navigator.rerouting
+    onGpsReadyChanged: if (!gpsReady) Navigator.clearJourneyPassenger()
+    Component.onDestruction: Navigator.clearJourneyPassenger()
     signal closed()
     signal choosePlace(string field)
     function report(ok) {
-        if (!ok) feedback.text = qsTr("Journey unchanged. Stop safely and try again.")
+        if (!ok) feedback.text = qsTr("Journey unchanged. Check your GPS fix and passenger confirmation.")
         else feedback.text = ""
     }
 
@@ -62,24 +64,48 @@ Item {
             MText {
                 width: parent.width
                 wrapMode: Text.WordWrap
-                visible: !root.editable
+                visible: !root.editable && !root.needsPassenger
                 text: Navigator.rerouting ? qsTr("Updating your journey…") :
-                      qsTr("Stop safely with a reliable GPS fix to change your journey.")
+                      qsTr("A reliable GPS fix is required to change your journey.")
                 color: M.inkMuted
             }
+            Column {
+                width: parent.width
+                spacing: M.spacingS
+                visible: root.needsPassenger
+                MText {
+                    width: parent.width
+                    variant: "title"
+                    text: qsTr("Are you a passenger?")
+                }
+                MText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: qsTr("For your safety, only a passenger should make changes to the journey while the vehicle is moving.")
+                }
+                PrimaryButton {
+                    text: qsTr("Yes, I am a passenger")
+                    onClicked: root.report(Navigator.confirmJourneyPassenger())
+                }
+                TextButton {
+                    text: qsTr("Cancel")
+                    onClicked: root.closed()
+                }
+            }
             MText {
+                visible: root.editable || Navigator.rerouting
                 width: parent.width
                 variant: "subtitle"
                 text: qsTr("Remaining stops")
             }
             MText {
-                visible: Navigator.stopCount === 0
+                visible: !root.needsPassenger && Navigator.stopCount === 0
                 width: parent.width
                 text: qsTr("No intermediate stops")
                 color: M.inkMuted
             }
             Repeater {
-                model: Navigator.stops
+                model: root.needsPassenger ? [] : Navigator.stops
                 delegate: Item {
                     id: stopRow
                     property int stopIndex: index
@@ -133,7 +159,7 @@ Item {
             ListRow {
                 iconName: "close"
                 title: qsTr("Skip next stop")
-                visible: Navigator.stopCount > 0
+                visible: !root.needsPassenger && Navigator.stopCount > 0
                 height: visible ? 52 * M.dp : 0
                 enabled: root.editable
                 opacity: enabled ? 1 : 0.35
@@ -142,6 +168,8 @@ Item {
             ListRow {
                 iconName: "place"
                 title: qsTr("Add via point")
+                visible: !root.needsPassenger
+                height: visible ? 52 * M.dp : 0
                 enabled: root.editable && Navigator.stopCount < 5
                 opacity: enabled ? 1 : 0.35
                 onClicked: root.choosePlace("via")
@@ -149,6 +177,8 @@ Item {
             ListRow {
                 iconName: "place"
                 title: qsTr("Final destination")
+                visible: !root.needsPassenger
+                height: visible ? 64 * M.dp : 0
                 subtitle: Navigator.destination.title || qsTr("Destination")
                 showChevron: true
                 enabled: root.editable
@@ -157,6 +187,7 @@ Item {
             }
             PrimaryButton {
                 text: qsTr("Return to navigation")
+                visible: !root.needsPassenger
                 onClicked: root.closed()
             }
         }

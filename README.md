@@ -210,10 +210,9 @@ Depending on the selected services, location, search terms, route endpoints, cha
 
 ## Roadmap
 
-| Version | What's coming |
+| Version | Release and planned improvements |
 | --- | --- |
-| **1.0** | First stable release. |
-| **1.1 (current)** | More flexible journeys with multiple stops, the freedom to change plans along the way, and easier discovery of EV charging stations. |
+| **1.1 (stable)** | Multiple stops, active journey editing, EV charging discovery and a redesigned Settings page. |
 | **1.2** | Better public transport planning, with more journey choices and up-to-date departure information where available. |
 | **1.3** | Easier discovery of places to eat, shop and visit, with map-based search results and opening-hours filters. |
 | **1.4** | Greater freedom to travel without an internet connection, with downloadable maps, offline search and navigation. |

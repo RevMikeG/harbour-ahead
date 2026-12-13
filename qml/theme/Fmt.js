@@ -193,21 +193,43 @@ function countryName(code) {
     return COUNTRIES[code] || code;
 }
 
-// Shared colours for the selected route and its journey timeline.
+// Shared operator colours and mode-specific fallbacks for maps and badges.
+function transitServiceColor(leg) {
+    leg = leg || {};
+    var mode = leg.transportMode || "";
+    if (leg.type === "pedestrian" || mode === "pedestrian") return "#687783";
+    var supplied = String(leg.lineColor || "").replace(/^#/, "").toUpperCase();
+    if (/^[0-9A-F]{6}$/.test(supplied) && supplied !== "FFFFFF" && supplied !== "000000") {
+        // Avoid almost-white route lines that disappear into the map outline.
+        var r=parseInt(supplied.slice(0,2),16), g=parseInt(supplied.slice(2,4),16), b=parseInt(supplied.slice(4,6),16);
+        if (Math.min(r,g,b)<225) return "#"+supplied;
+    }
+    switch (mode) {
+    case "highSpeedTrain": case "intercityTrain": case "regionalTrain":
+    case "cityTrain": case "railShuttle": return "#0072B2";
+    case "bus": case "busRapid": return "#00856A";
+    case "lightRail": return "#B65A00";
+    case "subway": return "#7952A3";
+    case "ferry": return "#087F91";
+    default: return "#526A88";
+    }
+}
+
 function transitLegColors(legs) {
-    var palette = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#6A51A3", "#B8860B"];
-    var result = [], rideIndex = 0, previous = "";
-    for (var i = 0; i < legs.length; ++i) {
-        var leg = legs[i];
-        var color = "#687783";
-        if (leg.type !== "pedestrian") {
-            var supplied = String(leg.lineColor || "").replace(/^#/, "");
-            color = /^[0-9a-fA-F]{6}$/.test(supplied) ? "#" + supplied.toUpperCase() : "";
-            if (!color || color === "#FFFFFF" || color === "#000000" || color === previous)
-                color = palette[rideIndex % palette.length];
-            if (color === previous) color = palette[(rideIndex + 1) % palette.length];
-            previous = color;
-            ++rideIndex;
+    var palette=["#0072B2","#D55E00","#00856A","#A34B84","#6A51A3","#9A6800"];
+    var result=[], previous="", previousTrip="";
+    for (var i=0;i<legs.length;++i) {
+        var leg=legs[i], color=transitServiceColor(leg);
+        if (leg.type!=="pedestrian") {
+            var sameVehicle=!!leg.stayOnVehicle || (!!leg.tripId && leg.tripId===previousTrip);
+            if (sameVehicle && previous) color=previous;
+            else if (color===previous) {
+                for (var j=0;j<palette.length;++j) {
+                    if (palette[j]!==previous) { color=palette[j]; break; }
+                }
+            }
+            previous=color;
+            previousTrip=leg.tripId || "";
         }
         result.push(color);
     }

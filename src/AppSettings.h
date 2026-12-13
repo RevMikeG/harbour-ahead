@@ -13,6 +13,10 @@ class AppSettings : public QObject
     Q_OBJECT
     Q_PROPERTY(QString tomtomApiKey READ tomtomApiKey WRITE setTomtomApiKey NOTIFY tomtomApiKeyChanged)
     Q_PROPERTY(QString drivingProvider READ drivingProvider WRITE setDrivingProvider NOTIFY drivingProviderChanged)
+    Q_PROPERTY(QString chargingApiKey READ chargingApiKey WRITE setChargingApiKey NOTIFY chargingChanged)
+    Q_PROPERTY(bool chargingLayer READ chargingLayer WRITE setChargingLayer NOTIFY chargingChanged)
+    Q_PROPERTY(int chargingConnector READ chargingConnector WRITE setChargingConnector NOTIFY chargingChanged)
+    Q_PROPERTY(int chargingMinPower READ chargingMinPower WRITE setChargingMinPower NOTIFY chargingChanged)
     Q_PROPERTY(QString hereApiKey READ hereApiKey WRITE setHereApiKey NOTIFY hereApiKeyChanged)
     Q_PROPERTY(bool hasHereKey READ hasHereKey NOTIFY hereApiKeyChanged)
     Q_PROPERTY(QString mapProvider READ mapProvider WRITE setMapProvider NOTIFY mapProviderChanged)
@@ -57,6 +61,14 @@ public:
     void setTomtomApiKey(const QString &key);
     QString drivingProvider() const;
     void setDrivingProvider(const QString &provider);
+    QString chargingApiKey() const;
+    void setChargingApiKey(const QString &key);
+    bool chargingLayer() const;
+    void setChargingLayer(bool on);
+    int chargingConnector() const;
+    void setChargingConnector(int id);
+    int chargingMinPower() const;
+    void setChargingMinPower(int kw);
     QString hereApiKey() const;
     void setHereApiKey(const QString &key);
     bool hasHereKey() const { return !hereApiKey().isEmpty(); }
@@ -140,6 +152,7 @@ public:
 signals:
     void tomtomApiKeyChanged();
     void drivingProviderChanged();
+    void chargingChanged();
     void hereApiKeyChanged();
     void mapProviderChanged();
     void mapLabelsChanged();

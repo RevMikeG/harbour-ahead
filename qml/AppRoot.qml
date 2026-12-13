@@ -236,8 +236,18 @@ Item {
     function openTransitBoard(stop, arrivals) {
         TransitBoard.openBoard(stop, arrivals)
         var page=stack.push(Qt.resolvedUrl("screens/TransitBoardScreen.qml"), {})
-        if (page) page.closed.connect(function() { TransitBoard.closeBoard(); stack.pop() })
-        else TransitBoard.closeBoard()
+        if (page) {
+            page.closed.connect(function() { TransitBoard.closeBoard(); stack.pop() })
+            page.serviceChosen.connect(root.openTransitService)
+        } else TransitBoard.closeBoard()
+    }
+
+    function openTransitService(service) {
+        if (!service || !service.tripId) return
+        TransitBoard.openService(service)
+        var page=stack.push(Qt.resolvedUrl("screens/TransitServiceScreen.qml"), {})
+        if (page) page.closed.connect(function() { TransitBoard.closeService(); stack.pop() })
+        else TransitBoard.closeService()
     }
 
     function openTransitMarker(stop) {

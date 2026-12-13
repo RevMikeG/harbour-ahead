@@ -13,6 +13,7 @@ Item {
     width: panelWidth > 0 ? panelWidth : parent.width
     property int depth: 0
     property var _stack: []
+    property int revision: 0
 
     function push(url, props) {
         var comp = Qt.createComponent(url)
@@ -21,12 +22,14 @@ Item {
             return null
         }
         var item = comp.createObject(root, props || {})
+        if (!item) { console.warn("ScreenStack: failed to instantiate", url); return null }
         // Bound, so a resized window (split screen, rotation) re-flows live.
         item.width = Qt.binding(function() { return root.width })
         item.height = Qt.binding(function() { return root.height })
         item.x = root.width
         item.z = _stack.length
         _stack.push(item)
+        root.revision += 1
         root.depth = _stack.length
         pushAnim.stop()
         pushAnim.target = item
@@ -39,6 +42,7 @@ Item {
     function pop() {
         if (_stack.length === 0) return
         var item = _stack.pop()
+        root.revision += 1
         root.depth = _stack.length
         popAnim.stop()
         popAnim.item = item
@@ -55,6 +59,7 @@ Item {
             var item = _stack.pop()
             item.destroy()
         }
+        root.revision += 1
         root.depth = 0
     }
 

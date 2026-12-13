@@ -1345,6 +1345,77 @@ QVariantList ItineraryParser::parseTransitousStops(const QJsonObject &root)
     return stops;
 }
 
+QVariantMap ItineraryParser::parseTransitousTrip(const QJsonObject &root, const QString &tripId)
+{
+    if (tripId.isEmpty()) return {};
+    QVariantList stops, segments;
+    QVariantMap result;
+    bool matched = false;
+    for (const auto &value : root.value("legs").toArray()) {
+        const auto leg = value.toObject();
+        const QString mode = motisMode(leg.value("mode").toString());
+        if (mode.isEmpty() || mode == QLatin1String("pedestrian")) continue;
+        if (leg.value("tripId").toString() == tripId) matched = true;
+        if (result.isEmpty()) {
+            result["agency"] = leg.value("agencyName").toString();
+            result["lineName"] = leg.value("routeShortName").toString();
+            result["transportMode"] = mode;
+            result["origin"] = leg.value("from").toObject().value("name").toString();
+        }
+        result["destination"] = leg.value("to").toObject().value("name").toString();
+        QJsonArray places;
+        places.append(leg.value("from"));
+        for (const auto &p : leg.value("intermediateStops").toArray()) places.append(p);
+        places.append(leg.value("to"));
+        const bool legCancelled = leg.value("cancelled").toBool();
+        for (int i = 0; i < places.size(); ++i) {
+            const auto place = places.at(i).toObject();
+            const QString id = place.value("stopId").toString();
+            const QString name = place.value("name").toString();
+            if (id.isEmpty() || name.isEmpty()) continue;
+            const QTimeZone zone(place.value("tz").toString().toUtf8());
+            auto clock = [&zone](const QDateTime &t) -> QString {
+                if (!t.isValid()) return {};
+                return (zone.isValid() ? t.toTimeZone(zone) : t.toLocalTime()).toString("HH:mm");
+            };
+            QVariantMap stop{{"stopId",id},{"name",name},{"tripId",leg.value("tripId").toString()},
+                {"cancelled",legCancelled || place.value("cancelled").toBool()},
+                {"pickupAllowed",place.value("pickupType").toString() != QLatin1String("NOT_ALLOWED")},
+                {"dropoffAllowed",place.value("dropoffType").toString() != QLatin1String("NOT_ALLOWED")},
+                {"platform",place.value("track").toString(place.value("scheduledTrack").toString())}};
+            for (const QString &kind : {QString("arrival"),QString("departure")}) {
+                const QString scheduledKey = kind == QLatin1String("arrival") ? "scheduledArrival" : "scheduledDeparture";
+                auto scheduled = QDateTime::fromString(place.value(scheduledKey).toString(),Qt::ISODate);
+                auto expected = QDateTime::fromString(place.value(kind).toString(),Qt::ISODate);
+                if (kind == QLatin1String("departure") && i == 0) {
+                    if (!scheduled.isValid()) scheduled = QDateTime::fromString(leg.value("scheduledStartTime").toString(),Qt::ISODate);
+                    if (!expected.isValid()) expected = QDateTime::fromString(leg.value("startTime").toString(),Qt::ISODate);
+                }
+                if (kind == QLatin1String("arrival") && i == places.size()-1) {
+                    if (!scheduled.isValid()) scheduled = QDateTime::fromString(leg.value("scheduledEndTime").toString(),Qt::ISODate);
+                    if (!expected.isValid()) expected = QDateTime::fromString(leg.value("endTime").toString(),Qt::ISODate);
+                }
+                const bool live = leg.value("realTime").toBool() && expected.isValid() &&
+                    place.value(kind + "TimestampReason").toString() != QLatin1String("NO_RT_DATA");
+                stop[kind + "Scheduled"] = clock(scheduled);
+                stop[kind + "Expected"] = live ? clock(expected) : QString();
+                stop[kind + "Text"] = clock(live ? expected : scheduled.isValid() ? scheduled : expected);
+                stop[kind + "Live"] = live;
+            }
+            if (stops.size() >= 2000) return {};
+            stops.append(stop);
+        }
+        const auto coordinates = motisGeometry(leg.value("legGeometry").toObject());
+        segments.append(QVariantMap{{"coordinates",coordinates},{"transportMode",mode},
+            {"lineColor",leg.value("routeColor").toString()}});
+    }
+    if (!matched || stops.isEmpty()) return {};
+    result["tripId"] = tripId;
+    result["stops"] = stops;
+    result["segments"] = segments;
+    return result;
+}
+
 QVariantList ItineraryParser::parseTransitousBoard(const QJsonObject &root, bool arrivals)
 {
     QVariantList rows;

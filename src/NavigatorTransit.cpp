@@ -665,6 +665,46 @@ void Navigator::dismissTransitAlternatives()
     emit transitChanged();
 }
 
+void Navigator::acceptTransitAlternative(int index)
+{
+    if (!transitousJourney() || m_state != QLatin1String("guiding") ||
+        m_rerouting || !m_hasTransitFix || index < 0 || index >= m_transitAlternatives.size()) return;
+    if (m_transitAlternativesAt < 0 || now() - m_transitAlternativesAt > 60000 ||
+        NavGeo::metersBetween(m_lastTransitLat, m_lastTransitLng,
+                              m_transitAlternativeLat, m_transitAlternativeLng) > 100) {
+        dismissTransitAlternatives();
+        emit announce(tr("Connection offer expired. Search again."), QStringLiteral("stopFailed"));
+        return;
+    }
+    auto item = m_transitAlternatives.at(index).toMap();
+    const auto legs = item.value("legs").toList();
+    if (legs.isEmpty() || !item.value("geometryComplete").toBool() ||
+        !item.value("walkingInstructionsComplete").toBool()) return;
+    for (const auto &v : legs) {
+        const auto leg = v.toMap();
+        if (leg.value("type").toString() != QLatin1String("transit")) continue;
+        if (leg.value("from").toMap().value("expectedMs").toLongLong() <= now()) {
+            dismissTransitAlternatives();
+            emit announce(tr("Connection offer expired. Search again."), QStringLiteral("stopFailed"));
+            return;
+        }
+        break;
+    }
+    item.remove("previewOnly");
+    ++m_rerouteGeneration;
+    ++m_transitRefreshGeneration;
+    const int count = m_rerouteCount;
+    rebuildTransitFromItinerary(item);
+    m_rerouteCount = count;
+    m_state = QStringLiteral("guiding");
+    m_tickTimer.start();
+    emit rerouted(item);
+    emit announce(tr("Route updated"), QStringLiteral("rerouted"));
+    emit maneuverChanged();
+    emit transitChanged();
+    emit stateChanged();
+}
+
 void Navigator::replanTransitous()
 {
     if (m_mode != QLatin1String("transit") || m_state != QLatin1String("guiding")
@@ -685,7 +725,7 @@ void Navigator::replanTransitous()
     emit transitChanged();
     const int requestedLeg = m_legIndex;
     m_transitousNavigation.plan(TransitousClient::planUrl(origin, destination),
-        [this, gen, requestedLeg](bool ok, const QJsonObject &json, const QString &) {
+        [this, gen, requestedLeg, origin](bool ok, const QJsonObject &json, const QString &) {
             if (gen != m_rerouteGeneration || !transitousJourney() ||
                 m_state != QLatin1String("guiding")) return;
             m_rerouting = false;
@@ -700,6 +740,9 @@ void Navigator::replanTransitous()
                 item["previewOnly"] = true;
                 m_transitAlternatives.append(item);
             }
+            m_transitAlternativesAt = now();
+            m_transitAlternativeLat = origin.latitude();
+            m_transitAlternativeLng = origin.longitude();
             if (m_transitAlternatives.isEmpty())
                 emit announce(tr("No usable replacement journey found."), QStringLiteral("stopFailed"));
             else

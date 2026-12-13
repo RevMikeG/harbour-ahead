@@ -171,6 +171,81 @@ Item {
 
     property var _trafficIds: []
 
+    property var _journeyStopMarkers: ({})
+    function clearJourneyStops() {
+        for (var id in _journeyStopMarkers) {
+            map.removeLocationTracking("journey-stop-"+id)
+            _journeyStopMarkers[id].destroy()
+        }
+        _journeyStopMarkers=({})
+    }
+    function setJourneyStops(legs, colors) {
+        clearJourneyStops()
+        var points=[]
+        function add(stop, boarding, color) {
+            if (!stop || typeof stop.lat!=="number" || typeof stop.lng!=="number") return
+            var coord=QtPositioning.coordinate(stop.lat,stop.lng)
+            if (!coord.isValid) return
+            for (var k=0;k<points.length;k++) {
+                var p=points[k]
+                if (p.coordinate.distanceTo(coord)<20) {
+                    p.boarding=p.boarding || boarding
+                    p.alighting=p.alighting || !boarding
+                    if (boarding) p.color=color
+                    return
+                }
+            }
+            points.push({coordinate:coord,boarding:boarding,alighting:!boarding,color:color})
+        }
+        for (var i=0;i<legs.length;i++) {
+            var leg=legs[i]
+            if (leg.type!=="transit") continue
+            var prev=i>0 ? legs[i-1] : null
+            var next=i+1<legs.length ? legs[i+1] : null
+            var throughFrom=prev && prev.type==="transit" && (leg.stayOnVehicle || (leg.tripId && leg.tripId===prev.tripId))
+            var throughTo=next && next.type==="transit" && (next.stayOnVehicle || (leg.tripId && leg.tripId===next.tripId))
+            if (!throughFrom) add(leg.from,true,colors[i])
+            if (!throughTo) add(leg.to,false,colors[i])
+        }
+        for (var j=0;j<points.length;j++) {
+            var point=points[j], id=String(j)
+            var marker=journeyStopComponent.createObject(root,{
+                "markerColor":point.color,
+                "boarding":point.boarding,
+                "alighting":point.alighting
+            })
+            if (!marker) continue
+            _journeyStopMarkers[id]=marker
+            map.trackLocation("journey-stop-"+id,point.coordinate)
+        }
+    }
+    Component {
+        id: journeyStopComponent
+        Rectangle {
+            id: journeyStop
+            property color markerColor: "#0072B2"
+            property bool boarding: false
+            property bool alighting: false
+            width: (boarding && alighting ? 24 : 18)*M.dp
+            height: width
+            radius: width/2
+            color: "#ffffff"
+            border.color: markerColor
+            border.width: 2*M.dp
+            visible: false
+            z: 7
+            Rectangle {
+                anchors.centerIn: parent
+                width: (journeyStop.boarding && journeyStop.alighting ? 12 : 8)*M.dp
+                height: width
+                radius: width/2
+                color: journeyStop.boarding ? journeyStop.markerColor : "#ffffff"
+                border.color: journeyStop.markerColor
+                border.width: 2*M.dp
+            }
+        }
+    }
+
     property var _serviceRouteIds: []
     property var _serviceStopMarkers: ({})
     function clearServiceStops() {
@@ -238,6 +313,7 @@ Item {
         return all
     }
     function clearRoutes() {
+        clearJourneyStops()
         for (var t = 0; t < _trafficIds.length; t++) {
             map.removeLayer(_trafficIds[t])
             map.removeSource(_trafficIds[t])
@@ -863,6 +939,13 @@ Item {
                     smItem.visible=visible
                     smItem.x=pixel.x-smItem.width/2
                     smItem.y=pixel.y-smItem.height/2
+                }
+            } else if (id.indexOf("journey-stop-") === 0) {
+                var journeyPoint=root._journeyStopMarkers[id.substring(13)]
+                if (journeyPoint) {
+                    journeyPoint.visible=visible
+                    journeyPoint.x=pixel.x-journeyPoint.width/2
+                    journeyPoint.y=pixel.y-journeyPoint.height/2
                 }
             } else if (id.indexOf("svc-stop-") === 0) {
                 var svc=root._serviceStopMarkers[id.substring(9)]

@@ -25,10 +25,12 @@ QUrl make(const QString &base, QUrlQuery q, const QString &key)
 }
 
 QUrl HereUrls::tomtomRoute(const QString &key, LatLng from, LatLng to, const QString &lang,
-                           int alternatives, int courseDegrees)
+                           int alternatives, int courseDegrees, const QVector<LatLng> &vias)
 {
-    QUrl url(QStringLiteral("https://api.tomtom.com/routing/1/calculateRoute/") + coord(from)
-             + QLatin1Char(':') + coord(to) + QStringLiteral("/json"));
+    QString path = coord(from);
+    for (const LatLng &v : vias) path += QLatin1Char(':') + coord(v);
+    path += QLatin1Char(':') + coord(to);
+    QUrl url(QStringLiteral("https://api.tomtom.com/routing/1/calculateRoute/") + path + QStringLiteral("/json"));
     QUrlQuery q;
     q.addQueryItem(QStringLiteral("key"), key);
     q.addQueryItem(QStringLiteral("traffic"), QStringLiteral("true"));
@@ -101,7 +103,7 @@ QUrl HereUrls::route(const QString &key, const QString &mode, LatLng from, LatLn
     // passThrough: the route must go through the point but not stop there, so
     // it takes the shortest way past it instead of detouring to "arrive".
     for (const LatLng &v : vias)
-        q.addQueryItem(QStringLiteral("via"), coord(v) + QStringLiteral("!passThrough=true"));
+        q.addQueryItem(QStringLiteral("via"), coord(v) + (mode == QLatin1String("car") ? QString() : QStringLiteral("!passThrough=true")));
     if (!routingMode.isEmpty())
         q.addQueryItem(QStringLiteral("routingMode"), routingMode);
     q.addQueryItem(QStringLiteral("destination"), coord(to));

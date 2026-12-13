@@ -97,6 +97,45 @@ Item {
     property real _showHeading: 0
     property real _lastTickMs: 0
 
+    signal transitStopClicked(var stop)
+    property bool transitLayerEnabled: false
+    property bool transitMapAllowed: false
+    property var lastTransitCenter: null
+    property double lastTransitRequest: 0
+    function refreshTransitStops() {
+        if (!transitLayerEnabled || !transitMapAllowed || AppTools.fixtures ||
+                AppTools.devScreen !== "" || !mapLoader.item || mapLoader.item.zoomLevel < 13) {
+            if (lastTransitCenter || TransitBoard.stopsBusy || TransitBoard.stops.length)
+                TransitBoard.clearStops()
+            lastTransitCenter = null
+            if (mapLoader.item) mapLoader.item.clearTransitStops()
+            return
+        }
+        var c = selectionCenter()
+        if (!c || !c.isValid || TransitBoard.stopsBusy) return
+        var now = Date.now()
+        if (now-lastTransitRequest < 10000) return
+        if (lastTransitCenter && c.distanceTo(lastTransitCenter)<900 && now-lastTransitRequest<120000) return
+        var latSpan=0.025, lonSpan=Math.min(0.08,latSpan/Math.max(0.32,Math.cos(c.latitude*Math.PI/180)))
+        lastTransitCenter=c
+        lastTransitRequest=now
+        TransitBoard.loadStops(c.latitude-latSpan,c.longitude-lonSpan,c.latitude+latSpan,c.longitude+lonSpan)
+    }
+    onTransitLayerEnabledChanged: refreshTransitStops()
+    onTransitMapAllowedChanged: refreshTransitStops()
+    Timer {
+        interval: 5000; repeat: true
+        running: root.transitLayerEnabled && root.transitMapAllowed
+        onTriggered: root.refreshTransitStops()
+    }
+    Connections {
+        target: TransitBoard
+        onStopsChanged: if (mapLoader.item) {
+            if (root.transitLayerEnabled && root.transitMapAllowed && mapLoader.item.zoomLevel >= 13)
+                mapLoader.item.setTransitStops(TransitBoard.stops)
+            else mapLoader.item.clearTransitStops()
+        }
+    }
     signal chargingStationClicked(var station)
     property bool chargingMapAllowed: false
     property var lastChargingCenter: null
@@ -808,6 +847,7 @@ Item {
         Connections {
             target: mapLoader.item
             ignoreUnknownSignals: true
+            onTransitStopClicked: root.transitStopClicked(stop)
             onChargingStationClicked: root.chargingStationClicked(station)
             onMapClicked: root.mapClicked(coordinate)
             onMapLongPressed: root.mapLongPressed(coordinate)

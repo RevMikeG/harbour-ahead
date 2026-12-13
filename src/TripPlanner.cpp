@@ -330,9 +330,7 @@ void TripPlanner::request(const QString &mode)
             auto items = ok ? ItineraryParser::parseTransitous(json) : QVariantList();
             for (int i = 0; i < items.size(); ++i) {
                 auto item = items.at(i).toMap();
-                // Guided navigation is disabled until provider-specific rerouting,
-                // walking instructions and live refresh are implemented.
-                item["previewOnly"] = true;
+                item["previewOnly"] = !ItineraryParser::transitousGuidanceEligible(item);
                 items[i] = item;
             }
             finish(mode, ok, items, err);

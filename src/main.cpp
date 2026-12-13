@@ -33,6 +33,7 @@
 #include "TrafficIncidents.h"
 #include "RoadAlerts.h"
 #include "SearchController.h"
+#include "ChargingStations.h"
 #include "SignPacks.h"
 #include "TripPlanner.h"
 #include "VoiceClips.h"
@@ -93,6 +94,7 @@ int main(int argc, char *argv[])
         client.setFixtureDir(SailfishApp::pathTo(QStringLiteral("fixtures")).toLocalFile());
     TripPlanner planner(&settings, &client);
     SearchController search(&settings, &client);
+    ChargingStations charging;
     TrafficIncidents incidents(&settings, &client);
     Navigator navigator(&settings, &client);
     navigator.setTrafficIncidents(&incidents);
@@ -114,6 +116,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("AppSettings"), &settings);
     ctx->setContextProperty(QStringLiteral("TripPlanner"), &planner);
     ctx->setContextProperty(QStringLiteral("SearchController"), &search);
+    ctx->setContextProperty(QStringLiteral("ChargingStations"), &charging);
     ctx->setContextProperty(QStringLiteral("Navigator"), &navigator);
     ctx->setContextProperty(QStringLiteral("TrafficIncidents"), &incidents);
     ctx->setContextProperty(QStringLiteral("AppTools"), &tools);

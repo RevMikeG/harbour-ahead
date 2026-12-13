@@ -1126,54 +1126,6 @@ Item {
         }
     }
 
-    Card {
-        id: ukRoadInfo
-        z: 8
-        anchors.left: parent.left
-        anchors.right: journeyBar.visible ? journeyBar.left : parent.right
-        anchors.bottom: currentRoadPanel.visible ? currentRoadPanel.top : bottomBar.top
-        anchors.margins: M.spacingS
-        height: ukColumn.implicitHeight + 2*M.spacingS
-        visible: root.driving && root.following && !root.gpsStale && !root.simulate
-                 && Navigator.state === "guiding" && !Navigator.offRoute && !Navigator.rerouting
-                 && AppSettings.privateTrafficEnabled && AppSettings.trafficIncidents
-                 && (TrafficIncidents.ukStatus === "ready"
-                     || TrafficIncidents.nhVmsStatus === "ready"
-                     || TrafficIncidents.nhSpeedStatus === "ready"
-                     || TrafficIncidents.nhClosureStatus === "ready")
-                 && !incidentDetails.visible && !nhApproachInfo.visible && y > banner.y + banner.height + M.spacingS
-        Column {
-            id: ukColumn
-            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-            anchors.margins: M.spacingS
-            spacing: M.spacingS
-            MText {
-                width: parent.width
-                text: qsTr("%1 — observed road traffic").arg(TrafficIncidents.ukRoad)
-                variant: "subtitle"; wrapMode: Text.WordWrap
-            }
-            MText {
-                width: parent.width
-                text: root.ukSummary()
-                visible: root.ukDetailsOpen
-                variant: "caption"; wrapMode: Text.WordWrap
-            }
-            MText {
-                width: parent.width
-                text: qsTr("Regional observations, including both directions. Not confirmed for your route or current speed limit.")
-                visible: root.ukDetailsOpen
-                variant: "caption"; wrapMode: Text.WordWrap
-            }
-            MText {
-                width: parent.width
-                text: qsTr("Powered by National Highways’ Transport Data Feeds")
-                visible: root.ukDetailsOpen
-                variant: "caption"; wrapMode: Text.WordWrap
-            }
-        }
-        MouseArea { anchors.fill: parent; onClicked: root.ukDetailsOpen = !root.ukDetailsOpen }
-    }
-
     // Informational depiction of a single last-observed signal, not
     // a reconstruction of a gantry or a recommendation of an open lane.
     Component {

@@ -8,8 +8,10 @@ Item {
     signal closed()
     signal stopChosen(var stop)
     property string submitted: ""
+    property bool showingFavourites: true
     function submit() {
         if (TransitBoard.searchBusy || field.text.trim().length < 2) return
+        showingFavourites = false
         submitted = field.text.trim()
         field.focus = false
         Qt.inputMethod.hide()
@@ -64,10 +66,22 @@ Item {
             enabled: !TransitBoard.searchBusy && field.text.trim().length >= 2
             onClicked: root.submit()
         }
+        Row {
+            spacing: M.spacingS
+            Chip {
+                label: qsTr("Favourites"); filled: root.showingFavourites
+                onClicked: root.showingFavourites=true
+            }
+            Chip {
+                label: qsTr("Search results"); filled: !root.showingFavourites
+                onClicked: root.showingFavourites=false
+            }
+        }
         MText {
             width: parent.width; wrapMode: Text.WordWrap
             color: M.inkMuted
-            text: TransitBoard.searchBusy ? qsTr("Finding public transport stops…") :
+            text: root.showingFavourites ? (TransitBoard.favouriteStops.length ? qsTr("Your favourite stations and stops") : qsTr("Save a favourite from any departure board.")) :
+                TransitBoard.searchBusy ? qsTr("Finding public transport stops…") :
                 !root.submitted.length ? qsTr("Find a station or stop to view its timetable.") :
                 TransitBoard.searchError.length ? TransitBoard.searchError :
                 qsTr("%1 stops found").arg(TransitBoard.searchResults.length)
@@ -78,7 +92,7 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right
         anchors.bottom: parent.bottom
         clip: true; boundsBehavior: Flickable.StopAtBounds
-        model: root.submitted.length && !TransitBoard.searchBusy ? TransitBoard.searchResults : []
+        model: root.showingFavourites ? TransitBoard.favouriteStops : (root.submitted.length && !TransitBoard.searchBusy ? TransitBoard.searchResults : [])
         delegate: ListRow {
             width: ListView.view.width
             title: modelData.name

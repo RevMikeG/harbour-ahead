@@ -1,6 +1,7 @@
 #ifndef TRANSITBOARDCONTROLLER_H
 #define TRANSITBOARDCONTROLLER_H
 #include <QObject>
+#include <QTimer>
 #include <QVariantMap>
 #include <QVariantList>
 #include "TransitousClient.h"
@@ -56,6 +57,8 @@ public:
     Q_INVOKABLE void clearStops();
     Q_INVOKABLE void openBoard(const QVariantMap &stop, bool arrivals = false);
     Q_INVOKABLE void refreshBoard();
+    Q_INVOKABLE void setBoardForeground(bool foreground);
+    Q_INVOKABLE void refreshBoardIfStale();
     Q_INVOKABLE void closeBoard();
 signals:
     void favouritesChanged();
@@ -76,6 +79,11 @@ private:
     QString m_searchError;
     TransitousClient m_mapClient;
     TransitousClient m_boardClient;
+    QTimer m_boardRetry;
+    QPointer<QNetworkReply> m_boardReply;
+    bool m_boardForeground = false;
+    qint64 m_boardUpdatedMs = 0;
+    void fetchBoard();
     QVariantList m_stops, m_rows;
     QVariantMap m_stop;
     QString m_stopsError, m_boardError, m_updatedText;

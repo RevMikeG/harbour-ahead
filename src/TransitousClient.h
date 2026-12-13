@@ -22,6 +22,8 @@ public:
     explicit TransitousClient(QObject *parent = nullptr);
     static QUrl planUrl(const QGeoCoordinate &from, const QGeoCoordinate &to,
                         const QDateTime &time = QDateTime(), bool arriveBy = false);
+    static QUrl walkUrl(const QGeoCoordinate &from, const QGeoCoordinate &to);
+    static QUrl refreshUrl(const QString &itineraryId);
     QPointer<QNetworkReply> plan(const QUrl &url, Callback callback);
 
 private:

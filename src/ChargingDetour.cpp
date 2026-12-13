@@ -55,7 +55,7 @@ void ChargingDetour::preview(const QVariantMap &from,const QVariantMap &destinat
         if(!point(v.toMap(),p)) { m_error=tr("Invalid intermediate stop."); emit changed(); return; }
         vias.append(p);
     }
-    const bool tomtom=provider==QLatin1String("tomtom");
+    const bool tomtom=provider.compare(QLatin1String("tomtom"), Qt::CaseInsensitive)==0;
     const QString key=tomtom?m_settings->tomtomApiKey():m_settings->hereApiKey();
     if(key.trimmed().isEmpty()) { m_error=tr("Routing API key required."); emit changed(); return; }
     auto withCharger=vias; withCharger.append(c);

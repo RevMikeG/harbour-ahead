@@ -378,7 +378,7 @@ void Navigator::checkMissedConnection(qint64 tsMs)
     const TransitLeg &leg = m_legs[m_legIndex];
     if (leg.fromExpectedMs <= 0 || m_missedConnection)
         return;
-    const qint64 delayMs = leg.fromDelay > 0 ? qint64(leg.fromDelay) * 1000 : 0;
+    const qint64 delayMs = !transitousJourney() && leg.fromDelay > 0 ? qint64(leg.fromDelay) * 1000 : 0;
     if (tsMs < leg.fromExpectedMs + delayMs + kMissedConnectionGraceMs)
         return;
     // Without a fix we can't disprove still being at the stop, so err on the
@@ -392,8 +392,16 @@ void Navigator::checkMissedConnection(qint64 tsMs)
     }
 }
 
+bool Navigator::transitousJourney() const
+{
+    return m_itinerary.value("provider").toString() == QLatin1String("transitous");
+}
+
 void Navigator::maybeRefreshDelay(double lat, double lng, qint64 tsMs)
 {
+    // The itinerary is a snapshot. Do not use HERE to refresh a Transitous service
+    // or infer a matching vehicle from its public line name.
+    if (transitousJourney()) return;
     if (m_legIndex < 0 || m_legIndex >= m_legs.size() || m_refreshedThisLeg)
         return;
     TransitLeg &leg = m_legs[m_legIndex];
@@ -453,6 +461,9 @@ void Navigator::applyDelayRefresh(bool ok, const QVariantList &items)
 // any faster than car navigation can.
 void Navigator::maybeRerouteWalkLeg(double lat, double lng, qint64 tsMs)
 {
+    // No automatic cross-provider walking request. A native walking endpoint
+    // and manoeuvre mapping are required before enabling this path.
+    if (transitousJourney()) return;
     if (m_rerouteCount >= 15)
         return;
     if (m_lastRerouteMs >= 0 && tsMs - m_lastRerouteMs < 10000)
@@ -502,8 +513,43 @@ void Navigator::maybeRerouteWalkLeg(double lat, double lng, qint64 tsMs)
     });
 }
 
+void Navigator::replanTransitous()
+{
+    if (m_mode != QLatin1String("transit") || m_state != QLatin1String("guiding")
+        || !m_hasTransitFix || m_rerouting || m_rerouteCount >= 15)
+        return;
+    bool latOk = false, lngOk = false;
+    const double lat = m_destination.value("navLat", m_destination.value("lat")).toDouble(&latOk);
+    const double lng = m_destination.value("navLng", m_destination.value("lng")).toDouble(&lngOk);
+    const QGeoCoordinate origin(m_lastTransitLat, m_lastTransitLng);
+    const QGeoCoordinate destination(lat, lng);
+    if (!latOk || !lngOk || !origin.isValid() || !destination.isValid()) return;
+
+    ++m_rerouteCount;
+    const int gen = ++m_rerouteGeneration;
+    m_rerouting = true;
+    emit stateChanged();
+    m_transitousNavigation.plan(TransitousClient::planUrl(origin, destination),
+        [this, gen](bool ok, const QJsonObject &json, const QString &) {
+            if (gen != m_rerouteGeneration || !transitousJourney() ||
+                m_state != QLatin1String("guiding")) return;
+            m_rerouting = false;
+            const auto items = ok ? ItineraryParser::parseTransitous(json) : QVariantList();
+            // Until the full guidance contract is implemented, never replace
+            // an active itinerary with an unverified preview.
+            Q_UNUSED(items)
+            emit announce(tr("Unable to update this journey. Review a new journey in the planner."),
+                          QStringLiteral("stopFailed"));
+            emit stateChanged();
+        });
+}
+
 void Navigator::replanTransit()
 {
+    if (transitousJourney()) {
+        replanTransitous();
+        return;
+    }
     if (m_state == QStringLiteral("idle") || m_state == QStringLiteral("error"))
         return;
     if (m_rerouteCount >= 15)

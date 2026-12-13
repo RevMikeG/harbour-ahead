@@ -113,7 +113,7 @@ QVariantList ChargingStations::matchRoute(const QVariantList &stations,const QVa
     for(const auto &v:stations) {
         auto p=v.toMap();
         const int id=p.value("ocmId").toInt();
-        if(id<=0 || seen.contains(id)) continue;
+        if(id<=0 || seen.contains(id) || !p.contains("lat") || !p.contains("lng")) continue;
         const QGeoCoordinate c(p.value("lat").toDouble(),p.value("lng").toDouble());
         if(!c.isValid()) continue;
         double best=1e30, along=0;
@@ -198,7 +198,7 @@ void ChargingStations::requestNext()
             m_stations=limited;
         }
         if(m_failures && m_accumulated.isEmpty()) m_error=tr("Charging stations could not be retrieved.");
-        else if(m_failures || m_routeLimited) m_error=tr("Partial results. Some areas could not be searched, or the route exceeds 300 km.");
+        else if(m_failures || m_routeLimited) m_error=tr("Partial results: search limits reached or some areas unavailable (up to 300 km along route).");
         m_key.clear(); m_accumulated.clear(); emit changed(); return;
     }
     QNetworkRequest request(m_pendingUrls.takeFirst());
@@ -219,7 +219,10 @@ void ChargingStations::requestNext()
         const auto doc=QJsonDocument::fromJson(reply->readAll(),&parseError);
         if(reply->error()!=QNetworkReply::NoError || parseError.error!=QJsonParseError::NoError || !doc.isArray()) ++m_failures;
         else {
-            if(doc.array().size()>=100 && !m_route.isEmpty()) m_routeLimited=true;
+            if(doc.array().size()>=100) {
+                if(!m_route.isEmpty()) m_routeLimited=true;
+                else m_error=tr("Search limit reached. Try a smaller search radius.");
+            }
             m_accumulated.append(parse(doc.array(),m_connectors,m_minPower,m_operatorId));
         }
         requestNext();

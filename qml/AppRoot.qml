@@ -414,6 +414,7 @@ Item {
             stack.pop()
         })
         item.choosePlace.connect(function(field) { root.chooseJourneyPlace(field, true) })
+        if (selectedPlace) root.lookupMapLabel(selectedPlace,function(p) { if (item && item.selectedPlace) item.selectedPlace=p })
     }
 
     // Tapping (or long-pressing) the map while walking or cycling offers to

@@ -12,6 +12,7 @@ class AppSettings : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QString tomtomApiKey READ tomtomApiKey WRITE setTomtomApiKey NOTIFY tomtomApiKeyChanged)
+    Q_PROPERTY(QString transitProvider READ transitProvider WRITE setTransitProvider NOTIFY transitProviderChanged)
     Q_PROPERTY(QString drivingProvider READ drivingProvider WRITE setDrivingProvider NOTIFY drivingProviderChanged)
     Q_PROPERTY(QString chargingApiKey READ chargingApiKey WRITE setChargingApiKey NOTIFY chargingChanged)
     Q_PROPERTY(bool chargingLayer READ chargingLayer WRITE setChargingLayer NOTIFY chargingChanged)
@@ -59,6 +60,8 @@ public:
 
     QString tomtomApiKey() const;
     void setTomtomApiKey(const QString &key);
+    QString transitProvider() const;
+    void setTransitProvider(const QString &provider);
     QString drivingProvider() const;
     void setDrivingProvider(const QString &provider);
     QString chargingApiKey() const;
@@ -151,6 +154,7 @@ public:
 
 signals:
     void tomtomApiKeyChanged();
+    void transitProviderChanged();
     void drivingProviderChanged();
     void chargingChanged();
     void hereApiKeyChanged();

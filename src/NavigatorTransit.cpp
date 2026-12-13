@@ -14,6 +14,7 @@
 #include <QDateTime>
 #include <QGeoCoordinate>
 #include <QJsonObject>
+#include <QJsonArray>
 
 namespace {
 // Boarding/alighting stop proximity, in metres.
@@ -192,6 +193,13 @@ void Navigator::enterLeg(int index)
         loadWalkLegIntoRouteState(leg);
     } else {
         m_transitPhase = QStringLiteral("wait");
+        const auto itineraryLegs = m_itinerary.value("legs").toList();
+        if (transitousJourney() && index < itineraryLegs.size() &&
+            itineraryLegs.at(index).toMap().value("cancelled").toBool()) {
+            m_missedConnection = true;
+            emit announce(tr("%1 cancelled. Find the next connection.").arg(leg.lineName),
+                          QStringLiteral("missed"));
+        }
         for (TransitStop &s : leg.stops)
             s.passed = false;
         m_stopsRemaining = leg.stops.size() + 1;
@@ -415,7 +423,45 @@ void Navigator::maybeRefreshDelay(double lat, double lng, qint64 tsMs)
                 m_state != QLatin1String("guiding") ||
                 m_itinerary.value("itineraryId").toString() != id ||
                 m_legIndex < 0 || m_legIndex >= m_legs.size()) return;
-            const auto items = ok ? ItineraryParser::parseTransitous(json) : QVariantList();
+            if (!ok) return;
+            // Cancellation is an explicit provider fact, not an empty plan or
+            // a failed HTTP request. Check identity before interpreting it.
+            const auto raw = json.value("itineraries").toArray();
+            const auto originalLegs = m_itinerary.value("legs").toList();
+            if (raw.size() == 1) {
+                const auto rawLegs = raw.first().toObject().value("legs").toArray();
+                if (rawLegs.size() == originalLegs.size() && rawLegs.size() == m_legs.size()) {
+                    QVariantList marked = originalLegs;
+                    for (int i = m_legIndex; i < rawLegs.size(); ++i) {
+                        auto original = marked.at(i).toMap();
+                        const auto incoming = rawLegs.at(i).toObject();
+                        if (original.value("type").toString() != QLatin1String("transit")) continue;
+                        const auto trip = original.value("tripId").toString();
+                        if (trip.isEmpty() || trip != incoming.value("tripId").toString()) continue;
+                        bool matches = true;
+                        for (const auto &key : {QStringLiteral("from"), QStringLiteral("to")}) {
+                            const auto stop = original.value(key).toMap().value("stopId").toString();
+                            if (stop.isEmpty() || stop != incoming.value(key).toObject().value("stopId").toString())
+                                matches = false;
+                        }
+                        if (!matches || !incoming.value("cancelled").toBool()) continue;
+                        original["cancelled"] = true;
+                        marked[i] = original;
+                    }
+                    m_itinerary["legs"] = marked;
+                    if (m_transitPhase == QLatin1String("wait") &&
+                        marked.at(m_legIndex).toMap().value("cancelled").toBool()) {
+                        if (!m_missedConnection) {
+                            m_missedConnection = true;
+                            emit announce(tr("%1 cancelled. Find the next connection.").arg(m_legs[m_legIndex].lineName),
+                                          QStringLiteral("missed"));
+                        }
+                        emit transitChanged();
+                        return;
+                    }
+                }
+            }
+            const auto items = ItineraryParser::parseTransitous(json);
             if (items.size() != 1) return;
             const auto fresh = items.first().toMap();
             const auto before = m_itinerary.value("legs").toList();

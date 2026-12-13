@@ -23,6 +23,7 @@ public:
     static QUrl planUrl(const QGeoCoordinate &from, const QGeoCoordinate &to,
                         const QDateTime &time = QDateTime(), bool arriveBy = false);
     static QUrl walkUrl(const QGeoCoordinate &from, const QGeoCoordinate &to);
+    static QUrl boardUrl(const QString &stopId, bool arrivals = false, int count = 20);
     static QUrl refreshUrl(const QString &itineraryId);
     QPointer<QNetworkReply> plan(const QUrl &url, Callback callback);
 

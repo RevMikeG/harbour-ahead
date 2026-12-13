@@ -189,7 +189,11 @@ public:
     Q_INVOKABLE bool removeDrivingStop(int index);
     Q_INVOKABLE bool moveDrivingStop(int from, int to);
     Q_INVOKABLE bool changeDrivingDestination(const QVariantMap &place);
-    Q_PROPERTY(bool canEditJourney READ canEditJourney NOTIFY stateChanged)
+    Q_PROPERTY(bool canEditJourney READ canEditJourney NOTIFY maneuverChanged)
+    Q_PROPERTY(bool journeyEditAvailable READ journeyEditAvailable NOTIFY maneuverChanged)
+    bool journeyEditAvailable() const;
+    Q_INVOKABLE bool confirmJourneyPassenger();
+    Q_INVOKABLE void clearJourneyPassenger();
     bool canEditJourney() const;
     QVariantList stops() const;
     int stopCount() const { return m_stops.size(); }
@@ -339,6 +343,7 @@ private:
     QString m_mode;
     QVariantMap m_destination;
     QVariantMap m_itinerary;
+    bool m_journeyPassenger = false;
     bool m_editingJourney = false;
     QVector<QVariantMap> m_proposedStops;
     QVariantMap m_proposedDestination;

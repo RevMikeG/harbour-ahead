@@ -62,6 +62,10 @@ private slots:
     void urls_carRouteOmitsDepartureTime();
     void urls_bicycleShortestSetsRoutingMode();
     void urls_viasAreAskedToPassThrough();
+    void urls_drivingVias();
+    void parser_viaValidation();
+    void parser_tomtomVias();
+    void navigator_drivingVias();
     void urls_valhallaRequestCarriesViasAndNoKey();
     void parser_valhallaRouteBecomesAnItinerary();
     void navigator_stopIsReachedByWalkingUpToIt();
@@ -1079,6 +1083,72 @@ QVariantMap destOf(const QGeoCoordinate &c)
     return m;
 }
 
+}
+
+void TstDriver::urls_drivingVias()
+{
+    const QVector<HereUrls::LatLng> vias{{52.01,13.01},{52.02,13.02}};
+    const auto here=HereUrls::route("k","car",{52,13},{52.03,13.03},"en-GB","metric",0,-1,vias);
+    QCOMPARE(QUrlQuery(here).allQueryItemValues("via"), (QStringList{"52.010000,13.010000","52.020000,13.020000"}));
+    const auto tomtom=HereUrls::tomtomRoute("k",{52,13},{52.03,13.03},"en-GB",0,-1,vias);
+    QVERIFY(tomtom.path().contains("52.000000,13.000000:52.010000,13.010000:52.020000,13.020000:52.030000,13.030000"));
+}
+
+void TstDriver::parser_viaValidation()
+{
+    QVariantMap it;
+    it["coordinates"]=QVariantList{QVariant::fromValue(QGeoCoordinate(52,13)),QVariant::fromValue(QGeoCoordinate(52.01,13)),QVariant::fromValue(QGeoCoordinate(52.02,13)),QVariant::fromValue(QGeoCoordinate(52.03,13))};
+    it["stopOffsets"]=QVariantList{1,2};
+    const QVariantMap a{{"lat",52.01},{"lng",13.0}}, b{{"lat",52.02},{"lng",13.0}};
+    QVERIFY(ItineraryParser::matchesVias(it,QVariantList{a,b}));
+    QVERIFY(!ItineraryParser::matchesVias(it,QVariantList{b,a}));
+    QVERIFY(!ItineraryParser::matchesVias(it,QVariantList{a}));
+    it["stopOffsets"]=QVariantList{2,1};
+    QVERIFY(!ItineraryParser::matchesVias(it,QVariantList{a,b}));
+    it["stopOffsets"]=QVariantList{1,9};
+    QVERIFY(!ItineraryParser::matchesVias(it,QVariantList{a,b}));
+}
+
+void TstDriver::parser_tomtomVias()
+{
+    const auto root=QJsonDocument::fromJson(R"json({"routes":[{
+    "summary":{"lengthInMeters":200,"travelTimeInSeconds":40},
+    "legs":[{"points":[{"latitude":52,"longitude":13},{"latitude":52.001,"longitude":13}]},
+    {"points":[{"latitude":52.001,"longitude":13},{"latitude":52.002,"longitude":13}]}],
+    "guidance":{"instructions":[{"maneuver":"DEPART","pointIndex":0},{"maneuver":"WAYPOINT_REACHED","pointIndex":1},{"maneuver":"ARRIVE","pointIndex":3}]}
+    }]})json").object();
+    const auto routes=ItineraryParser::parseTomtom(root);
+    QCOMPARE(routes.size(),1);
+    const auto it=routes.first().toMap();
+    QCOMPARE(it.value("stopOffsets").toList(),QVariantList{1});
+    QVERIFY(ItineraryParser::matchesVias(it,QVariantList{QVariantMap{{"lat",52.001},{"lng",13.0}}}));
+}
+
+void TstDriver::navigator_drivingVias()
+{
+    auto it=makeItinerary("car",{onTestRoute(0),onTestRoute(200),onTestRoute(400)},
+        {makeAction("depart","","",60,0),makeAction("arrive","","",60,1),makeAction("arrive","","",0,2)});
+    it["vias"]=QVariantList{destOf(onTestRoute(200))};
+    it["stopOffsets"]=QVariantList{1};
+    Navigator nav(nullptr,nullptr);
+    nav.start(it,destOf(onTestRoute(400)));
+    QCOMPARE(nav.stopCount(),1);
+    QSignalSpy arrived(&nav,&Navigator::arrived);
+    const auto p=onTestRoute(200);
+    nav.updatePosition(p.latitude(),p.longitude(),5,5,90,1000);
+    QCOMPARE(nav.stopCount(),0);
+    QCOMPARE(arrived.count(),0);
+    const auto end=onTestRoute(390);
+    nav.updatePosition(end.latitude(),end.longitude(),5,5,90,2000);
+    QCOMPARE(arrived.count(),1);
+
+    nav.start(it,destOf(onTestRoute(400)));
+    nav.applyRerouteResult(true,QVariantList{makeItinerary("car",{onTestRoute(0),onTestRoute(400)},
+        {makeAction("depart","","",60,0),makeAction("arrive","","",0,1)})});
+    QCOMPARE(nav.stopCount(),1);
+    nav.updatePosition(end.latitude(),end.longitude(),5,5,90,3000);
+    QCOMPARE(nav.stopCount(),1);
+    QCOMPARE(arrived.count(),1);
 }
 
 void TstDriver::navigator_tracksProgressAndRemainingTime()

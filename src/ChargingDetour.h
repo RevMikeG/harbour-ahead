@@ -5,6 +5,7 @@
 #include <QPointer>
 #include <QNetworkReply>
 #include <QStringList>
+#include <QDateTime>
 class AppSettings;
 class HereClient;
 class ChargingDetour : public QObject {
@@ -17,6 +18,8 @@ public:
     bool busy() const { return m_busy; }
     QString error() const { return m_error; }
     QVariantMap result() const { return m_result; }
+    ~ChargingDetour() override;
+    static QVariantMap compareRoutes(const QVariantMap &baseline,const QVariantMap &proposed,const QDateTime &departure);
     Q_INVOKABLE void clear();
     Q_INVOKABLE void preview(const QVariantMap &from,const QVariantMap &destination,
         const QVariantList &stops,const QVariantMap &charger,const QString &provider,

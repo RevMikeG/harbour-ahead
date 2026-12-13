@@ -49,7 +49,7 @@ Item {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     variant: "subtitle"
-                    text: AppTools.appVersion + " · " + qsTr("Beta 1")
+                    text: AppTools.appVersion + " · " + qsTr("Release Candidate 1")
                 }
 
                 MText {

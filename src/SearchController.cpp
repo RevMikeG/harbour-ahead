@@ -187,6 +187,19 @@ void SearchController::reverse(double lat, double lng)
     });
 }
 
+void SearchController::reverseForSelection(double lat, double lng, int requestId)
+{
+    if (!m_client->fixtureMode() && !m_settings->hasHereKey()) {
+        emit selectionReverseFinished(QVariantMap(), requestId);
+        return;
+    }
+    const QUrl url = HereUrls::revgeocode(m_settings->hereApiKey(), {lat,lng}, m_settings->lang());
+    m_client->get(url, QStringLiteral("revgeocode"), [this,requestId](bool ok, const QJsonObject &json, const QString &) {
+        const QVariantList places = ok ? ItineraryParser::parsePlaces(json) : QVariantList();
+        emit selectionReverseFinished(places.isEmpty() ? QVariantMap() : places.first().toMap(),requestId);
+    });
+}
+
 void SearchController::testKey()
 {
     if (m_settings->hereApiKey().isEmpty()) {

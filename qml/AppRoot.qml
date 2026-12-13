@@ -145,12 +145,30 @@ Item {
         else TripPlanner.to = place
         TripPlanner.plan()
     }
+    function openChargingSearch(callback, active, destination) {
+        var near = mapView.hasFreshFix() ? root.meAsPlace() : null
+        if (!near && !active) {
+            var c = mapView.selectionCenter()
+            if (c && c.isValid) near = {"lat": c.latitude, "lng": c.longitude, "title": qsTr("Map centre")}
+        }
+        var page = stack.push(Qt.resolvedUrl("screens/ChargingSearch.qml"),
+                              {"nearPlace": near, "destination": destination || null})
+        if (!page) return
+        page.closed.connect(function() { ChargingStations.clear(); stack.pop() })
+        page.placeChosen.connect(function(place) {
+            ChargingStations.clear()
+            stack.pop()
+            callback(place)
+        })
+    }
+
     function chooseJourneyPlace(field, active) {
         SearchController.query = ""
         var label = field === "from" ? qsTr("Select starting point") :
                     field === "via" ? qsTr("Select via point") : qsTr("Select destination")
         var search = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"),
-                               {"showSavedPlaces": true, "allowMapSelection": true})
+                               {"showSavedPlaces": true, "allowMapSelection": true,
+                                "allowCharging": field !== "from" && (active || TripPlanner.selectedMode === "car")})
         if (!search) return
         var chosen = function(place) {
             stack.pop()
@@ -162,19 +180,30 @@ Item {
             } else root.applyPlannerPlace(field, place)
         }
         search.placeChosen.connect(chosen)
+        search.chargingRequested.connect(function() {
+            root.openChargingSearch(chosen, active, active ? Navigator.destination : TripPlanner.to)
+        })
         search.mapSelectionRequested.connect(function() { root.beginMapSelection(label, chosen) })
         search.closed.connect(function() { stack.pop() })
     }
 
     function openSearch(planDirectly) {
         if (planDirectly === true) SearchController.query = ""
-        var item = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), {"showSavedPlaces": planDirectly === true, "allowMapSelection": planDirectly === true})
+        var item = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), {"showSavedPlaces": planDirectly === true, "allowMapSelection": planDirectly === true, "allowCharging": true})
         if (item) {
             item.placeChosen.connect(function(place) {
                 stack.pop()
                 AppSettings.addRecent(place)
                 if (planDirectly === true) root.startPlanning(place)
                 else root.openPlaceCard(place)
+            })
+            item.chargingRequested.connect(function() {
+                root.openChargingSearch(function(place) {
+                    stack.pop()
+                    AppSettings.addRecent(place)
+                    if (planDirectly === true) root.startPlanning(place)
+                    else root.openPlaceCard(place)
+                }, false, null)
             })
             item.mapSelectionRequested.connect(function() {
                 root.beginMapSelection(qsTr("Select destination"), function(place) {

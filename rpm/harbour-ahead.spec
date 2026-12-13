@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    1.1.0
-Release:    1
+Release:    2
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -186,6 +186,8 @@ echo "PASS: application resource permissions"
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Sun Dec 13 2026 RevMikeG - 1.1.0-2
+- Refine journey planner layout and restore saved places in all journey selectors.
 * Sun Dec 13 2026 RevMikeG - 1.1.0-1
 - Alpha 1: ordered driving via points and waypoint-preserving rerouting.
 

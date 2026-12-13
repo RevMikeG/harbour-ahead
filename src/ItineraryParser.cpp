@@ -1337,7 +1337,28 @@ QVariantList ItineraryParser::parseTransitousStops(const QJsonObject &root)
             const auto normalized = motisMode(mode.toString());
             if (!normalized.isEmpty() && !modes.contains(normalized)) modes.append(normalized);
         }
-        stops.append(QVariantMap{{"id",id},{"stopId",id},{"name",name},{"lat",coordinate.latitude()},
+        // Geocoding provides administrative areas in increasing detail.
+        // Keep the most local distinct name and a broader region for disambiguation.
+        QString local, region;
+        double localLevel = -1, regionLevel = -1;
+        for (const auto &value : stop.value("areas").toArray()) {
+            const auto area = value.toObject();
+            const QString label = area.value("name").toString().trimmed();
+            const double level = area.value("adminLevel").toDouble(-1);
+            if (label.isEmpty() || label.compare(name,Qt::CaseInsensitive)==0) continue;
+            if (level >= 7 && level > localLevel) {
+                local = label;
+                localLevel = level;
+            } else if (level >= 3 && level <= 6 && level > regionLevel) {
+                region = label;
+                regionLevel = level;
+            }
+        }
+        QStringList localityParts;
+        if (!local.isEmpty()) localityParts.append(local);
+        if (!region.isEmpty() && region.compare(local,Qt::CaseInsensitive)!=0) localityParts.append(region);
+        const QString locality = localityParts.join(", ");
+        stops.append(QVariantMap{{"id",id},{"stopId",id},{"name",name},{"locality",locality},{"lat",coordinate.latitude()},
             {"lng",coordinate.longitude()},{"navLat",coordinate.latitude()},{"navLng",coordinate.longitude()},
             {"provider","transitous"},{"category","transitStop"},{"modes",modes}});
         if (stops.size() >= 500) break;

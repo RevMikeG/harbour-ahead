@@ -750,7 +750,10 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
         checkAnnouncements(ts);
     const qint64 delay = bestPerp > kFarOffRouteFactor * offRouteThreshold(m_lastAccuracy)
             ? kFarOffRouteDelayMs : kOffRouteDelayMs;
-    if (m_offRoute && !m_rerouting && m_offRouteSinceMs >= 0 && ts - m_offRouteSinceMs >= delay)
+    const bool missedStop = m_mode == QLatin1String("car") && m_snapped && !m_stops.isEmpty()
+            && !m_stopDistances.isEmpty() && m_traveled > m_stopDistances.first()+100
+            && m_lastAccuracy >= 0 && m_lastAccuracy <= 20;
+    if (!m_rerouting && (missedStop || (m_offRoute && m_offRouteSinceMs >= 0 && ts - m_offRouteSinceMs >= delay)))
         maybeReroute(lat, lng, headingDeg, ts);
     m_lastTrafficFix = ts;
     if (m_fasterSaving && !trafficOfferValid(ts)) dismissFasterRoute();
@@ -1110,7 +1113,7 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
     ok = ok && !items.isEmpty()
             && items.first().toMap().value(QStringLiteral("coordinates")).toList().size() >= 2;
     if (ok && m_mode == QLatin1String("car") && !m_stops.isEmpty()) {
-        ok = items.first().toMap().value(QStringLiteral("stopOffsets")).toList().size() == m_stops.size();
+        ok = ItineraryParser::matchesVias(items.first().toMap(),stops());
         if (!ok) qWarning("Navigation: replacement route omitted requested stops");
     }
     if (!ok && m_rerouting && !m_addingStop) {

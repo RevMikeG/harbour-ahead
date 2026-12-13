@@ -7,6 +7,7 @@ Item {
     id: root
     signal openDetails()
     signal transitPreferencesRequested()
+    signal transitTimeRequested()
     signal closed()
     signal editField(string field)
     // The expanded card's map window, in window coordinates. AppRoot frames
@@ -281,6 +282,18 @@ Item {
                 trailingText:TripPlanner.transitModes.length ? qsTr("Custom") : qsTr("All")
                 showChevron:true
                 onClicked:root.transitPreferencesRequested()
+            }
+        }
+        Item {
+            width:parent.width
+            visible:TripPlanner.selectedMode === "transit" && AppSettings.transitProvider === "transitous"
+            height:visible ? 64*M.dp : 0
+            ListRow {
+                anchors.fill:parent
+                title:!TripPlanner.transitTimeSet ? qsTr("Leave now") : TripPlanner.transitArriveBy ? qsTr("Arrive by") : qsTr("Depart at")
+                subtitle:TripPlanner.transitTimeSet ? Qt.formatDateTime(TripPlanner.transitTime,"ddd d MMM · HH:mm") : qsTr("Journey time")
+                showChevron:true
+                onClicked:root.transitTimeRequested()
             }
         }
         Divider { width: parent.width }

@@ -216,6 +216,32 @@ Item {
         }
     }
 
+    function openChargingMarker(station) {
+        if (root.mapSelectionCallback) return
+        if (root.navItem) {
+            if (Navigator.mode === "car" && stack.depth === 1)
+                root.openJourneyManager(station)
+            return
+        }
+        if (stack.depth > (root.planningActive ? 1 : 0)) return
+        var planning=root.planningActive
+        var item=stack.push(Qt.resolvedUrl("screens/PlaceCard.qml"), {
+            "place": station, "journeyActions": true, "planningJourney": planning,
+            "viaAvailable": planning && TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5
+        })
+        if (!item) return
+        item.closed.connect(function() { stack.pop() })
+        item.directionsClicked.connect(function(p) {
+            if (planning) { stack.pop(); root.applyPlannerPlace("to",p) }
+            else root.startPlanning(p)
+        })
+        item.journeyPointChosen.connect(function(field,p) {
+            if (planning) { stack.pop(); root.applyPlannerPlace(field,p) }
+            else if (field === "from") { stack.pop(); root.openSearchFrom(p) }
+            else root.startPlanning(p)
+        })
+    }
+
     function openMapPoint(lat, lng) {
         var place = {"title": qsTr("Dropped pin"), "address": "",
                      "lat": lat, "lng": lng, "navLat": lat, "navLng": lng}
@@ -444,7 +470,7 @@ Item {
             stack.pop()
         })
         item.choosePlace.connect(function(field) { root.chooseJourneyPlace(field, true) })
-        if (selectedPlace) root.lookupMapLabel(selectedPlace,function(p) { if (item && item.selectedPlace) item.selectedPlace=p })
+        if (selectedPlace && !selectedPlace.ocmId) root.lookupMapLabel(selectedPlace,function(p) { if (item && item.selectedPlace) item.selectedPlace=p })
     }
 
     // Tapping (or long-pressing) the map while walking or cycling offers to
@@ -639,6 +665,8 @@ Item {
         id: mapView
         anchors.fill: parent
         freeDriveAllowed: stack.depth === 0 && !root.navItem
+        chargingMapAllowed: !root.mapSelectionCallback && (stack.depth === 0 || (stack.depth === 1 && (root.planningActive || !!root.navItem)))
+        onChargingStationClicked: root.openChargingMarker(station)
         onUsableFixReceived: root.refreshPlanningLocation()
         onMapClicked: if (!root.mapSelectionCallback) root.mapTappedDuringNav(coordinate)
         onMapLongPressed: {

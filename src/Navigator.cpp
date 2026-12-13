@@ -290,8 +290,9 @@ void Navigator::resetProgressState()
 void Navigator::start(const QVariantMap &itinerary, const QVariantMap &destination)
 {
     if (itinerary.value("previewOnly").toBool() ||
-        itinerary.value("provider").toString() == QLatin1String("transitous"))
-        return; // Never pass an unsupported itinerary into HERE guidance.
+        (itinerary.value("provider").toString() == QLatin1String("transitous") &&
+         !ItineraryParser::transitousGuidanceEligible(itinerary)))
+        return; // Never start guidance with an incomplete Transitous itinerary.
 
     if (m_incidents) m_incidents->clear();
     invalidateTraffic();

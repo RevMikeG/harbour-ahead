@@ -1,7 +1,7 @@
 Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
-Version:    1.0.0
+Version:    1.1.0
 Release:    1
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead

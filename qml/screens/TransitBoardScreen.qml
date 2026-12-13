@@ -16,7 +16,7 @@ Item {
     Timer {
         interval: 60000
         repeat: true
-        running: root.foreground && !root.closing
+        running: root.foreground && !root.closing && TransitBoard.currentPage
         onTriggered: TransitBoard.refreshBoardIfStale()
     }
     function statusText(service) {
@@ -95,6 +95,7 @@ Item {
             width: parent.width; variant: "caption"; color: M.inkMuted
             wrapMode: Text.WordWrap
             text: TransitBoard.boardBusy ? qsTr("Updating timetable…") :
+                !TransitBoard.currentPage ? qsTr("Browsing timetable · Automatic refresh paused") :
                 TransitBoard.updatedText.length ? qsTr("Last updated %1").arg(TransitBoard.updatedText) : ""
             visible: text.length > 0
         }
@@ -109,7 +110,7 @@ Item {
         anchors.top: controls.bottom
         anchors.topMargin: M.spacingS
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.bottom: attribution.top
+        anchors.bottom: pagination.top
         clip: true
         model: TransitBoard.rows
         boundsBehavior: Flickable.StopAtBounds
@@ -192,7 +193,35 @@ Item {
         width: services.width-2*M.spacingM
         horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
         visible: !TransitBoard.boardBusy && !TransitBoard.boardError.length && TransitBoard.rows.length === 0
-        text: TransitBoard.arrivals ? qsTr("No upcoming arrivals found.") : qsTr("No upcoming departures found.")
+        text: TransitBoard.currentPage ? (TransitBoard.arrivals ? qsTr("No upcoming arrivals found.") : qsTr("No upcoming departures found.")) : qsTr("No services on this page.")
+    }
+    Item {
+        id: pagination
+        anchors.left: parent.left; anchors.right: parent.right
+        anchors.bottom: attribution.top
+        height: 44*M.dp
+        Row {
+            anchors.centerIn: parent
+            spacing: M.spacingS
+            TextButton {
+                text: qsTr("Earlier")
+                enabled: TransitBoard.hasEarlier && !TransitBoard.boardBusy
+                opacity: enabled ? 1 : 0.45
+                onClicked: TransitBoard.earlierBoard()
+            }
+            TextButton {
+                text: qsTr("Now")
+                enabled: !TransitBoard.currentPage && !TransitBoard.boardBusy
+                opacity: enabled ? 1 : 0.45
+                onClicked: TransitBoard.currentBoard()
+            }
+            TextButton {
+                text: qsTr("Later")
+                enabled: TransitBoard.hasLater && !TransitBoard.boardBusy
+                opacity: enabled ? 1 : 0.45
+                onClicked: TransitBoard.laterBoard()
+            }
+        }
     }
     MText {
         id: attribution

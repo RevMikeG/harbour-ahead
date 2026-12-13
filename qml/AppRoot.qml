@@ -236,6 +236,29 @@ Item {
         page.stopChosen.connect(function(stop) { root.openTransitBoard(stop,false) })
     }
 
+    function planFromTransitStop(stop, field) {
+        if (root.navItem || root.mapSelectionCallback || !stop ||
+                typeof stop.lat !== "number" || typeof stop.lng !== "number" ||
+                !isFinite(stop.lat) || !isFinite(stop.lng) ||
+                Math.abs(stop.lat)>90 || Math.abs(stop.lng)>180) return
+        var place={}
+        for (var key in stop) place[key]=stop[key]
+        place.title=stop.name || stop.title || ""
+        place.navLat=stop.lat
+        place.navLng=stop.lng
+        place.provider="transitous"
+        place.category="transitStop"
+        root.closeServiceMapPreview()
+        if (root.planningActive && stack.depth>0) {
+            while (stack.depth>1) stack.pop()
+            root.applyPlannerPlace(field,place)
+        } else {
+            TripPlanner.selectedMode="transit"
+            if (field==="from") root.openSearchFrom(place)
+            else root.startPlanning(place)
+        }
+    }
+
     function openTransitBoard(stop, arrivals) {
         TransitBoard.openBoard(stop, arrivals)
         var page=stack.push(Qt.resolvedUrl("screens/TransitBoardScreen.qml"), {})
@@ -243,6 +266,7 @@ Item {
             page.foreground = Qt.binding(function() { return stack.currentItem === page && stack.visible && Qt.application.state === Qt.ApplicationActive })
             page.closed.connect(function() { TransitBoard.closeBoard(); stack.pop() })
             page.serviceChosen.connect(root.openTransitService)
+            page.journeyRequested.connect(root.planFromTransitStop)
         } else TransitBoard.closeBoard()
     }
 
@@ -259,6 +283,7 @@ Item {
         var page=stack.push(Qt.resolvedUrl("screens/TransitServiceScreen.qml"), {})
         if (page) {
             page.closed.connect(function() { root.closeServiceMapPreview(); TransitBoard.closeService(); stack.pop() })
+            page.journeyRequested.connect(root.planFromTransitStop)
             page.mapRequested.connect(function(segments,stops,selectedId) {
                 if (root.navItem || root.mapSelectionCallback) return
                 if (mapView.showServiceRoute(segments,stops,selectedId)) root.serviceMapPreview=true
@@ -918,7 +943,12 @@ Item {
                 visible: !!root.serviceMapStop && !!root.serviceMapStop.cancelled
                 text: qsTr("Cancelled stop")
             }
-            TextButton { text: qsTr("Close"); onClicked: root.serviceMapStop=null }
+            Row {
+                spacing:M.spacingS
+                TextButton { text:qsTr("Travel to"); onClicked:root.planFromTransitStop(root.serviceMapStop,"to") }
+                TextButton { text:qsTr("Travel from"); onClicked:root.planFromTransitStop(root.serviceMapStop,"from") }
+                TextButton { text:qsTr("Close"); onClicked:root.serviceMapStop=null }
+            }
         }
     }
     Snackbar {

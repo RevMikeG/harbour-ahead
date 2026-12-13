@@ -169,6 +169,34 @@ Item {
 
     property var _trafficIds: []
 
+    property var _serviceRouteIds: []
+    function clearServiceRoute() {
+        for (var i=0; i<_serviceRouteIds.length; i++) {
+            var id=_serviceRouteIds[i]
+            map.removeLayer(id+"-outline")
+            map.removeLayer(id)
+            map.removeSource(id)
+        }
+        _serviceRouteIds=[]
+    }
+    function showServiceRoute(segments) {
+        clearServiceRoute()
+        var all=[]
+        for (var i=0; i<segments.length; i++) {
+            var seg=segments[i], coords=seg.coordinates || []
+            if (coords.length<2) continue
+            var id="service-preview-"+i
+            var color=String(seg.lineColor || "")
+            if (/^[0-9a-fA-F]{6}$/.test(color)) color="#"+color
+            if (!/^#[0-9a-fA-F]{6}$/.test(color)) color="#225c9b"
+            map.addSourceLine(id,coords)
+            map.addLayer(id+"-outline",{"type":"line","source":id,"layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":"#ffffff","line-width":9}})
+            map.addLayer(id,{"type":"line","source":id,"layout":{"line-cap":"round","line-join":"round"},"paint":{"line-color":color,"line-width":6}})
+            _serviceRouteIds.push(id)
+            for (var j=0; j<coords.length; j++) all.push(coords[j])
+        }
+        return all
+    }
     function clearRoutes() {
         for (var t = 0; t < _trafficIds.length; t++) {
             map.removeLayer(_trafficIds[t])

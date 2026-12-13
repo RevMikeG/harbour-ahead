@@ -7,6 +7,7 @@ Card {
     id: root
     property var itinerary: ({})
     property bool selected: false
+    readonly property var legColors: Fmt.transitLegColors(itinerary.legs || [])
     signal clicked()
     signal goClicked()
 
@@ -84,8 +85,8 @@ Card {
                         visible: modelData.type === "transit"
                         label: modelData.lineName || Fmt.transitLabel(modelData.transportMode)
                         iconName: Fmt.transitIcon(modelData.transportMode)
-                        lineColor: Fmt.hexColor(modelData.lineColor, M.primary)
-                        textColor: Fmt.hexColor(modelData.lineTextColor, "#ffffff")
+                        lineColor: root.legColors[index] || "#687783"
+                        textColor: Fmt.contrastingText(root.legColors[index] || "#687783")
                     }
                     Icon {
                         visible: modelData.type !== "transit"

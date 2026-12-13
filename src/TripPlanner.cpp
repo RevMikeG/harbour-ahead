@@ -30,6 +30,11 @@ const QStringList kModes = {QStringLiteral("car"), QStringLiteral("transit"),
 TripPlanner::TripPlanner(AppSettings *settings, HereClient *client, QObject *parent)
     : QObject(parent), m_settings(settings), m_client(client)
 {
+    connect(m_settings, &AppSettings::transitProviderChanged, this, [this]() {
+        // Discard in-flight and cached planner results; never send the old provider's
+        // reply to the newly selected provider. Replan only on an explicit action.
+        clear();
+    });
 }
 
 void TripPlanner::setSelectedMode(const QString &m)
@@ -167,12 +172,14 @@ void TripPlanner::requestIfNeeded(const QString &mode)
         emit resultsChanged();
         return;
     }
+    const bool transitous = mode == QLatin1String("transit")
+            && m_settings->transitProvider() == QLatin1String("transitous") && !m_client->fixtureMode();
     const bool tomtom = mode == QLatin1String("car")
             && m_settings->drivingProvider() == QLatin1String("tomtom") && !m_client->fixtureMode();
     if (tomtom && m_settings->tomtomApiKey().isEmpty()) {
         m_status[mode] = QStringLiteral("error");
         m_errors[mode] = tr("Add your TomTom API key in Settings to plan driving routes.");
-    } else if (!tomtom && !m_client->fixtureMode() && !m_settings->hasHereKey()) {
+    } else if (!tomtom && !transitous && !m_client->fixtureMode() && !m_settings->hasHereKey()) {
         m_status[mode] = QStringLiteral("error");
         m_errors[mode] = tr("Add your HERE API key in Settings to plan routes.");
     } else {
@@ -308,6 +315,30 @@ void TripPlanner::requestCar(int gen, int carGen, int round)
 
 void TripPlanner::request(const QString &mode)
 {
+    if (mode == QLatin1String("transit") && !m_client->fixtureMode()
+            && m_settings->transitProvider() == QLatin1String("transitous")) {
+        const int gen = m_generation;
+        auto coordinate = [](const QVariantMap &place) {
+            bool latOk = false, lngOk = false;
+            const double lat = place.value("navLat", place.value("lat")).toDouble(&latOk);
+            const double lng = place.value("navLng", place.value("lng")).toDouble(&lngOk);
+            return latOk && lngOk ? QGeoCoordinate(lat, lng) : QGeoCoordinate();
+        };
+        const auto url = TransitousClient::planUrl(coordinate(m_from), coordinate(m_to));
+        m_pending.append(m_transitous.plan(url, [this, gen, mode](bool ok, const QJsonObject &json, const QString &err) {
+            if (gen != m_generation) return;
+            auto items = ok ? ItineraryParser::parseTransitous(json) : QVariantList();
+            for (int i = 0; i < items.size(); ++i) {
+                auto item = items.at(i).toMap();
+                // Guided navigation is disabled until provider-specific rerouting,
+                // walking instructions and live refresh are implemented.
+                item["previewOnly"] = true;
+                items[i] = item;
+            }
+            finish(mode, ok, items, err);
+        }));
+        return;
+    }
     if (mode == QLatin1String("bicycle")) {
         requestBicycle();
         return;

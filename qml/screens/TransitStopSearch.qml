@@ -96,7 +96,7 @@ Item {
         delegate: ListRow {
             width: ListView.view.width
             title: modelData.name
-            subtitle: (modelData.modes || []).map(function(mode) { return Fmt.transitLabel(mode) }).join(" · ")
+            subtitle: [modelData.locality || "", (modelData.modes || []).map(function(mode) { return Fmt.transitLabel(mode) }).join(" · ")].filter(function(s) { return s.length > 0 }).join(" · ")
             iconName: Fmt.transitIcon((modelData.modes || [])[0] || "")
             showChevron: true
             onClicked: root.stopChosen(modelData)

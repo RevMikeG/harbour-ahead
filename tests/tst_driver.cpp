@@ -125,6 +125,7 @@ private slots:
     // --- Navigator transit -------------------------------------------
     void parser_stopExpectedMsEqualsTime();
     void transitous_requestContracts();
+    void transitous_boardContracts();
     void transitous_parserContracts();
     void transit_walksWaitsRidesAlightsAndArrives();
     void transit_countsStopsByTimetableWithNoGpsFix();
@@ -3557,6 +3558,53 @@ void TstDriver::charging_detourValidation()
 }
 
 // Synthetic MOTIS-shaped fixtures: no live API calls or credentials.
+void TstDriver::transitous_boardContracts()
+{
+    QJsonObject place{{"name","Cononley"},{"stopId","platform-2"},{"parentId","station"},
+        {"tz","Europe/London"},{"arrival","2026-12-13T18:50:00Z"},
+        {"departure","2026-12-13T18:51:00Z"},{"scheduledArrival","2026-12-13T18:50:00Z"},
+        {"scheduledDeparture","2026-12-13T18:51:00Z"},{"track","2"},{"scheduledTrack","2"},
+        {"arrivalTimestampReason","NO_RT_DATA"},{"departureTimestampReason","NO_RT_DATA"},
+        {"pickupType","NORMAL"},{"dropoffType","NORMAL"}};
+    QJsonObject event{{"place",place},{"mode","REGIONAL_RAIL"},{"realTime",false},
+        {"headsign","Skipton"},{"tripFrom",QJsonObject{{"name","Leeds"}}},
+        {"agencyName","Northern"},{"displayName","NT595800"},{"tripId","trip"}};
+    auto parse = [&event](bool arrivals) {
+        return ItineraryParser::parseTransitousBoard(QJsonObject{{"stopTimes",QJsonArray{event}}},arrivals);
+    };
+    auto rows = parse(false);
+    QCOMPARE(rows.size(),1);
+    auto row = rows.first().toMap();
+    QCOMPARE(row.value("status").toString(),QStringLiteral("scheduled"));
+    QCOMPARE(row.value("scheduledText").toString(),QStringLiteral("18:51"));
+    QCOMPARE(row.value("platform").toString(),QStringLiteral("2"));
+    QCOMPARE(row.value("headsign").toString(),QStringLiteral("Skipton"));
+    QVERIFY(row.value("lineName").toString().isEmpty());
+    QCOMPARE(parse(true).first().toMap().value("headsign").toString(),QStringLiteral("Leeds"));
+    event["realTime"]=true;
+    QCOMPARE(parse(false).first().toMap().value("status").toString(),QStringLiteral("scheduled"));
+    place["departureTimestampReason"]="REALTIME";
+    place["departure"]="2026-12-13T18:55:00Z";
+    event["place"]=place;
+    QCOMPARE(parse(false).first().toMap().value("status").toString(),QStringLiteral("delayed"));
+    QCOMPARE(parse(false).first().toMap().value("delaySeconds").toLongLong(),qint64(240));
+    event["cancelled"]=true;
+    QCOMPARE(parse(false).first().toMap().value("status").toString(),QStringLiteral("cancelled"));
+    event["cancelled"]=false;
+    event["pickupDropoffType"]="NOT_ALLOWED";
+    QVERIFY(parse(false).isEmpty());
+    const auto stops = ItineraryParser::parseTransitousStops(QJsonObject{{"stops",QJsonArray{
+        QJsonObject{{"type","STOP"},{"id","station"},{"name","Cononley"},{"lat",53.917572},{"lon",-2.0120676},{"modes",QJsonArray{"REGIONAL_RAIL"}}},
+        QJsonObject{{"stopId","bus-stop"},{"name","Victoria Terrace"},{"lat",53.9319496},{"lon",-1.9974199},{"modes",QJsonArray{"BUS"}}}
+    }}});
+    QCOMPARE(stops.size(),2);
+    QCOMPARE(stops.first().toMap().value("stopId").toString(),QStringLiteral("station"));
+    QCOMPARE(stops.last().toMap().value("stopId").toString(),QStringLiteral("bus-stop"));
+    QCOMPARE(QUrlQuery(TransitousClient::boardUrl("station",true)).queryItemValue("arriveBy"),QStringLiteral("true"));
+    QVERIFY(TransitousClient::stopsUrl(QGeoCoordinate(0,0),QGeoCoordinate(1,1)).isEmpty());
+    QVERIFY(TransitousClient::stopSearchUrl("a").isEmpty());
+}
+
 void TstDriver::transitous_requestContracts()
 {
     const QGeoCoordinate a(53.9, -2.0), b(53.91, -2.01);

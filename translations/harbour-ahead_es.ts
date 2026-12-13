@@ -684,8 +684,8 @@
         <translation>Informar de un error o sugerir una mejora</translation>
     </message>
     <message>
-        <source>Beta 1</source>
-        <translation>Beta 1</translation>
+        <source>Release Candidate 1</source>
+        <translation>Versión candidata 1</translation>
     </message>
 </context>
 <context>

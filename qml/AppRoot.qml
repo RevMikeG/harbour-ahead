@@ -145,7 +145,7 @@ Item {
         else TripPlanner.to = place
         TripPlanner.plan()
     }
-    function openChargingSearch(callback, active, destination) {
+    function openChargingSearch(callback, active, destination, field) {
         var near = mapView.hasFreshFix() ? root.meAsPlace() : null
         if (!near && !active) {
             var c = mapView.selectionCenter()
@@ -153,6 +153,7 @@ Item {
         }
         var page = stack.push(Qt.resolvedUrl("screens/ChargingSearch.qml"),
                               {"nearPlace": near, "destination": destination || null,
+                               "viaPreview": field === "via", "activeJourney": active,
                                "routeCoordinates": active ? Navigator.remainingRouteCoordinates() :
                                   (root.planningActive && TripPlanner.selectedMode === "car" ? (TripPlanner.selected.coordinates || []) : [])})
         if (!page) return
@@ -183,7 +184,7 @@ Item {
         }
         search.placeChosen.connect(chosen)
         search.chargingRequested.connect(function() {
-            root.openChargingSearch(chosen, active, active ? Navigator.destination : TripPlanner.to)
+            root.openChargingSearch(chosen, active, active ? Navigator.destination : TripPlanner.to, field)
         })
         search.mapSelectionRequested.connect(function() { root.beginMapSelection(label, chosen) })
         search.closed.connect(function() { stack.pop() })

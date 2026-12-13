@@ -228,6 +228,18 @@ void AppSettings::setTomtomApiKey(const QString &key)
     m_s.sync();
     emit tomtomApiKeyChanged();
 }
+QStringList AppSettings::transitModes() const
+{
+    return m_s.value(QStringLiteral("nav/transitModes")).toStringList();
+}
+
+void AppSettings::setTransitModes(const QStringList &modes)
+{
+    if (modes.isEmpty()) m_s.remove(QStringLiteral("nav/transitModes"));
+    else m_s.setValue(QStringLiteral("nav/transitModes"),modes);
+    m_s.sync();
+}
+
 QString AppSettings::transitProvider() const
 {
     return m_s.value(QStringLiteral("nav/transitProvider")).toString() == QLatin1String("here")

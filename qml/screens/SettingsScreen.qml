@@ -253,6 +253,64 @@ Item {
                 }
             }
 
+            Silica.SectionHeader { text: qsTr("EV charging") }
+            Silica.TextField {
+                id: chargingKeyField
+                width: parent.width
+                label: qsTr("Open Charge Map API key")
+                placeholderText: qsTr("Paste your key")
+                echoMode: TextInput.Password
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhSensitiveData
+                Component.onCompleted: text = AppSettings.chargingApiKey
+                Silica.EnterKey.onClicked: { AppSettings.chargingApiKey = text; focus = false }
+            }
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Save charging key")
+                onClicked: { AppSettings.chargingApiKey = chargingKeyField.text; chargingKeyField.focus = false }
+            }
+            Silica.TextSwitch {
+                width: parent.width
+                text: qsTr("EV charging map layer")
+                description: qsTr("Show charging stations independently of traffic.")
+                checked: AppSettings.chargingLayer
+                onClicked: AppSettings.chargingLayer = checked
+            }
+            Silica.ComboBox {
+                width: parent.width
+                label: qsTr("Preferred connector")
+                currentIndex: Math.max(0,[0,2,25,33,1].indexOf(AppSettings.chargingConnector))
+                menu: Silica.ContextMenu {
+                    Silica.MenuItem { text: qsTr("Any connector"); onClicked: AppSettings.chargingConnector = 0 }
+                    Silica.MenuItem { text: "CHAdeMO"; onClicked: AppSettings.chargingConnector = 2 }
+                    Silica.MenuItem { text: "Type 2"; onClicked: AppSettings.chargingConnector = 25 }
+                    Silica.MenuItem { text: "CCS Combo 2"; onClicked: AppSettings.chargingConnector = 33 }
+                    Silica.MenuItem { text: "Type 1 (J1772)"; onClicked: AppSettings.chargingConnector = 1 }
+                }
+            }
+            Silica.ComboBox {
+                width: parent.width
+                label: qsTr("Minimum charging power")
+                currentIndex: Math.max(0,[0,7,22,50,100,150,250].indexOf(AppSettings.chargingMinPower))
+                menu: Silica.ContextMenu {
+                    Repeater {
+                        model: [0,7,22,50,100,150,250]
+                        Silica.MenuItem {
+                            text: modelData === 0 ? qsTr("Any power") : qsTr("%1 kW").arg(modelData)
+                            onClicked: AppSettings.chargingMinPower = modelData
+                        }
+                    }
+                }
+            }
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                color: Silica.Theme.secondaryColor
+                wrapMode: Text.WordWrap
+                text: qsTr("Charging information is supplied by Open Charge Map and its data contributors. Reported status may not reflect live availability. Check access and compatibility before travelling.")
+            }
+
             Silica.SectionHeader { text: qsTr("Maps and appearance") }
             Silica.ComboBox {
                 width: parent.width

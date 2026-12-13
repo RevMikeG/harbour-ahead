@@ -1,0 +1,37 @@
+#ifndef TRANSITOUSCLIENT_H
+#define TRANSITOUSCLIENT_H
+
+#include <QObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QPointer>
+#include <QJsonObject>
+#include <QUrl>
+#include <QGeoCoordinate>
+#include <QDateTime>
+#include <QElapsedTimer>
+#include <QHash>
+#include <functional>
+
+// Explicit user-initiated journey searches only. No background polling.
+class TransitousClient : public QObject
+{
+    Q_OBJECT
+public:
+    using Callback = std::function<void(bool, const QJsonObject &, const QString &)>;
+    explicit TransitousClient(QObject *parent = nullptr);
+    static QUrl planUrl(const QGeoCoordinate &from, const QGeoCoordinate &to,
+                        const QDateTime &time = QDateTime(), bool arriveBy = false);
+    QPointer<QNetworkReply> plan(const QUrl &url, Callback callback);
+
+private:
+    struct Cached { qint64 stamp; QJsonObject result; };
+    QNetworkAccessManager m_network;
+    QElapsedTimer m_clock;
+    QHash<QUrl, Cached> m_cache;
+    qint64 m_lastRequest = -10000;
+    qint64 m_blockUntil = 0;
+    QPointer<QNetworkReply> m_active;
+};
+
+#endif

@@ -5,6 +5,26 @@ import "../theme/Fmt.js" as Fmt
 
 Item {
     id: root
+    property bool viaPreview: false
+    property bool activeJourney: false
+    readonly property bool previewAllowed: viaPreview && !!selected &&
+        (activeJourney ? Navigator.canEditJourney && !Navigator.rerouting && Navigator.stopCount < 5 :
+                         TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5)
+    function previewDetour() {
+        if (!previewAllowed) return
+        var origin = activeJourney ? nearPlace : TripPlanner.from
+        if (!origin) return
+        ChargingDetour.preview(origin, activeJourney ? Navigator.destination : TripPlanner.to,
+            activeJourney ? Navigator.stops : TripPlanner.vias, selected,
+            activeJourney ? Navigator.routingProvider : (TripPlanner.selected.provider || AppSettings.drivingProvider),
+            activeJourney ? Navigator.drivingAvoidSegments() : (TripPlanner.selected.avoidSegments || []))
+    }
+    onSelectedChanged: {
+        ChargingDetour.clear()
+        if (previewAllowed) previewDetour()
+    }
+    onPreviewAllowedChanged: if (!previewAllowed) ChargingDetour.clear()
+    Component.onDestruction: ChargingDetour.clear()
     property var nearPlace: null
     property var destination: null
     property var routeCoordinates: []
@@ -157,7 +177,50 @@ Item {
                 MText { width: parent.width; wrapMode: Text.WordWrap; text: root.selected ? root.selected.address : "" }
                 MText { width: parent.width; wrapMode: Text.WordWrap; visible: root.alongRoute && !!root.selected; text: visible ? qsTr("%1 from route (straight-line distance)").arg(Fmt.distance(root.selected.distanceFromRoute,AppSettings.units)) : "" }
                 ChargingDetails { width: parent.width; station: root.selected }
-                PrimaryButton { text: qsTr("Use this charging station"); onClicked: if(root.selected) root.placeChosen(root.selected) }
+                Column {
+                    width: parent.width
+                    visible: root.viaPreview
+                    spacing: M.spacingXs
+                    MText {
+                        width: parent.width
+                        variant: "subtitle"
+                        text: qsTr("Driving detour")
+                    }
+                    MText {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: !root.previewAllowed ? qsTr("Detour preview unavailable.") :
+                            ChargingDetour.busy ? qsTr("Calculating driving detour…") :
+                            ChargingDetour.error.length ? ChargingDetour.error :
+                            ChargingDetour.result.extraMetres === undefined ? qsTr("No detour estimate available.") :
+                            qsTr("Distance change: %1%2").arg(ChargingDetour.result.extraMetres < 0 ? "−" : "+").arg(Fmt.distance(Math.abs(ChargingDetour.result.extraMetres),AppSettings.units))
+                    }
+                    MText {
+                        width: parent.width
+                        visible: root.previewAllowed && ChargingDetour.result.extraSeconds !== undefined
+                        text: visible ? qsTr("Driving time change: %1 min").arg((ChargingDetour.result.extraSeconds >= 0 ? "+" : "−") + Math.round(Math.abs(ChargingDetour.result.extraSeconds)/60)) : ""
+                    }
+                    MText {
+                        width: parent.width; wrapMode: Text.WordWrap
+                        visible: root.previewAllowed && !!ChargingDetour.result.arrivalTime
+                        text: visible ? qsTr("Estimated arrival: %1 (excluding charging time)").arg(Qt.formatDateTime(new Date(ChargingDetour.result.arrivalTime),Qt.DefaultLocaleShortDate)) : ""
+                    }
+                    TextButton {
+                        visible: root.previewAllowed && !ChargingDetour.busy
+                        text: qsTr("Recalculate detour")
+                        onClicked: root.previewDetour()
+                    }
+                    MText {
+                        width: parent.width; wrapMode: Text.WordWrap
+                        variant: "caption"
+                        text: qsTr("Estimate compares fresh routes with the charger after existing stops. Traffic and route choice may change.")
+                    }
+                }
+                PrimaryButton {
+                    text: root.viaPreview ? qsTr("Add charging stop") : qsTr("Use this charging station")
+                    enabled: !!root.selected && (!root.activeJourney || Navigator.canEditJourney)
+                    onClicked: if(root.selected) root.placeChosen(root.selected)
+                }
             }
         }
         MText {

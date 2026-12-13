@@ -61,7 +61,7 @@ Item {
                 MText {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: qsTr("Ahead is an independent, native navigation and multimodal journey planner for Sailfish OS, developed by RevMikeG and based on Driver by defecador. Always follow road signs and traffic regulations.")
+                    text: qsTr("Ahead is an independent, native navigation and multimodal journey planner for Sailfish OS, developed by RevMikeG. Always follow road signs and traffic regulations.")
                 }
 
                 MText { variant: "subtitle"; text: qsTr("Data & maps") }
@@ -119,7 +119,7 @@ Item {
                     text: qsTr("Offline voice guidance uses PicoTTS (Apache License 2.0). Map rendering uses Mapbox GL QML 3.2.1 (LGPLv3) and QMapLibre 3.0.0+git2 (BSD-2-Clause), with additional third-party licences. The ARM64 package includes the mapping engine and its licence notices. Corresponding mapping source is available with the GitHub release.")
                 }
 
-                MText { variant: "subtitle"; text: qsTr("Licence") }
+                MText { variant: "subtitle"; text: qsTr("Credits and licences") }
                 MText {
                     width: parent.width
                     wrapMode: Text.WordWrap

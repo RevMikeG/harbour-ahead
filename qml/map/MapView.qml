@@ -146,6 +146,7 @@ Item {
         if (mapLoader.item) mapLoader.item.panelMargins(left, top, right, bottom)
     }
 
+    function selectionCenter() { return mapLoader.item ? mapLoader.item.selectionCenter() : null }
     function fitCoordinates(coords, preserve) {
         if (mapLoader.item) mapLoader.item.fitCoordinates(coords, preserve)
     }

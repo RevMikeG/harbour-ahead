@@ -173,6 +173,7 @@ void Navigator::loadWalkLegIntoRouteState(const TransitLeg &leg)
 
 void Navigator::enterLeg(int index)
 {
+    m_transitAlternatives.clear();
     m_legIndex = index;
     m_missedConnection = false;
     m_hurry = false;
@@ -658,6 +659,12 @@ void Navigator::maybeRerouteWalkLeg(double lat, double lng, qint64 tsMs)
     });
 }
 
+void Navigator::dismissTransitAlternatives()
+{
+    m_transitAlternatives.clear();
+    emit transitChanged();
+}
+
 void Navigator::replanTransitous()
 {
     if (m_mode != QLatin1String("transit") || m_state != QLatin1String("guiding")
@@ -674,17 +681,30 @@ void Navigator::replanTransitous()
     const int gen = ++m_rerouteGeneration;
     m_rerouting = true;
     emit stateChanged();
+    m_transitAlternatives.clear();
+    emit transitChanged();
+    const int requestedLeg = m_legIndex;
     m_transitousNavigation.plan(TransitousClient::planUrl(origin, destination),
-        [this, gen](bool ok, const QJsonObject &json, const QString &) {
+        [this, gen, requestedLeg](bool ok, const QJsonObject &json, const QString &) {
             if (gen != m_rerouteGeneration || !transitousJourney() ||
                 m_state != QLatin1String("guiding")) return;
             m_rerouting = false;
+            if (requestedLeg != m_legIndex) { emit stateChanged(); return; }
             const auto items = ok ? ItineraryParser::parseTransitous(json) : QVariantList();
-            // Until the full guidance contract is implemented, never replace
-            // an active itinerary with an unverified preview.
-            Q_UNUSED(items)
-            emit announce(tr("Unable to update this journey. Review a new journey in the planner."),
-                          QStringLiteral("stopFailed"));
+            m_transitAlternatives.clear();
+            for (const auto &value : items) {
+                auto item = value.toMap();
+                if (!item.value("geometryComplete").toBool() ||
+                    !item.value("walkingInstructionsComplete").toBool() ||
+                    item.value("itineraryId").toString().isEmpty()) continue;
+                item["previewOnly"] = true;
+                m_transitAlternatives.append(item);
+            }
+            if (m_transitAlternatives.isEmpty())
+                emit announce(tr("No usable replacement journey found."), QStringLiteral("stopFailed"));
+            else
+                emit announce(tr("Alternative connections found."), QStringLiteral("rerouted"));
+            emit transitChanged();
             emit stateChanged();
         });
 }

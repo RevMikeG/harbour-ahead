@@ -228,6 +228,20 @@ void AppSettings::setTomtomApiKey(const QString &key)
     m_s.sync();
     emit tomtomApiKeyChanged();
 }
+QString AppSettings::transitProvider() const
+{
+    return m_s.value(QStringLiteral("nav/transitProvider")).toString() == QLatin1String("here")
+            ? QStringLiteral("here") : QStringLiteral("transitous");
+}
+void AppSettings::setTransitProvider(const QString &provider)
+{
+    if (provider != QLatin1String("here") && provider != QLatin1String("transitous")) return;
+    if (provider == transitProvider()) return;
+    m_s.setValue(QStringLiteral("nav/transitProvider"), provider);
+    m_s.sync();
+    emit transitProviderChanged();
+}
+
 QString AppSettings::drivingProvider() const
 {
     return m_s.value(QStringLiteral("nav/drivingProvider")).toString() == QLatin1String("tomtom")

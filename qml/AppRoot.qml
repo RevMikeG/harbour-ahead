@@ -73,15 +73,79 @@ Item {
         TripPlanner.plan()
     }
 
+    property var mapSelectionCallback: null
+    property string mapSelectionTitle: ""
+    property bool mapSelectionWasFollowing: false
+    function beginMapSelection(label, callback) {
+        root.mapSelectionTitle = label
+        root.mapSelectionWasFollowing = root.navItem ? root.navItem.following : mapView.followMe
+        if (root.navItem) {
+            root.navItem.following = false
+            mapView.setFollowActive(false, 0)
+        } else mapView.setFollowMe(false, false)
+        root.mapSelectionCallback = callback
+    }
+    function finishMapSelection(accept) {
+        var cb = root.mapSelectionCallback
+        var c = mapView.selectionCenter()
+        if (accept && (!c || !c.isValid)) return
+        root.mapSelectionCallback = null
+        if (root.navItem && root.mapSelectionWasFollowing) {
+            root.navItem.following = true
+            mapView.setFollowActive(true, root.navTilt)
+        } else if (!root.navItem && root.mapSelectionWasFollowing && !root.planningActive)
+            mapView.setFollowMe(true, false)
+        if (accept && cb) cb({"title": qsTr("Dropped pin"), "address": "",
+                            "lat": c.latitude, "lng": c.longitude,
+                            "navLat": c.latitude, "navLng": c.longitude})
+    }
+    function applyPlannerPlace(field, place) {
+        AppSettings.addRecent(place)
+        if (field === "via") {
+            if (!TripPlanner.addVia(place)) snackbar.show(qsTr("Unable to add intermediate stop."), "", 4000)
+            return
+        }
+        if (field === "from") TripPlanner.from = place
+        else TripPlanner.to = place
+        TripPlanner.plan()
+    }
+    function chooseJourneyPlace(field, active) {
+        SearchController.query = ""
+        var label = field === "from" ? qsTr("Select starting point") :
+                    field === "via" ? qsTr("Select via point") : qsTr("Select destination")
+        var search = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"),
+                               {"showSavedPlaces": true, "allowMapSelection": true})
+        if (!search) return
+        var chosen = function(place) {
+            stack.pop()
+            if (active) {
+                if (!mapView.hasFreshFix() || mapView.gpsStale ||
+                    !(field === "via" ? Navigator.appendDrivingStop(place) : Navigator.changeDrivingDestination(place)))
+                    snackbar.show(qsTr("Stop safely with a reliable GPS fix to change your journey."), "", 4000)
+                else AppSettings.addRecent(place)
+            } else root.applyPlannerPlace(field, place)
+        }
+        search.placeChosen.connect(chosen)
+        search.mapSelectionRequested.connect(function() { root.beginMapSelection(label, chosen) })
+        search.closed.connect(function() { stack.pop() })
+    }
+
     function openSearch(planDirectly) {
         if (planDirectly === true) SearchController.query = ""
-        var item = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), {"showSavedPlaces": planDirectly === true})
+        var item = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), {"showSavedPlaces": planDirectly === true, "allowMapSelection": planDirectly === true})
         if (item) {
             item.placeChosen.connect(function(place) {
                 stack.pop()
                 AppSettings.addRecent(place)
                 if (planDirectly === true) root.startPlanning(place)
                 else root.openPlaceCard(place)
+            })
+            item.mapSelectionRequested.connect(function() {
+                root.beginMapSelection(qsTr("Select destination"), function(place) {
+                    stack.pop()
+                    AppSettings.addRecent(place)
+                    root.startPlanning(place)
+                })
             })
             item.closed.connect(function() { stack.pop() })
         }
@@ -140,24 +204,7 @@ Item {
                 else
                     mapView.fitInRect(coords, x, y, w, h)
             })
-            item.editField.connect(function(field) {
-                SearchController.query = ""
-                var search = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), {"showSavedPlaces": true})
-                if (search) {
-                    search.placeChosen.connect(function(place) {
-                        stack.pop()
-                        AppSettings.addRecent(place)
-                        if (field === "via") {
-                            if (!TripPlanner.addVia(place)) snackbar.show(qsTr("Unable to add intermediate stop."), "", 4000)
-                            return
-                        }
-                        if (field === "from") TripPlanner.from = place
-                        else TripPlanner.to = place
-                        TripPlanner.plan()
-                    })
-                    search.closed.connect(function() { stack.pop() })
-                }
-            })
+            item.editField.connect(function(field) { root.chooseJourneyPlace(field, false) })
         }
     }
 
@@ -460,8 +507,9 @@ Item {
         anchors.fill: parent
         freeDriveAllowed: stack.depth === 0 && !root.navItem
         onUsableFixReceived: root.refreshPlanningLocation()
-        onMapClicked: root.mapTappedDuringNav(coordinate)
+        onMapClicked: if (!root.mapSelectionCallback) root.mapTappedDuringNav(coordinate)
         onMapLongPressed: {
+            if (root.mapSelectionCallback) return
             if (root.mapTappedDuringNav(coordinate))
                 return
             var c = coordinate
@@ -547,6 +595,7 @@ Item {
 
     ScreenStack {
         id: stack
+        visible: !root.mapSelectionCallback
         z: 30
         panelWidth: root.mapLeftInset
     }
@@ -564,6 +613,49 @@ Item {
 
     // --- Free drive and road alerts ---------------------------------------
     // Warnings run along a car route, or ahead of the car in free drive.
+    Item {
+        anchors.fill: parent
+        z: 45
+        visible: !!root.mapSelectionCallback
+        Rectangle {
+            anchors.centerIn: parent
+            width: 30 * M.dp; height: 2 * M.dp
+            color: M.primary
+        }
+        Rectangle {
+            anchors.centerIn: parent
+            width: 2 * M.dp; height: 30 * M.dp
+            color: M.primary
+        }
+        Card {
+            anchors.top: parent.top
+            anchors.topMargin: M.topInset + M.spacingS
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width - 2*M.spacingM, 360*M.dp)
+            height: selectionHeading.height + 2*M.spacingM
+            Column {
+                id: selectionHeading
+                x: M.spacingM; y: M.spacingM
+                width: parent.width - 2*M.spacingM
+                MText { width: parent.width; variant: "subtitle"; text: root.mapSelectionTitle }
+                MText { width: parent.width; wrapMode: Text.WordWrap; color: M.inkMuted; text: qsTr("Move the map to position the crosshair.") }
+            }
+        }
+        Card {
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: M.spacingM
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width - 2*M.spacingM, 360*M.dp)
+            height: 64*M.dp
+            Row {
+                anchors.centerIn: parent
+                spacing: M.spacingS
+                TextButton { text: qsTr("Cancel"); onClicked: root.finishMapSelection(false) }
+                PrimaryButton { text: qsTr("Use this location"); onClicked: root.finishMapSelection(true) }
+            }
+        }
+    }
+
     Binding {
         target: RoadAlerts
         property: "active"

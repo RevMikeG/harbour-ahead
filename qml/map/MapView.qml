@@ -526,6 +526,17 @@ Item {
         onStreetWorksChanged: streetWorksRefresh.restart()
     }
 
+    function showServiceRoute(segments) {
+        if (!mapLoader.item) return false
+        var coords=mapLoader.item.showServiceRoute(segments)
+        if (coords.length<2) return false
+        root.setFollowMe(false,false)
+        mapLoader.item.fitInRect(coords, 0, 80*M.dp, root.width, Math.max(20,root.height-160*M.dp))
+        return true
+    }
+    function clearServiceRoute() {
+        if (mapLoader.item) mapLoader.item.clearServiceRoute()
+    }
     function clearRoutes() {
         if (mapLoader.item) mapLoader.item.clearRoutes()
     }

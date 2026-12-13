@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "ChargingStations.h"
+#include "ChargingDetour.h"
 #include "FlexiblePolyline.h"
 #include "HereUrls.h"
 #include "ItineraryParser.h"
@@ -30,6 +31,8 @@ class TstDriver : public QObject
     Q_OBJECT
 
 private slots:
+    void charging_detourComparison();
+    void charging_detourValidation();
     void charging_requestFilters();
     void charging_parseCompatibilityAndLicence();
     void charging_routeMatching();
@@ -3520,4 +3523,32 @@ void TstDriver::charging_invalidSearch()
     stations.searchRoute(QStringLiteral("test"),{},5,{},0);
     QVERIFY(!stations.busy());
     QVERIFY(!stations.error().isEmpty());
+}
+
+void TstDriver::charging_detourComparison()
+{
+    const QDateTime departure=QDateTime::fromString("2026-12-13T12:00:00Z",Qt::ISODate);
+    const QVariantMap base{{"length",10000},{"duration",600}};
+    const QVariantMap longer{{"length",12400},{"duration",960}};
+    const auto result=ChargingDetour::compareRoutes(base,longer,departure);
+    QCOMPARE(result.value("extraMetres").toDouble(),2400.0);
+    QCOMPARE(result.value("extraSeconds").toInt(),360);
+    QCOMPARE(QDateTime::fromString(result.value("arrivalTime").toString(),Qt::ISODate),departure.addSecs(960));
+    QCOMPARE(ChargingDetour::compareRoutes(longer,base,departure).value("extraSeconds").toInt(),-360);
+    QVERIFY(ChargingDetour::compareRoutes({},longer,departure).isEmpty());
+}
+
+void TstDriver::charging_detourValidation()
+{
+    AppSettings settings;
+    HereClient client;
+    client.setFixtureDir(QStringLiteral(FIXTURE_DIR));
+    ChargingDetour detour(&settings,&client);
+    const QVariantMap a{{"lat",53.9},{"lng",-2.0}}, b{{"lat",54.0},{"lng",-2.0}};
+    detour.preview(a,b,{},a,"HERE",{});
+    QVERIFY(!detour.busy());
+    QVERIFY(!detour.error().isEmpty());
+    QVERIFY(detour.result().isEmpty());
+    detour.clear();
+    QVERIFY(detour.error().isEmpty());
 }

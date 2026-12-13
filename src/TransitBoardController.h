@@ -8,6 +8,8 @@
 class TransitBoardController : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QVariantList favouriteStops READ favouriteStops NOTIFY favouritesChanged)
+    Q_PROPERTY(bool selectedFavourite READ selectedFavourite NOTIFY favouritesChanged)
     Q_PROPERTY(QVariantMap service READ service NOTIFY serviceChanged)
     Q_PROPERTY(QVariantMap serviceDetails READ serviceDetails NOTIFY serviceChanged)
     Q_PROPERTY(bool serviceBusy READ serviceBusy NOTIFY serviceChanged)
@@ -26,6 +28,10 @@ class TransitBoardController : public QObject
     Q_PROPERTY(QString updatedText READ updatedText NOTIFY boardChanged)
 public:
     explicit TransitBoardController(QObject *parent = nullptr);
+    QVariantList favouriteStops() const { return m_favourites; }
+    bool selectedFavourite() const;
+    Q_INVOKABLE bool isFavourite(const QString &stopId) const;
+    Q_INVOKABLE void toggleFavourite(const QVariantMap &stop);
     QVariantMap service() const { return m_service; }
     QVariantMap serviceDetails() const { return m_serviceDetails; }
     bool serviceBusy() const { return m_serviceBusy; }
@@ -52,11 +58,13 @@ public:
     Q_INVOKABLE void refreshBoard();
     Q_INVOKABLE void closeBoard();
 signals:
+    void favouritesChanged();
     void serviceChanged();
     void searchChanged();
     void stopsChanged();
     void boardChanged();
 private:
+    QVariantList m_favourites;
     TransitousClient m_serviceClient;
     QVariantMap m_service, m_serviceDetails;
     bool m_serviceBusy = false;

@@ -2,6 +2,8 @@
 #include "ItineraryParser.h"
 #include <QDateTime>
 #include <QSettings>
+#include <QtMath>
+#include <algorithm>
 
 TransitBoardController::TransitBoardController(QObject *parent) : QObject(parent)
 {
@@ -113,6 +115,59 @@ void TransitBoardController::closeService()
     m_serviceDetails.clear();
     m_serviceError.clear();
     emit serviceChanged();
+}
+
+void TransitBoardController::clearNearby()
+{
+    ++m_nearbyGeneration;
+    if (m_nearbyReply) m_nearbyReply->abort();
+    m_nearbyReply.clear();
+    m_nearbyBusy=false;
+    m_nearbyStops.clear();
+    m_nearbyError.clear();
+    emit nearbyChanged();
+}
+
+void TransitBoardController::findNearby(double lat, double lng)
+{
+    if (m_nearbyBusy) return;
+    const QGeoCoordinate center(lat,lng);
+    constexpr double radius=2000.0;
+    if (!center.isValid()) return;
+    const auto north=center.atDistanceAndAzimuth(radius,0);
+    const auto south=center.atDistanceAndAzimuth(radius,180);
+    const auto east=center.atDistanceAndAzimuth(radius,90);
+    const auto west=center.atDistanceAndAzimuth(radius,270);
+    const auto url=TransitousClient::stopsUrl(QGeoCoordinate(south.latitude(),west.longitude()),
+                                              QGeoCoordinate(north.latitude(),east.longitude()));
+    if (url.isEmpty()) {
+        m_nearbyError=tr("Nearby search is unavailable at this location.");
+        emit nearbyChanged();
+        return;
+    }
+    const auto generation=++m_nearbyGeneration;
+    m_nearbyBusy=true;
+    m_nearbyError.clear();
+    m_nearbyStops.clear();
+    emit nearbyChanged();
+    m_nearbyReply=m_nearbyClient.plan(url,[this,center,generation](bool ok,const QJsonObject &json,const QString &error) {
+        if (generation!=m_nearbyGeneration) return;
+        m_nearbyBusy=false;
+        if (ok) {
+            const auto stops=ItineraryParser::parseTransitousStops(json);
+            for (const auto &entry : stops) {
+                auto stop=entry.toMap();
+                const auto distance=center.distanceTo(QGeoCoordinate(stop.value("lat").toDouble(),stop.value("lng").toDouble()));
+                if (distance>2000.0) continue;
+                stop["distanceMeters"]=qRound(distance);
+                m_nearbyStops.append(stop);
+            }
+            std::stable_sort(m_nearbyStops.begin(),m_nearbyStops.end(),[](const QVariant &a,const QVariant &b) {
+                return a.toMap().value("distanceMeters").toInt()<b.toMap().value("distanceMeters").toInt();
+            });
+        } else m_nearbyError=error;
+        emit nearbyChanged();
+    });
 }
 
 void TransitBoardController::searchStops(const QString &text)

@@ -22,6 +22,7 @@ QVariantList parseRoutes(const QJsonObject &root, const QString &mode);
 QVariantList parseValhalla(const QJsonObject &root, const QString &mode);
 QVariantList parseTransit(const QJsonObject &root);
 QVariantList parseTransitous(const QJsonObject &root);
+QVariantList parseTransitousWalking(const QJsonObject &root);
 QVariantList parsePlaces(const QJsonObject &root);   // autosuggest / discover / revgeocode
 QString errorMessage(const QJsonObject &root);
 

@@ -292,6 +292,7 @@ void Navigator::start(const QVariantMap &itinerary, const QVariantMap &destinati
     invalidateTraffic();
     m_lastTrafficCheck = -1;
     m_lastTrafficFix = -1;
+    m_journeyPassenger = false;
     m_editingJourney = false;
     m_proposedStops.clear();
     m_proposedDestination.clear();
@@ -337,6 +338,7 @@ void Navigator::stop()
     invalidateTraffic();
     ++m_rerouteGeneration;
     ++m_transitRefreshGeneration;
+    m_journeyPassenger = false;
     m_editingJourney = false;
     m_proposedStops.clear();
     m_proposedDestination.clear();
@@ -407,11 +409,31 @@ QVariantList Navigator::stops() const
     return out;
 }
 
-bool Navigator::canEditJourney() const
+bool Navigator::journeyEditAvailable() const
 {
     return m_mode == QLatin1String("car") && m_state == QLatin1String("guiding")
             && !m_rerouting && m_lastAccuracy >= 0 && m_lastAccuracy <= 35
-            && m_lastSpeed >= 0 && m_lastSpeed < 1.0;
+            && m_lastSpeed >= 0;
+}
+
+bool Navigator::canEditJourney() const
+{
+    return journeyEditAvailable() && (m_lastSpeed < 1.0 || m_journeyPassenger);
+}
+
+bool Navigator::confirmJourneyPassenger()
+{
+    if (!journeyEditAvailable()) return false;
+    m_journeyPassenger = true;
+    emit maneuverChanged();
+    return true;
+}
+
+void Navigator::clearJourneyPassenger()
+{
+    if (!m_journeyPassenger) return;
+    m_journeyPassenger = false;
+    emit maneuverChanged();
 }
 
 static bool validJourneyPlace(const QVariantMap &p)
@@ -710,6 +732,8 @@ void Navigator::positionLost()
     invalidateTraffic();
     ++m_rerouteGeneration;
     if (m_rerouting) dropFailedStop();
+    cancelJourneyEdit();
+    m_journeyPassenger = false;
     m_rerouting = false;
     m_snapped = false;
     m_offRoute = false;

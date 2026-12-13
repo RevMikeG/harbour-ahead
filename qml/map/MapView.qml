@@ -504,23 +504,11 @@ Item {
             // Draw public transport legs independently: no artificial straight
             // connector across a missing geometry or an interchange.
             if (it.mode === "transit" && it.legs && it.legs.length) {
-                var palette = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#6A51A3", "#B8860B"]
-                var rideIndex = 0
-                var previousColor = ""
+                var colors = Fmt.transitLegColors(it.legs)
                 for (var j = 0; j < it.legs.length; ++j) {
                     var leg = it.legs[j]
                     var walking = leg.type === "pedestrian"
-                    var color = "#687783"
-                    if (!walking) {
-                        var supplied = String(leg.lineColor || "").replace(/^#/, "")
-                        color = /^[0-9a-fA-F]{6}$/.test(supplied) ? "#" + supplied.toUpperCase() : ""
-                        if (!color || color === "#FFFFFF" || color === "#000000" || color === previousColor)
-                            color = palette[rideIndex % palette.length]
-                        if (color === previousColor)
-                            color = palette[(rideIndex + 1) % palette.length]
-                        previousColor = color
-                        ++rideIndex
-                    }
+                    var color = colors[j]
                     if (leg.coordinates && leg.coordinates.length >= 2)
                         mapLoader.item.addRoute("routeSelLeg" + j, leg.coordinates, color, true, walking, [])
                 }

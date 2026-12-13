@@ -97,6 +97,7 @@ Item {
     property real _showHeading: 0
     property real _lastTickMs: 0
 
+    signal serviceStopClicked(var stop)
     signal transitStopClicked(var stop)
     property bool transitLayerEnabled: false
     property bool transitMapAllowed: false
@@ -526,10 +527,11 @@ Item {
         onStreetWorksChanged: streetWorksRefresh.restart()
     }
 
-    function showServiceRoute(segments) {
+    function showServiceRoute(segments, stops, selectedId) {
         if (!mapLoader.item) return false
         var coords=mapLoader.item.showServiceRoute(segments)
         if (coords.length<2) return false
+        mapLoader.item.setServiceStops(stops || [],selectedId || "")
         root.setFollowMe(false,false)
         mapLoader.item.fitInRect(coords, 0, 80*M.dp, root.width, Math.max(20,root.height-160*M.dp))
         return true
@@ -858,6 +860,7 @@ Item {
         Connections {
             target: mapLoader.item
             ignoreUnknownSignals: true
+            onServiceStopClicked: root.serviceStopClicked(stop)
             onTransitStopClicked: root.transitStopClicked(stop)
             onChargingStationClicked: root.chargingStationClicked(station)
             onMapClicked: root.mapClicked(coordinate)

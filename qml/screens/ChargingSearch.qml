@@ -15,7 +15,7 @@ Item {
     signal placeChosen(var place)
     function refresh() {
         selected = null
-        if (!searchOrigin || searchOrigin.lat === undefined || searchOrigin.lng === undefined) return
+        if (!searchOrigin || searchOrigin.lat === undefined || searchOrigin.lng === undefined) { ChargingStations.clear(); return }
         ChargingStations.search(AppSettings.chargingApiKey, searchOrigin.lat, searchOrigin.lng,
             radiusKm, AppSettings.chargingConnector > 0 ? [AppSettings.chargingConnector] : [],
             AppSettings.chargingMinPower, networkId)
@@ -45,7 +45,7 @@ Item {
             width: parent.width
             visible: !root.selected
             height: visible ? 48*M.dp : 0
-            TextButton { width: parent.width/2; text: qsTr("Near me"); onClicked: { root.searchOrigin=root.nearPlace; root.refresh() } }
+            TextButton { width: parent.width/2; text: root.nearPlace && root.nearPlace.title === qsTr("Map centre") ? qsTr("Map centre") : qsTr("Near me"); onClicked: { root.searchOrigin=root.nearPlace; root.refresh() } }
             TextButton { width: parent.width/2; text: qsTr("Near destination"); enabled: !!root.destination; opacity: enabled ? 1 : 0.4
                 onClicked: { root.searchOrigin=root.destination; root.refresh() } }
         }

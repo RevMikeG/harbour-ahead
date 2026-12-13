@@ -3564,6 +3564,7 @@ void TstDriver::transitous_requestContracts()
     QCOMPARE(plan.allQueryItemValues("detailedLegs").size(),1);
     QCOMPARE(plan.allQueryItemValues("detailedTransfers").size(),1);
     QCOMPARE(plan.queryItemValue("joinInterlinedLegs"),QStringLiteral("false"));
+    QCOMPARE(plan.queryItemValue("useRoutedTransfers"),QStringLiteral("true"));
     const QUrlQuery walk(TransitousClient::walkUrl(a,b));
     QCOMPARE(walk.queryItemValue("directModes"),QStringLiteral("WALK"));
     const QUrl refresh = TransitousClient::refreshUrl("id-123");

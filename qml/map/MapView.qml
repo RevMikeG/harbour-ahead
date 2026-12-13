@@ -107,7 +107,6 @@ Item {
                 || mapLoader.item.zoomLevel < 11) {
             if (lastChargingCenter || ChargingMap.busy || ChargingMap.stations.length) ChargingMap.clear()
             lastChargingCenter=null
-            lastChargingRequest=0
             if (mapLoader.item) mapLoader.item.clearChargingStations()
             return
         }
@@ -122,7 +121,7 @@ Item {
             AppSettings.chargingConnector>0 ? [AppSettings.chargingConnector] : [],
             AppSettings.chargingMinPower,0)
     }
-    onChargingMapAllowedChanged: refreshChargingMap(true)
+    onChargingMapAllowedChanged: refreshChargingMap(false)
     Timer {
         interval: 5000; repeat: true
         running: AppSettings.chargingLayer && root.chargingMapAllowed

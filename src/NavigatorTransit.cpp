@@ -37,6 +37,7 @@ Navigator::TransitLeg Navigator::parseTransitLeg(const QVariantMap &legMap) cons
 {
     TransitLeg leg;
     leg.type = legMap.value(QStringLiteral("type")).toString();
+    leg.stayOnVehicle = legMap.value("stayOnVehicle").toBool();
     leg.transportMode = legMap.value(QStringLiteral("transportMode")).toString();
     leg.lineName = legMap.value(QStringLiteral("lineName")).toString();
     leg.headsign = legMap.value(QStringLiteral("headsign")).toString();
@@ -171,8 +172,20 @@ void Navigator::loadWalkLegIntoRouteState(const TransitLeg &leg)
     m_announcedNow.fill(false, m_maneuvers.size());
 }
 
+bool Navigator::stayOnVehicle() const
+{
+    if (!transitousJourney() || m_legIndex < 0 || m_legIndex + 1 >= m_legs.size()) return false;
+    const auto &next = m_legs.at(m_legIndex + 1);
+    const auto legs = m_itinerary.value("legs").toList();
+    return m_legs.at(m_legIndex).type == QLatin1String("transit") &&
+           next.type == QLatin1String("transit") && next.stayOnVehicle &&
+           m_legIndex + 1 < legs.size() && !legs.at(m_legIndex + 1).toMap().value("cancelled").toBool();
+}
+
 void Navigator::enterLeg(int index)
 {
+    const bool continuing = index == m_legIndex + 1 && stayOnVehicle() &&
+        (m_transitPhase == QLatin1String("ride") || m_transitPhase == QLatin1String("alight"));
     m_transitAlternatives.clear();
     m_legIndex = index;
     m_missedConnection = false;
@@ -193,7 +206,7 @@ void Navigator::enterLeg(int index)
         m_transitPhase = QStringLiteral("walk");
         loadWalkLegIntoRouteState(leg);
     } else {
-        m_transitPhase = QStringLiteral("wait");
+        m_transitPhase = continuing ? QStringLiteral("ride") : QStringLiteral("wait");
         const auto itineraryLegs = m_itinerary.value("legs").toList();
         if (transitousJourney() && index < itineraryLegs.size() &&
             itineraryLegs.at(index).toMap().value("cancelled").toBool()) {
@@ -204,6 +217,8 @@ void Navigator::enterLeg(int index)
         for (TransitStop &s : leg.stops)
             s.passed = false;
         m_stopsRemaining = leg.stops.size() + 1;
+        if (continuing)
+            emit announce(tr("Stay on board. Continuing as %1").arg(leg.lineName), QStringLiteral("boarded"));
     }
     emit maneuverChanged();
     emit transitChanged();
@@ -297,6 +312,14 @@ void Navigator::updateTransitPosition(double lat, double lng, double accuracyM,
         // from the moment it's boarded) must not jump straight to "alight":
         // that still needs to actually be near the end, by distance or time.
         const bool nearEnd = distToEnd <= kAlightRadius || (timeToEnd >= 0 && timeToEnd <= kAlightNowMs * 2);
+        if (stayOnVehicle()) {
+            if (distToEnd <= kStopPassedSlack && bestPerp >= 0 && bestPerp <= kStopRadius) {
+                enterLeg(m_legIndex + 1);
+                return;
+            }
+            emit transitChanged();
+            return;
+        }
         if (m_transitPhase == QStringLiteral("ride") && m_stopsRemaining <= 1 && nearEnd) {
             m_transitPhase = QStringLiteral("alight");
             if (!m_announcedAlight) {
@@ -355,7 +378,7 @@ void Navigator::updateTransitTick(qint64 tsMs)
         // the scheduled arrival instead (same window as the GPS path uses).
         const qint64 timeToEnd = leg.toExpectedMs > 0 ? leg.toExpectedMs - tsMs : -1;
         const bool nearEnd = timeToEnd >= 0 && timeToEnd <= kAlightNowMs * 2;
-        if (m_stopsRemaining <= 1 && nearEnd && m_transitPhase == QStringLiteral("ride")) {
+        if (!stayOnVehicle() && m_stopsRemaining <= 1 && nearEnd && m_transitPhase == QStringLiteral("ride")) {
             m_transitPhase = QStringLiteral("alight");
             if (!m_announcedAlight) {
                 m_announcedAlight = true;

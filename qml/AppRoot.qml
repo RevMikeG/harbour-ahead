@@ -630,6 +630,7 @@ Item {
         var item = stack.push(Qt.resolvedUrl("screens/SettingsScreen.qml"), {})
         if (item) {
             item.closed.connect(function() { stack.pop() })
+            item.aboutRequested.connect(function() { root.openAbout() })
             item.signDataRequested.connect(function() {
                 var packs = stack.push(Qt.resolvedUrl("screens/SignPacksScreen.qml"), {})
                 if (packs) packs.closed.connect(function() { stack.pop() })

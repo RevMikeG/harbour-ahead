@@ -6,6 +6,27 @@ TransitBoardController::TransitBoardController(QObject *parent) : QObject(parent
 {
 }
 
+void TransitBoardController::searchStops(const QString &text)
+{
+    if (m_searchBusy) return;
+    const auto url = TransitousClient::stopSearchUrl(text);
+    m_searchResults.clear();
+    if (url.isEmpty()) {
+        m_searchError = tr("Enter at least two characters (maximum 120).");
+        emit searchChanged();
+        return;
+    }
+    m_searchBusy = true;
+    m_searchError.clear();
+    emit searchChanged();
+    m_searchClient.plan(url, [this](bool ok, const QJsonObject &json, const QString &error) {
+        m_searchBusy = false;
+        m_searchResults = ok ? ItineraryParser::parseTransitousStops(json) : QVariantList();
+        m_searchError = ok ? QString() : error;
+        emit searchChanged();
+    });
+}
+
 void TransitBoardController::loadStops(double south, double west, double north, double east)
 {
     if (m_stopsBusy) return;

@@ -188,6 +188,11 @@ Item {
                                 text: modelData === "arrival" ? qsTr("Arrival") : qsTr("Departure")
                             }
                             MText {
+                                width: parent.width; variant: "caption"; color: M.inkMuted
+                                visible: !!point.stop[modelData+"Date"]
+                                text: point.stop[modelData+"Date"] ? Qt.formatDate(new Date(point.stop[modelData+"Date"]+"T12:00:00"),"ddd d MMM") : ""
+                            }
+                            MText {
                                 width: parent.width
                                 text: point.stop[modelData+"Scheduled"] || point.stop[modelData+"Text"] || "—"
                                 font.strikeout: !!point.stop.cancelled

@@ -4,6 +4,7 @@
 #include "HereUrls.h"
 #include "ItineraryParser.h"
 #include <QGeoCoordinate>
+#include <QTimer>
 #include <algorithm>
 
 namespace {
@@ -372,6 +373,17 @@ void TripPlanner::request(const QString &mode)
     if (mode == QLatin1String("transit") && !m_client->fixtureMode()
             && m_settings->transitProvider() == QLatin1String("transitous")) {
         const int gen = m_generation;
+        const int wait = m_transitous.requestWaitMs();
+        if (wait > 0) {
+            if (wait > 5000) {
+                finish(mode,false,{},tr("Public transport updates temporarily limited. Please try again later."));
+                return;
+            }
+            QTimer::singleShot(wait+50,this,[this,gen,mode]() {
+                if (gen==m_generation && m_planning) request(mode);
+            });
+            return;
+        }
         auto coordinate = [](const QVariantMap &place) {
             bool latOk = false, lngOk = false;
             const double lat = place.value("navLat", place.value("lat")).toDouble(&latOk);

@@ -154,6 +154,7 @@ Item {
         var page = stack.push(Qt.resolvedUrl("screens/ChargingSearch.qml"),
                               {"nearPlace": near, "destination": destination || null,
                                "viaPreview": field === "via", "activeJourney": active,
+                               "currentOrigin": function() { return mapView.hasFreshFix() && !mapView.gpsStale ? root.meAsPlace() : null },
                                "routeCoordinates": active ? Navigator.remainingRouteCoordinates() :
                                   (root.planningActive && TripPlanner.selectedMode === "car" ? (TripPlanner.selected.coordinates || []) : [])})
         if (!page) return

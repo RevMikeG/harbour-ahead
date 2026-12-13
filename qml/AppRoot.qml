@@ -152,7 +152,9 @@ Item {
             if (c && c.isValid) near = {"lat": c.latitude, "lng": c.longitude, "title": qsTr("Map centre")}
         }
         var page = stack.push(Qt.resolvedUrl("screens/ChargingSearch.qml"),
-                              {"nearPlace": near, "destination": destination || null})
+                              {"nearPlace": near, "destination": destination || null,
+                               "routeCoordinates": active ? Navigator.remainingRouteCoordinates() :
+                                  (root.planningActive && TripPlanner.selectedMode === "car" ? (TripPlanner.selected.coordinates || []) : [])})
         if (!page) return
         page.closed.connect(function() { ChargingStations.clear(); stack.pop() })
         page.placeChosen.connect(function(place) {

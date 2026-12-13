@@ -8,6 +8,10 @@
 class TransitBoardController : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QVariantMap service READ service NOTIFY serviceChanged)
+    Q_PROPERTY(QVariantMap serviceDetails READ serviceDetails NOTIFY serviceChanged)
+    Q_PROPERTY(bool serviceBusy READ serviceBusy NOTIFY serviceChanged)
+    Q_PROPERTY(QString serviceError READ serviceError NOTIFY serviceChanged)
     Q_PROPERTY(QVariantList searchResults READ searchResults NOTIFY searchChanged)
     Q_PROPERTY(bool searchBusy READ searchBusy NOTIFY searchChanged)
     Q_PROPERTY(QString searchError READ searchError NOTIFY searchChanged)
@@ -22,6 +26,13 @@ class TransitBoardController : public QObject
     Q_PROPERTY(QString updatedText READ updatedText NOTIFY boardChanged)
 public:
     explicit TransitBoardController(QObject *parent = nullptr);
+    QVariantMap service() const { return m_service; }
+    QVariantMap serviceDetails() const { return m_serviceDetails; }
+    bool serviceBusy() const { return m_serviceBusy; }
+    QString serviceError() const { return m_serviceError; }
+    Q_INVOKABLE void openService(const QVariantMap &service);
+    Q_INVOKABLE void refreshService();
+    Q_INVOKABLE void closeService();
     QVariantList searchResults() const { return m_searchResults; }
     bool searchBusy() const { return m_searchBusy; }
     QString searchError() const { return m_searchError; }
@@ -41,10 +52,16 @@ public:
     Q_INVOKABLE void refreshBoard();
     Q_INVOKABLE void closeBoard();
 signals:
+    void serviceChanged();
     void searchChanged();
     void stopsChanged();
     void boardChanged();
 private:
+    TransitousClient m_serviceClient;
+    QVariantMap m_service, m_serviceDetails;
+    bool m_serviceBusy = false;
+    QString m_serviceError;
+    quint64 m_serviceGeneration = 0;
     TransitousClient m_searchClient;
     QVariantList m_searchResults;
     bool m_searchBusy = false;

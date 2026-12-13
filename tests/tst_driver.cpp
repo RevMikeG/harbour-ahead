@@ -7,6 +7,7 @@
 #include <QUrlQuery>
 #include <cmath>
 
+#include "ChargingStations.h"
 #include "FlexiblePolyline.h"
 #include "HereUrls.h"
 #include "ItineraryParser.h"
@@ -29,6 +30,10 @@ class TstDriver : public QObject
     Q_OBJECT
 
 private slots:
+    void charging_requestFilters();
+    void charging_parseCompatibilityAndLicence();
+    void charging_routeMatching();
+    void charging_invalidSearch();
     void nhVmsParser();
     void nhRestrictionsParser();
     void nhRouteMatching();
@@ -3445,4 +3450,74 @@ void TstDriver::streetWorksClosureOverlap()
     n=nh;n.insert("source","open");n.insert("type","closure");n.insert("country","GB");
     n.insert("redistribution_allowed",false);check(work,n,1);
     n.insert("country","FR");check(work,n,0);
+}
+
+void TstDriver::charging_requestFilters()
+{
+    const QUrl url=ChargingStations::requestUrl(53.9,-2.0,150,QVariantList{25},42);
+    QCOMPARE(url.scheme(),QStringLiteral("https"));
+    const QUrlQuery q(url);
+    QCOMPARE(q.queryItemValue("opendata"),QStringLiteral("true"));
+    QCOMPARE(q.queryItemValue("connectiontypeid"),QStringLiteral("25,1036"));
+    QCOMPARE(q.queryItemValue("operatorid"),QStringLiteral("42"));
+    QCOMPARE(q.queryItemValue("distance").toDouble(),100.0);
+    QVERIFY(!q.hasQueryItem("key"));
+    QVERIFY(ChargingStations::requestUrl(100,-2,25,{},0).isEmpty());
+}
+
+void TstDriver::charging_parseCompatibilityAndLicence()
+{
+    const QJsonObject provider{{"Title","Test data contributor"},{"License","CC BY 4.0"},{"IsOpenDataLicensed",true}};
+    const QJsonObject address{{"Title","Test charger"},{"Latitude",53.9},{"Longitude",-2.0}};
+    const QJsonArray connections{
+        QJsonObject{{"ConnectionTypeID",2},{"PowerKW",50}},
+        QJsonObject{{"ConnectionTypeID",1036},{"PowerKW",22}},
+        QJsonObject{{"ConnectionTypeID",33},{"PowerKW",150}}
+    };
+    const QJsonObject valid{{"ID",1},{"OperatorID",42},{"DataProvider",provider},{"AddressInfo",address},{"Connections",connections}};
+    auto restricted=valid;
+    restricted["ID"]=2;
+    restricted["DataProvider"]=QJsonObject{{"Title","Restricted"},{"License","Restricted"},{"IsOpenDataLicensed",false}};
+    auto missing=valid; missing["ID"]=3; missing.remove("AddressInfo");
+    const QJsonArray items{valid,valid,restricted,missing};
+    auto results=ChargingStations::parse(items,QVariantList{25},20,42);
+    QCOMPARE(results.size(),1);
+    QCOMPARE(results.first().toMap().value("maxPowerKw").toDouble(),22.0);
+    QCOMPARE(results.first().toMap().value("operatorId").toInt(),42);
+    QVERIFY(ChargingStations::parse(items,QVariantList{25},50,0).isEmpty());
+    QVERIFY(ChargingStations::parse(items,QVariantList{2},100,0).isEmpty());
+    QVERIFY(ChargingStations::parse(items,{},0,99).isEmpty());
+    QCOMPARE(ChargingStations::parse(items,QVariantList{33},100,0).size(),1);
+}
+
+void TstDriver::charging_routeMatching()
+{
+    const QVariantList route{QVariant::fromValue(QGeoCoordinate(53.9,-2.0)),
+        QVariant::fromValue(QGeoCoordinate(53.9,-1.9)),
+        QVariant::fromValue(QGeoCoordinate(54.0,-1.9))};
+    const QVariantMap early{{"ocmId",1},{"lat",53.901},{"lng",-1.98}};
+    const QVariantMap late{{"ocmId",2},{"lat",53.98},{"lng",-1.899}};
+    const QVariantMap off{{"ocmId",3},{"lat",54.1},{"lng",-2.0}};
+    const QVariantMap missing{{"ocmId",4}};
+    const auto matches=ChargingStations::matchRoute(QVariantList{late,early,off,early,missing},route,1.0);
+    QCOMPARE(matches.size(),2);
+    QCOMPARE(matches.first().toMap().value("ocmId").toInt(),1);
+    QCOMPARE(matches.last().toMap().value("ocmId").toInt(),2);
+    QVERIFY(matches.first().toMap().value("distanceFromRoute").toDouble()<200);
+    QVERIFY(matches.last().toMap().value("distanceAlongRoute").toDouble()>matches.first().toMap().value("distanceAlongRoute").toDouble());
+    QVERIFY(ChargingStations::matchRoute(QVariantList{early},{},1.0).isEmpty());
+}
+
+void TstDriver::charging_invalidSearch()
+{
+    ChargingStations stations;
+    stations.search(QString(),53.9,-2,25,{},0,0);
+    QVERIFY(!stations.busy());
+    QVERIFY(!stations.error().isEmpty());
+    QVERIFY(stations.stations().isEmpty());
+    stations.clear();
+    QVERIFY(stations.error().isEmpty());
+    stations.searchRoute(QStringLiteral("test"),{},5,{},0);
+    QVERIFY(!stations.busy());
+    QVERIFY(!stations.error().isEmpty());
 }

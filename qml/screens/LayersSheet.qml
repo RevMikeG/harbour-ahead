@@ -76,6 +76,30 @@ Item {
         Item { width: 1; height: M.spacingM }
         Divider { width: parent.width }
 
+        ListRow {
+            width: parent.width
+            iconName: "place"
+            title: qsTr("Public transport stops")
+            showDivider: false
+            SwitchM {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.rightMargin: M.spacingM
+                checked: AppSettings.transitStopLayer
+                onToggled: AppSettings.transitStopLayer = checked
+            }
+            onClicked: AppSettings.transitStopLayer = !AppSettings.transitStopLayer
+        }
+        MText {
+            x: M.spacingM
+            width: parent.width - 2*M.spacingM
+            variant: "caption"
+            color: M.inkMuted
+            wrapMode: Text.WordWrap
+            visible: AppSettings.transitStopLayer
+            text: qsTr("Zoom in and tap a stop to see departures and arrivals.")
+        }
+        Divider { width: parent.width }
         MText { x: M.spacingM; variant: "caption"; color: M.inkMuted; text: qsTr("Theme") }
         Row {
             x: M.spacingM

@@ -1266,7 +1266,6 @@ QVariantList ItineraryParser::parseTransitous(const QJsonObject &root)
             QString line = l.value("displayName").toString();
             if (line.isEmpty()) line = l.value("routeShortName").toString();
             if (line.isEmpty()) line = l.value("routeLongName").toString();
-            const auto actions = walking ? motisWalkActions(l.value("steps").toArray(), geometry, to) : QVariantList();
             const bool stayOn = !walking && l.value("interlineWithPreviousLeg").toBool();
             if (stayOn && (legs.isEmpty() || legs.last().toMap().value("type").toString() != "transit")) {
                 valid = false; break;

@@ -179,7 +179,39 @@ Item {
                     font.pixelSize: Silica.Theme.fontSizeExtraSmall
                     color: Silica.Theme.secondaryColor
                     wrapMode: Text.WordWrap
-                    text: qsTr("TomTom supports driving routes and traffic. Lane guidance is experimental. HERE remains in use for search and public transport. Country-specific toll avoidance is not available with TomTom.")
+                    text: qsTr("TomTom supports driving routes and traffic. Lane guidance is experimental. HERE remains in use for search. Country-specific toll avoidance is not available with TomTom.")
+                }
+            }
+
+            SettingsSection {
+                width: parent.width
+                sectionTitle: qsTr("Public transport")
+                iconName: "directions"
+                expanded: root.openSection === "transit"
+                onToggleRequested: root.toggleSection("transit", sectionItem)
+                Silica.ComboBox {
+                    width: parent.width
+                    label: qsTr("Public transport provider")
+                    currentIndex: AppSettings.transitProvider === "here" ? 1 : 0
+                    menu: Silica.ContextMenu {
+                        Silica.MenuItem { text: "Transitous"; onClicked: AppSettings.transitProvider = "transitous" }
+                        Silica.MenuItem { text: "HERE"; onClicked: AppSettings.transitProvider = "here" }
+                    }
+                }
+                Silica.Label {
+                    x: Silica.Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    color: Silica.Theme.secondaryColor
+                    wrapMode: Text.WordWrap
+                    text: AppSettings.transitProvider === "here"
+                          ? qsTr("HERE public transport requires your HERE API key in Routing and API keys.")
+                          : qsTr("Transitous uses open public transport data and does not require an API key. Coverage and live information vary by operator. Journey coordinates are sent to Transitous when you request a route.")
+                }
+                Silica.Button {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTr("Data sources and attribution")
+                    onClicked: Qt.openUrlExternally("https://transitous.org/sources/")
                 }
             }
 

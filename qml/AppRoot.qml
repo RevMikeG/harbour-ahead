@@ -243,8 +243,10 @@ Item {
     }
 
     property bool serviceMapPreview: false
+    property var serviceMapStop: null
     function closeServiceMapPreview() {
         mapView.clearServiceRoute()
+        root.serviceMapStop=null
         root.serviceMapPreview=false
     }
     function openTransitService(service) {
@@ -253,9 +255,9 @@ Item {
         var page=stack.push(Qt.resolvedUrl("screens/TransitServiceScreen.qml"), {})
         if (page) {
             page.closed.connect(function() { root.closeServiceMapPreview(); TransitBoard.closeService(); stack.pop() })
-            page.mapRequested.connect(function(segments) {
+            page.mapRequested.connect(function(segments,stops,selectedId) {
                 if (root.navItem || root.mapSelectionCallback) return
-                if (mapView.showServiceRoute(segments)) root.serviceMapPreview=true
+                if (mapView.showServiceRoute(segments,stops,selectedId)) root.serviceMapPreview=true
             })
         } else TransitBoard.closeService()
     }
@@ -744,6 +746,7 @@ Item {
         chargingMapAllowed: !root.mapSelectionCallback && (stack.depth === 0 || (stack.depth === 1 && (root.planningActive || !!root.navItem)))
         transitLayerEnabled: AppSettings.transitStopLayer
         transitMapAllowed: !root.mapSelectionCallback && !root.navItem && (stack.depth === 0 || (stack.depth === 1 && root.planningActive))
+        onServiceStopClicked: if (root.serviceMapPreview) root.serviceMapStop=stop
         onTransitStopClicked: root.openTransitMarker(stop)
         onChargingStationClicked: root.openChargingMarker(station)
         onUsableFixReceived: root.refreshPlanningLocation()
@@ -872,6 +875,38 @@ Item {
                 MText { width: parent.width; variant: "subtitle"; text: qsTr("Service route") }
                 MText { width: parent.width; variant: "caption"; text: qsTr("Return to calling points"); color: M.inkMuted }
             }
+        }
+    }
+    Card {
+        visible: root.serviceMapPreview && !!root.serviceMapStop
+        z: 35
+        anchors.left: parent.left; anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: M.spacingM
+        height: serviceStopInfo.height+2*M.spacingM
+        Column {
+            id: serviceStopInfo
+            x: M.spacingM; y: M.spacingM
+            width: parent.width-2*M.spacingM
+            spacing: M.spacingS
+            MText {
+                width: parent.width; variant: "title"; wrapMode: Text.WordWrap
+                text: root.serviceMapStop ? root.serviceMapStop.name : ""
+            }
+            MText {
+                width: parent.width; wrapMode: Text.WordWrap
+                text: root.serviceMapStop ? qsTr("Arrival %1 · Departure %2").arg(root.serviceMapStop.arrivalText || "—").arg(root.serviceMapStop.departureText || "—") : ""
+            }
+            MText {
+                width: parent.width; wrapMode: Text.WordWrap; variant: "caption"
+                visible: !!root.serviceMapStop && !!root.serviceMapStop.platform
+                text: qsTr("Platform %1").arg(root.serviceMapStop ? root.serviceMapStop.platform : "")
+            }
+            MText {
+                visible: !!root.serviceMapStop && !!root.serviceMapStop.cancelled
+                text: qsTr("Cancelled stop")
+            }
+            TextButton { text: qsTr("Close"); onClicked: root.serviceMapStop=null }
         }
     }
     Snackbar {

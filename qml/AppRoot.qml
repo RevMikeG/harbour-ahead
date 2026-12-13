@@ -237,6 +237,7 @@ Item {
         TransitBoard.openBoard(stop, arrivals)
         var page=stack.push(Qt.resolvedUrl("screens/TransitBoardScreen.qml"), {})
         if (page) {
+            page.foreground = Qt.binding(function() { return stack.currentItem === page && stack.visible && Qt.application.state === Qt.ApplicationActive })
             page.closed.connect(function() { TransitBoard.closeBoard(); stack.pop() })
             page.serviceChosen.connect(root.openTransitService)
         } else TransitBoard.closeBoard()

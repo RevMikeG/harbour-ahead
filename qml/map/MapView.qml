@@ -564,6 +564,7 @@ Item {
                     if (leg.coordinates && leg.coordinates.length >= 2)
                         mapLoader.item.addRoute("routeSelLeg" + j, leg.coordinates, color, true, walking, [])
                 }
+                if (mapLoader.item.setJourneyStops) mapLoader.item.setJourneyStops(it.legs,colors)
                 return
             }
             var dashed = it.mode === "pedestrian"

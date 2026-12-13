@@ -190,13 +190,17 @@ Depending on the selected services, location, search terms, route endpoints and 
 
 ## Roadmap
 
-| Version | Planned features |
+| Version | What's coming |
 | --- | --- |
-| **1.0.0** | First stable ARM64 release milestone; intended Jolla Store submission |
-| **1.1** | Expanded journey planning, route exploration and public transport capabilities |
-| **1.2** | Further improvements to journey planning, travel information, map exploration and connectivity resilience |
+| **1.0** | First stable release. |
+| **1.1** | More flexible journeys with multiple stops, the freedom to change plans along the way, and easier discovery of EV charging stations. |
+| **1.2** | Better public transport planning, with more journey choices and up-to-date departure information where available. |
+| **1.3** | Easier discovery of places to eat, shop and visit, with map-based search results and opening-hours filters. |
+| **1.4** | Greater freedom to travel without an internet connection, with downloadable maps, offline search and navigation. |
 
-The roadmap is subject to testing, data availability and technical feasibility.
+Alongside these releases, work continues to improve traffic information and expand European coverage.
+
+Planned features are subject to testing, data availability and technical feasibility.
 
 ## Feedback and contributions
 

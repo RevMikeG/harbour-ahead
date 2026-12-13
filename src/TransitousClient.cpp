@@ -52,6 +52,20 @@ QUrl TransitousClient::walkUrl(const QGeoCoordinate &from, const QGeoCoordinate 
     return url;
 }
 
+QUrl TransitousClient::boardUrl(const QString &stopId, bool arrivals, int count)
+{
+    if (stopId.trimmed().isEmpty() || stopId.size() > 1024) return {};
+    QUrl url("https://api.transitous.org/api/v6/stoptimes");
+    QUrlQuery query;
+    query.addQueryItem("stopId", stopId);
+    query.addQueryItem("arriveBy", arrivals ? "true" : "false");
+    // Explicit future-facing direction is required for arrival boards.
+    query.addQueryItem("direction", "LATER");
+    query.addQueryItem("n", QString::number(qBound(1, count, 40)));
+    url.setQuery(query);
+    return url;
+}
+
 QUrl TransitousClient::refreshUrl(const QString &itineraryId)
 {
     if (itineraryId.trimmed().isEmpty() || itineraryId.size() > 8192) return {};
@@ -74,7 +88,8 @@ QPointer<QNetworkReply> TransitousClient::plan(const QUrl &url, Callback callbac
     if (!url.isValid() || url.scheme() != QLatin1String("https") ||
         url.host() != QLatin1String("api.transitous.org") ||
         (url.path() != QLatin1String("/api/v6/plan") &&
-         url.path() != QLatin1String("/api/v6/refresh-itinerary")) ||
+         url.path() != QLatin1String("/api/v6/refresh-itinerary") &&
+         url.path() != QLatin1String("/api/v6/stoptimes")) ||
         !url.userInfo().isEmpty() || url.port(-1) != -1)
         return fail(tr("Invalid public transport request."));
 
@@ -83,9 +98,10 @@ QPointer<QNetworkReply> TransitousClient::plan(const QUrl &url, Callback callbac
         if (now - it.value().stamp >= kCacheMs) it = m_cache.erase(it);
         else ++it;
     }
+    const bool board = url.path() == QLatin1String("/api/v6/stoptimes");
     const bool refresh = url.path() == QLatin1String("/api/v6/refresh-itinerary");
     const auto cached = m_cache.constFind(url);
-    if (!refresh && cached != m_cache.constEnd()) {
+    if (!refresh && !board && cached != m_cache.constEnd()) {
         const auto json = cached.value().result;
         QTimer::singleShot(0, this, [callback, json]() { callback(true, json, QString()); });
         return {};
@@ -108,7 +124,7 @@ QPointer<QNetworkReply> TransitousClient::plan(const QUrl &url, Callback callbac
     connect(reply, &QNetworkReply::readyRead, this, [reply]() {
         if (reply->bytesAvailable() > kMaxBytes) reply->abort();
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, url, callback, refresh]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, url, callback, refresh, board]() {
         m_active.clear();
         reply->deleteLater();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -128,14 +144,15 @@ QPointer<QNetworkReply> TransitousClient::plan(const QUrl &url, Callback callbac
         QJsonParseError error;
         const auto doc = QJsonDocument::fromJson(reply->readAll(), &error);
         if (error.error != QJsonParseError::NoError || !doc.isObject() ||
-            (refresh ? !doc.object().value("legs").isArray() :
+            (board ? !doc.object().value("stopTimes").isArray() :
+            refresh ? !doc.object().value("legs").isArray() :
             !doc.object().value("itineraries").isArray() && !doc.object().value("direct").isArray())) {
             callback(false, {}, tr("Invalid public transport response."));
             return;
         }
         QJsonObject json = doc.object();
         if (refresh) json = QJsonObject{{"itineraries", QJsonArray{json}}};
-        else {
+        else if (!board) {
             if (m_cache.size() >= 8) m_cache.clear();
             m_cache.insert(url, Cached{m_clock.elapsed(), json});
         }

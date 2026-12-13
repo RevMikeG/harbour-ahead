@@ -849,6 +849,33 @@ Item {
         onSelectionChanged: { root.closeRouteMapPreview(); root.updateRoutePreview() }
     }
 
+    // Layer requests are independent: do not imply that the base map or
+    // another layer is busy. POI discovery will connect its own busy state.
+    Row {
+        id: mapLayerLoading
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.topMargin: M.topInset+M.spacingS
+        anchors.leftMargin: root.mapLeftInset+M.spacingM
+        spacing: 5*M.dp
+        z: 21
+        visible: !root.navItem && !root.mapSelectionCallback &&
+                 !root.serviceMapPreview && !root.routeMapPreview &&
+                 (stack.depth===0 || (root.wide && root.planningActive))
+        MapLayerSpinner {
+            ringColor: "#168a51"
+            loading: AppSettings.chargingLayer && mapView.chargingMapAllowed && ChargingMap.busy
+        }
+        MapLayerSpinner {
+            ringColor: "#287cdb"
+            loading: mapView.transitLayerEnabled && mapView.transitMapAllowed && TransitBoard.stopsBusy
+        }
+        MapLayerSpinner {
+            ringColor: "#d58a19"
+            loading: false // Reserved for the POI discovery layer in 1.3.
+        }
+    }
+
     MapControls {
         id: controls
         anchors.top: parent.top

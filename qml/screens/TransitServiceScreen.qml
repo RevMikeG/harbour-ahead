@@ -6,6 +6,7 @@ import "../theme/Fmt.js" as Fmt
 Item {
     id: root
     signal closed()
+    signal journeyRequested(var stop, string field)
     signal mapRequested(var segments, var stops, string selectedId)
     readonly property var service: TransitBoard.service
     readonly property var trip: TransitBoard.serviceDetails
@@ -126,6 +127,7 @@ Item {
         delegate: Item {
             id: point
             property var stop: modelData
+            property bool actionsOpen: false
             property bool selected: !!stop.stopId && stop.stopId === root.service.stopId
             width: stops.width
             height: content.height + 2*M.spacingM
@@ -158,6 +160,17 @@ Item {
                     text: point.stop.name || ""
                     font.weight: point.selected ? M.weightSemiBold : M.weightMedium
                     font.strikeout: !!point.stop.cancelled
+                }
+                TextButton {
+                    visible:typeof point.stop.lat==="number" && typeof point.stop.lng==="number"
+                    text:point.actionsOpen ? qsTr("Hide journey options") : qsTr("Journey options")
+                    onClicked:point.actionsOpen=!point.actionsOpen
+                }
+                Row {
+                    visible:point.actionsOpen
+                    spacing:M.spacingS
+                    TextButton { text:qsTr("Travel to"); onClicked:root.journeyRequested(point.stop,"to") }
+                    TextButton { text:qsTr("Travel from"); onClicked:root.journeyRequested(point.stop,"from") }
                 }
                 MText {
                     width: parent.width; variant: "caption"; color: M.primary

@@ -149,6 +149,14 @@ Item {
                                     text: modelData.agency || ""
                                 }
 
+                                MText {
+                                    visible: root.itinerary.provider === "transitous" && modelData.type === "transit"
+                                    variant: "caption"
+                                    color: M.inkMuted
+                                    text: (modelData.realTime ? qsTr("Real-time at search") : qsTr("Scheduled"))
+                                          + (modelData.from.platform ? " · " + qsTr("Platform %1").arg(modelData.from.platform) : "")
+                                }
+
                                 Item {
                                     // A MouseArea can't anchors.fill a Row/Column directly: the positioner's
                                     // implicit height depends on its children's heights, and an anchored
@@ -242,8 +250,8 @@ Item {
             PrimaryButton {
                 anchors.centerIn: parent
                 readonly property bool provisional: TripPlanner.from.locationSource === "cached" || TripPlanner.to.locationSource === "cached"
-                text: provisional ? qsTr("Waiting for GPS") : qsTr("Start navigation")
-                enabled: !provisional
+                text: root.itinerary.previewOnly ? qsTr("Preview only") : provisional ? qsTr("Waiting for GPS") : qsTr("Start navigation")
+                enabled: !provisional && !root.itinerary.previewOnly
                 iconName: "navigation"
                 onClicked: root.startNavigation()
             }

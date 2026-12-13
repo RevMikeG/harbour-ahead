@@ -53,6 +53,18 @@ Item {
         popAnim.start()
     }
 
+    function trimTo(count) {
+        pushAnim.stop()
+        popAnim.stop()
+        while (_stack.length > count) {
+            var item=_stack.pop()
+            item.destroy()
+        }
+        root.revision += 1
+        root.depth = _stack.length
+        if (_stack.length) _stack[_stack.length-1].x=0
+    }
+
     function clear() {
         pushAnim.stop()
         popAnim.stop()

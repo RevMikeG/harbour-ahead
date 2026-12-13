@@ -61,8 +61,8 @@ Item {
         LineBadge {
             label: root.service.lineName || Fmt.transitLabel(root.service.transportMode || "")
             iconName: Fmt.transitIcon(root.service.transportMode || "")
-            lineColor: Fmt.hexColor(root.service.lineColor || "", "#225c9b")
-            textColor: Fmt.hexColor(root.service.lineTextColor || "", "#ffffff")
+            lineColor: Fmt.transitServiceColor(root.service)
+            textColor: Fmt.contrastingText(Fmt.transitServiceColor(root.service))
             visible: width <= info.width
         }
         MText {
@@ -141,13 +141,13 @@ Item {
                 anchors.top: parent.top; anchors.bottom: parent.bottom
                 anchors.topMargin: index === 0 ? M.spacingM+7*M.dp : 0
                 anchors.bottomMargin: index === stops.count-1 ? parent.height-M.spacingM-7*M.dp : 0
-                color: Fmt.hexColor(root.service.lineColor || "", "#225c9b")
+                color: Fmt.transitServiceColor(root.service)
             }
             Rectangle {
                 x: M.spacingM; y: M.spacingM
                 width: 14*M.dp; height: width; radius: width/2
                 color: point.selected ? M.primary : M.surface
-                border.color: Fmt.hexColor(root.service.lineColor || "", "#225c9b")
+                border.color: Fmt.transitServiceColor(root.service)
                 border.width: 2*M.dp
             }
             Column {

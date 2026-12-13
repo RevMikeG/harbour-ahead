@@ -18,7 +18,7 @@ TransitousClient::TransitousClient(QObject *parent) : QObject(parent)
 }
 
 QUrl TransitousClient::planUrl(const QGeoCoordinate &from, const QGeoCoordinate &to,
-                              const QDateTime &time, bool arriveBy)
+                              const QDateTime &time, bool arriveBy, const QStringList &transitModes)
 {
     if (!from.isValid() || !to.isValid() || (arriveBy && !time.isValid())) return QUrl();
     QUrl url(QStringLiteral("https://api.transitous.org/api/v6/plan"));
@@ -33,6 +33,13 @@ QUrl TransitousClient::planUrl(const QGeoCoordinate &from, const QGeoCoordinate 
     q.addQueryItem("detailedTransfers", "true");
     q.addQueryItem("useRoutedTransfers", "true");
     q.addQueryItem("joinInterlinedLegs", "false");
+    const QStringList allowed{"RAIL","BUS","COACH","TRAM","SUBWAY","METRO","FERRY","AIRPLANE","FUNICULAR","CABLE_CAR","AERIAL_LIFT","OTHER"};
+    QStringList modes;
+    for (const auto &mode : transitModes) {
+        if (!allowed.contains(mode)) return {};
+        if (!modes.contains(mode)) modes.append(mode);
+    }
+    if (!modes.isEmpty()) q.addQueryItem("transitModes",modes.join(','));
     if (time.isValid()) {
         q.addQueryItem("time", time.toUTC().toString(Qt::ISODate));
         q.addQueryItem("arriveBy", arriveBy ? "true" : "false");

@@ -230,7 +230,7 @@ Ahead is open source. Contributions should target the `development` branch. See 
 
 ## Credits and licences
 
-Ahead is a modified fork of [Driver](https://github.com/defecador/harbour-driver) by defecador, developed by [RevMikeG](https://github.com/RevMikeG).
+Ahead originated from [Driver](https://github.com/defecador/harbour-driver) by defecador and contributors, and has been extensively developed by [RevMikeG](https://github.com/RevMikeG) since 2026. Original copyright notices are retained.
 
 - Vector maps: [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 - Map palette inspiration: [Pure Maps HERE Vector](https://github.com/RevMikeG/pure-maps-here-vector).

@@ -49,7 +49,7 @@ Item {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     variant: "subtitle"
-                    text: AppTools.appVersion + " · " + qsTr("Release Candidate 1")
+                    text: AppTools.appVersion.split("-")[0]
                 }
 
                 MText {
@@ -83,6 +83,24 @@ Item {
                     wrapMode: Text.WordWrap
                     color: M.inkMuted
                     text: qsTr("Downloaded speed-limit and speed camera data use OpenStreetMap data © OpenStreetMap contributors, available under the Open Database License (ODbL).")
+                }
+
+                MText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: M.inkMuted
+                    text: qsTr("Charging information is supplied by Open Charge Map and its data contributors. Reported status may not reflect live availability. Check access and compatibility before travelling.")
+                }
+                MText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    color: M.primary
+                    font.underline: true
+                    text: "openchargemap.org"
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: Qt.openUrlExternally("https://openchargemap.org/about/terms")
+                    }
                 }
 
                 MText { variant: "subtitle"; text: qsTr("Fonts & icons") }

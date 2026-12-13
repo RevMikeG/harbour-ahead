@@ -9,6 +9,19 @@ Item {
     signal mapRequested(var segments, var stops, string selectedId)
     readonly property var service: TransitBoard.service
     readonly property var trip: TransitBoard.serviceDetails
+    property bool showTravelInfo: false
+    function travelInfo(key) {
+        switch (key) {
+        case "accessible": return qsTr("Wheelchair access: reported accessible")
+        case "notAccessible": return qsTr("Wheelchair access: reported not accessible")
+        case "allowed": return qsTr("Bicycles: reported permitted")
+        case "notAllowed": return qsTr("Bicycles: reported not permitted")
+        case "none": return qsTr("Reservation: none indicated")
+        case "required": return qsTr("Reservation: required")
+        case "optional": return qsTr("Reservation: optional")
+        default: return ""
+        }
+    }
     Rectangle { anchors.fill: parent; color: M.surface; MouseArea { anchors.fill: parent } }
     Item {
         id: header
@@ -67,6 +80,31 @@ Item {
             visible: TransitBoard.serviceBusy || TransitBoard.serviceError.length > 0
             text: TransitBoard.serviceBusy ? qsTr("Loading calling points…") :
                 TransitBoard.serviceError + ((root.trip.stops || []).length ? "\n" + qsTr("Showing previously fetched details.") : "")
+        }
+        TextButton {
+            visible: !!root.trip.tripId
+            text: root.showTravelInfo ? qsTr("Hide accessibility and travel information") : qsTr("Accessibility and travel information")
+            onClicked: root.showTravelInfo=!root.showTravelInfo
+        }
+        Column {
+            width: parent.width; spacing: M.spacingXs
+            visible: root.showTravelInfo && !!root.trip.tripId
+            MText {
+                width: parent.width; wrapMode: Text.WordWrap; variant: "caption"
+                text: root.travelInfo(root.trip.wheelchairAccess) || qsTr("Wheelchair access: information unavailable")
+            }
+            MText {
+                width: parent.width; wrapMode: Text.WordWrap; variant: "caption"
+                text: root.travelInfo(root.trip.bicycleCarriage) || qsTr("Bicycle carriage: information unavailable")
+            }
+            MText {
+                width: parent.width; wrapMode: Text.WordWrap; variant: "caption"
+                text: root.travelInfo(root.trip.reservationStatus) || qsTr("Reservation: information unavailable")
+            }
+            MText {
+                width: parent.width; wrapMode: Text.WordWrap; variant: "caption"; color: M.inkMuted
+                text: qsTr("Data supplied through Transitous. Confirm access, carriage and booking requirements with the operator before travelling.")
+            }
         }
         PrimaryButton {
             visible: (root.trip.segments || []).some(function(s) { return s.coordinates && s.coordinates.length >= 2 })

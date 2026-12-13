@@ -1223,10 +1223,10 @@ QVariantMap motisStop(const QJsonObject &p, const QString &expected,
 }
 }
 
-QVariantList ItineraryParser::parseTransitous(const QJsonObject &root)
+static QVariantList parseTransitousJourneys(const QJsonArray &journeys, bool walkingOnly)
 {
     QVariantList out;
-    for (const auto &value : root.value("itineraries").toArray()) {
+    for (const auto &value : journeys) {
         const auto journey = value.toObject();
         QVariantList legs, coords;
         int rides = 0, boardings = 0, walk = 0, length = 0;
@@ -1285,22 +1285,32 @@ QVariantList ItineraryParser::parseTransitous(const QJsonObject &root)
             if (walking) walk += duration; else { ++rides; if (!stayOn) ++boardings; }
             length += metres;
         }
-        if (!valid || legs.isEmpty() || !rides) continue;
+        if (!valid || legs.isEmpty() || (walkingOnly ? rides != 0 : rides == 0)) continue;
         const auto from = legs.first().toMap().value("from").toMap();
         const auto to = legs.last().toMap().value("to").toMap();
         const qint64 total = (to.value("expectedMs").toLongLong() - from.value("expectedMs").toLongLong()) / 1000;
         if (total < 0 || total > 7LL * 86400) continue;
         QVariantList attribution{QVariantMap{{"text", "Transitous / OpenStreetMap contributors"},
             {"href", "https://transitous.org/sources/"}, {"type", "data"}}};
-        out.append(QVariantMap{{"provider", "transitous"}, {"mode", "transit"},
+        out.append(QVariantMap{{"provider", "transitous"}, {"mode", walkingOnly ? "pedestrian" : "transit"},
             {"duration", int(total)}, {"baseDuration", int(total)}, {"trafficDelay", 0},
             {"length", length}, {"departureTime", from.value("time")}, {"arrivalTime", to.value("time")},
             {"departureText", from.value("timeText")}, {"arrivalText", to.value("timeText")},
             {"transfers", qMax(0, boardings-1)}, {"walkDuration", walk}, {"coordinates", coords},
-            {"legs", legs}, {"actions", QVariantList()}, {"attributions", attribution},
+            {"legs", legs}, {"actions", walkingOnly && legs.size() == 1 ? legs.first().toMap().value("actions").toList() : QVariantList()}, {"attributions", attribution},
             {"geometryComplete", completeGeometry}, {"walkingInstructionsComplete", completeWalking}, {"itineraryId", journey.value("id").toString(journey.value("itineraryId").toString())}});
     }
     return out;
+}
+
+QVariantList ItineraryParser::parseTransitous(const QJsonObject &root)
+{
+    return parseTransitousJourneys(root.value("itineraries").toArray(), false);
+}
+
+QVariantList ItineraryParser::parseTransitousWalking(const QJsonObject &root)
+{
+    return parseTransitousJourneys(root.value("direct").toArray(), true);
 }
 
 QVariantList ItineraryParser::parsePlaces(const QJsonObject &root)

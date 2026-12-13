@@ -55,6 +55,12 @@ Item {
             width: parent.width; variant: "title"; wrapMode: Text.WordWrap
             text: TransitBoard.selectedStop.name || TransitBoard.selectedStop.title || ""
         }
+        MText {
+            width: parent.width; variant: "caption"; color: M.inkMuted
+            wrapMode: Text.WordWrap
+            text: TransitBoard.selectedStop.locality || ""
+            visible: text.length > 0
+        }
         TextButton {
             text: TransitBoard.selectedFavourite ? qsTr("Remove favourite") : qsTr("Add to favourites")
             enabled: !!TransitBoard.selectedStop.stopId

@@ -3563,11 +3563,13 @@ void TstDriver::transitous_requestContracts()
     const QUrlQuery plan(TransitousClient::planUrl(a,b));
     QCOMPARE(plan.allQueryItemValues("detailedLegs").size(),1);
     QCOMPARE(plan.allQueryItemValues("detailedTransfers").size(),1);
+    QCOMPARE(plan.queryItemValue("joinInterlinedLegs"),QStringLiteral("false"));
     const QUrlQuery walk(TransitousClient::walkUrl(a,b));
     QCOMPARE(walk.queryItemValue("directModes"),QStringLiteral("WALK"));
     const QUrl refresh = TransitousClient::refreshUrl("id-123");
     QCOMPARE(refresh.path(),QStringLiteral("/api/v6/refresh-itinerary"));
     QCOMPARE(QUrlQuery(refresh).queryItemValue("itineraryId"),QStringLiteral("id-123"));
+    QCOMPARE(QUrlQuery(refresh).queryItemValue("joinInterlinedLegs"),QStringLiteral("false"));
     QVERIFY(TransitousClient::refreshUrl(QString()).isEmpty());
 }
 
@@ -3598,6 +3600,13 @@ void TstDriver::transitous_parserContracts()
     const auto transit=ItineraryParser::parseTransitous(response);
     QCOMPARE(transit.size(),1);
     QCOMPARE(transit.first().toMap().value("itineraryId").toString(),QStringLiteral("example"));
+    QVERIFY(ItineraryParser::transitousGuidanceEligible(transit.first().toMap()));
+    auto incomplete = transit.first().toMap();
+    incomplete.remove("itineraryId");
+    QVERIFY(!ItineraryParser::transitousGuidanceEligible(incomplete));
+    incomplete = transit.first().toMap();
+    incomplete["geometryComplete"] = false;
+    QVERIFY(!ItineraryParser::transitousGuidanceEligible(incomplete));
     leg["cancelled"]=true;
     journey["legs"]=QJsonArray{leg};
     response["itineraries"]=QJsonArray{journey};

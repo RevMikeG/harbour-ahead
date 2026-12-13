@@ -61,114 +61,194 @@ Item {
 
         Item { width: 1; height: M.topInset }
 
+        // A single journey card, in visiting order. Keep its viewport bounded
+        // so the route results remain accessible with five stops or in landscape.
         Item {
             width: parent.width
-            height: 100 * M.dp
-
-            RoundIconButton {
-                id: back
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: M.spacingM
-                iconName: "arrow_back"
-                elevation: 0
-                onClicked: root.closed()
-            }
-
-            Column {
-                anchors.left: back.right
-                anchors.right: swap.left
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: M.spacingS
-                anchors.rightMargin: M.spacingS
-                spacing: M.spacingXs
-
-                Rectangle {
-                    width: parent.width
-                    height: 40 * M.dp
-                    radius: M.radiusChip
-                    color: M.surfaceVariant
-                    Row {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: M.spacingS
-                        spacing: M.spacingXs
-                        Rectangle { width: 8 * M.dp; height: 8 * M.dp; radius: 4 * M.dp; color: M.location; anchors.verticalCenter: parent.verticalCenter }
-                        MText { text: TripPlanner.from.title || qsTr("Your location"); anchors.verticalCenter: parent.verticalCenter }
-                    }
-                    MouseArea { anchors.fill: parent; onClicked: root.editField("from") }
-                }
-                Rectangle {
-                    width: parent.width
-                    height: 40 * M.dp
-                    radius: M.radiusChip
-                    color: M.surfaceVariant
-                    Row {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: M.spacingS
-                        spacing: M.spacingXs
-                        Icon { name: "place"; size: 16 * M.dp; color: M.bad; anchors.verticalCenter: parent.verticalCenter }
-                        MText { text: TripPlanner.to.title || qsTr("Choose destination"); anchors.verticalCenter: parent.verticalCenter }
-                    }
-                    MouseArea { anchors.fill: parent; onClicked: root.editField("to") }
-                }
-            }
-
-            RoundIconButton {
-                id: swap
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.rightMargin: M.spacingM
-                iconName: "swap_vert"
-                elevation: 0
-                onClicked: TripPlanner.swap()
-            }
-        }
-
-        Item {
-            width: parent.width
-            visible: TripPlanner.selectedMode === "car" || TripPlanner.vias.length > 0
-            height: visible ? Math.min(viaColumn.height, root.height * 0.32) : 0
-            clip: true
+            height: Math.min(journeyCard.height + M.spacingS * 2,
+                             Math.max(100 * M.dp, root.height * 0.48))
             Flickable {
+                id: journeyScroll
                 anchors.fill: parent
-                contentHeight: viaColumn.height
+                clip: true
+                contentWidth: width
+                contentHeight: journeyCard.height + M.spacingS * 2
                 flickableDirection: Flickable.VerticalFlick
-                Column {
-                    id: viaColumn
-                    width: parent.width
-                    Repeater {
-                        model: TripPlanner.vias
-                        delegate: Row {
-                            width: viaColumn.width
-                            height: 44 * M.dp
-                            spacing: M.spacingXs
-                            MText {
-                                width: parent.width - 156 * M.dp
+                boundsBehavior: Flickable.StopAtBounds
+
+                Rectangle {
+                    id: journeyCard
+                    x: M.spacingM
+                    y: M.spacingS
+                    width: Math.max(0, journeyScroll.width - 2 * M.spacingM)
+                    height: journeyColumn.height + 2 * M.spacingS
+                    radius: M.radiusCard
+                    color: M.surface
+                    border.color: M.outline
+                    border.width: Math.max(1, M.dp * 0.5)
+
+                    Column {
+                        id: journeyColumn
+                        x: M.spacingS
+                        y: M.spacingS
+                        width: Math.max(0, journeyCard.width - 2 * M.spacingS)
+
+                        Item {
+                            width: parent.width
+                            height: 40 * M.dp
+                            RoundIconButton {
+                                id: back
+                                anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
-                                elide: Text.ElideRight
-                                text: qsTr("Via %1: %2").arg(index + 1).arg(modelData.title || qsTr("Intermediate stop"))
+                                width: 40 * M.dp
+                                height: width
+                                iconName: "arrow_back"
+                                elevation: 0
+                                bg: M.surface
+                                onClicked: root.closed()
+                            }
+                            MText {
+                                anchors.left: back.right
+                                anchors.right: swap.left
+                                anchors.margins: M.spacingXs
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: qsTr("Your journey")
+                                variant: "subtitle"
                             }
                             RoundIconButton {
-                                iconName: "expand_less"; enabled: index > 0
-                                onClicked: TripPlanner.moveVia(index, index - 1)
-                            }
-                            RoundIconButton {
-                                iconName: "expand_more"; enabled: index + 1 < TripPlanner.vias.length
-                                onClicked: TripPlanner.moveVia(index, index + 1)
-                            }
-                            RoundIconButton {
-                                iconName: "close"
-                                onClicked: TripPlanner.removeVia(index)
+                                id: swap
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 40 * M.dp
+                                height: width
+                                iconName: "swap_vert"
+                                elevation: 0
+                                bg: M.surface
+                                onClicked: TripPlanner.swap()
                             }
                         }
-                    }
-                    PrimaryButton {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        visible: TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5
-                        text: qsTr("Add via point")
-                        onClicked: root.editField("via")
+
+                        Repeater {
+                            model: {
+                                var points = [{kind: "from", place: TripPlanner.from}]
+                                for (var i = 0; i < TripPlanner.vias.length; ++i)
+                                    points.push({kind: "via", place: TripPlanner.vias[i], viaIndex: i})
+                                points.push({kind: "to", place: TripPlanner.to})
+                                return points
+                            }
+                            delegate: Item {
+                                id: pointRow
+                                width: journeyColumn.width
+                                height: 48 * M.dp
+                                readonly property bool via: modelData.kind === "via"
+                                readonly property bool first: modelData.kind === "from"
+                                readonly property bool last: modelData.kind === "to"
+                                readonly property int stopIndex: via ? modelData.viaIndex : -1
+
+                                Rectangle {
+                                    x: 15 * M.dp
+                                    width: Math.max(1, 2 * M.dp)
+                                    y: pointRow.first ? parent.height / 2 : 0
+                                    height: pointRow.first || pointRow.last ? parent.height / 2 : parent.height
+                                    color: M.outline
+                                }
+                                Rectangle {
+                                    x: 4 * M.dp
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 24 * M.dp
+                                    height: width
+                                    radius: width / 2
+                                    color: pointRow.first ? M.location : pointRow.last ? M.bad : M.primary
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        visible: !pointRow.via
+                                        name: pointRow.first ? "my_location" : "place"
+                                        size: 15 * M.dp
+                                        color: "white"
+                                    }
+                                    MText {
+                                        anchors.centerIn: parent
+                                        visible: pointRow.via
+                                        text: String(pointRow.stopIndex + 1)
+                                        variant: "caption"
+                                        color: "white"
+                                    }
+                                }
+
+                                Column {
+                                    id: placeText
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 38 * M.dp
+                                    anchors.right: pointRow.via ? actions.left : editArrow.left
+                                    anchors.rightMargin: M.spacingXs
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    MText {
+                                        width: parent.width
+                                        variant: "caption"
+                                        color: M.inkMuted
+                                        text: pointRow.first ? qsTr("Start") : pointRow.last ? qsTr("Destination") : qsTr("Via %1").arg(pointRow.stopIndex + 1)
+                                    }
+                                    MText {
+                                        width: parent.width
+                                        text: modelData.place.title || (pointRow.first ? qsTr("Your location") : pointRow.last ? qsTr("Choose destination") : qsTr("Intermediate stop"))
+                                    }
+                                }
+                                Icon {
+                                    id: editArrow
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: M.spacingXs
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: !pointRow.via
+                                    name: "chevron_right"
+                                    size: 20 * M.dp
+                                    color: M.inkMuted
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: !pointRow.via
+                                    onClicked: root.editField(modelData.kind)
+                                }
+                                Row {
+                                    id: actions
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: pointRow.via
+                                    spacing: 0
+                                    RoundIconButton {
+                                        width: 40 * M.dp; height: width
+                                        elevation: 0; bg: M.surface
+                                        iconName: "expand_less"
+                                        enabled: pointRow.stopIndex > 0
+                                        opacity: enabled ? 1 : 0.3
+                                        onClicked: TripPlanner.moveVia(pointRow.stopIndex, pointRow.stopIndex - 1)
+                                    }
+                                    RoundIconButton {
+                                        width: 40 * M.dp; height: width
+                                        elevation: 0; bg: M.surface
+                                        iconName: "expand_more"
+                                        enabled: pointRow.stopIndex + 1 < TripPlanner.vias.length
+                                        opacity: enabled ? 1 : 0.3
+                                        onClicked: TripPlanner.moveVia(pointRow.stopIndex, pointRow.stopIndex + 1)
+                                    }
+                                    RoundIconButton {
+                                        width: 40 * M.dp; height: width
+                                        elevation: 0; bg: M.surface
+                                        iconName: "close"
+                                        onClicked: TripPlanner.removeVia(pointRow.stopIndex)
+                                    }
+                                }
+                            }
+                        }
+                        Item {
+                            width: parent.width
+                            height: visible ? 44 * M.dp : 0
+                            visible: TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5
+                            TextButton {
+                                anchors.centerIn: parent
+                                text: "+ " + qsTr("Add via point")
+                                onClicked: root.editField("via")
+                            }
+                        }
                     }
                 }
             }

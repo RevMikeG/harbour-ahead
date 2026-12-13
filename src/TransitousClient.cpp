@@ -28,6 +28,8 @@ QUrl TransitousClient::planUrl(const QGeoCoordinate &from, const QGeoCoordinate 
     };
     q.addQueryItem("fromPlace", point(from));
     q.addQueryItem("toPlace", point(to));
+    q.addQueryItem("detailedLegs", "true");
+    q.addQueryItem("detailedTransfers", "true");
     if (time.isValid()) {
         q.addQueryItem("time", time.toUTC().toString(Qt::ISODate));
         q.addQueryItem("arriveBy", arriveBy ? "true" : "false");

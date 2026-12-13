@@ -23,7 +23,8 @@ Item {
         onTriggered: {
             if (!root.scrollTarget) return
             var top = root.scrollTarget.y
-            flick.contentY = Math.max(0, Math.min(top, flick.contentHeight - flick.height))
+            if (root.openSection.length && (top < flick.contentY || root.scrollTarget.height > flick.height || top + root.scrollTarget.height > flick.contentY + flick.height))
+                flick.contentY = Math.max(0, Math.min(top, flick.contentHeight - flick.height))
         }
     }
     property string keyStatus: ""
@@ -74,7 +75,7 @@ Item {
             SettingsSection {
                 width: parent.width
                 sectionTitle: qsTr("Language")
-                iconName: "settings"
+                iconName: "language"
                 expanded: root.openSection === "language"
                 onToggleRequested: root.toggleSection("language", sectionItem)
                 Silica.ComboBox {
@@ -185,7 +186,7 @@ Item {
             SettingsSection {
                 width: parent.width
                 sectionTitle: qsTr("API usage")
-                iconName: "info"
+                iconName: "bar_chart"
                 expanded: root.openSection === "usage"
                 onToggleRequested: root.toggleSection("usage", sectionItem)
                 Silica.Label {
@@ -422,7 +423,7 @@ Item {
             SettingsSection {
                 width: parent.width
                 sectionTitle: qsTr("Custom traffic server")
-                iconName: "traffic"
+                iconName: "dns"
                 expanded: root.openSection === "traffic"
                 onToggleRequested: root.toggleSection("traffic", sectionItem)
                 Silica.TextField {

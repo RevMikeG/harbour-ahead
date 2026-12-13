@@ -312,6 +312,50 @@
         <source>Not recorded</source>
         <translation>Non enregistré</translation>
     </message>
+    <message>
+        <source>EV charging</source>
+        <translation>Recharge électrique</translation>
+    </message>
+    <message>
+        <source>Open Charge Map API key</source>
+        <translation>Clé API Open Charge Map</translation>
+    </message>
+    <message>
+        <source>Save charging key</source>
+        <translation>Enregistrer la clé de recharge</translation>
+    </message>
+    <message>
+        <source>EV charging map layer</source>
+        <translation>Couche cartographique de recharge</translation>
+    </message>
+    <message>
+        <source>Show charging stations independently of traffic.</source>
+        <translation>Afficher les bornes indépendamment de la circulation.</translation>
+    </message>
+    <message>
+        <source>Preferred connector</source>
+        <translation>Connecteur préféré</translation>
+    </message>
+    <message>
+        <source>Any connector</source>
+        <translation>Tous les connecteurs</translation>
+    </message>
+    <message>
+        <source>Minimum charging power</source>
+        <translation>Puissance de recharge minimale</translation>
+    </message>
+    <message>
+        <source>Any power</source>
+        <translation>Toute puissance</translation>
+    </message>
+    <message>
+        <source>%1 kW</source>
+        <translation>%1 kW</translation>
+    </message>
+    <message>
+        <source>Charging information is supplied by Open Charge Map and its data contributors. Reported status may not reflect live availability. Check access and compatibility before travelling.</source>
+        <translation>Les informations de recharge proviennent d’Open Charge Map et de ses contributeurs. L’état signalé peut différer de la disponibilité réelle. Vérifiez l’accès et la compatibilité avant de partir.</translation>
+    </message>
 </context>
 <context>
     <name>AppRoot</name>
@@ -677,6 +721,14 @@
         <source>Save place</source>
         <translation>Enregistrer le lieu</translation>
     </message>
+    <message>
+        <source>Charging station details</source>
+        <translation>Détails de la borne de recharge</translation>
+    </message>
+    <message>
+        <source>%1 kW</source>
+        <translation>%1 kW</translation>
+    </message>
 </context>
 <context>
     <name>RouteCard</name>
@@ -715,6 +767,10 @@
     <message>
         <source>Recent</source>
         <translation>Récents</translation>
+    </message>
+    <message>
+        <source>EV charging stations</source>
+        <translation>Bornes de recharge</translation>
     </message>
 </context>
 <context>
@@ -1134,6 +1190,216 @@
     <message>
         <source>Nothing was recorded.</source>
         <translation>Rien n’a été enregistré.</translation>
+    </message>
+</context>
+<context>
+    <name>ChargingSearch</name>
+    <message>
+        <source>All charging networks</source>
+        <translation>Tous les réseaux de recharge</translation>
+    </message>
+    <message>
+        <source>EV charging</source>
+        <translation>Recharge électrique</translation>
+    </message>
+    <message>
+        <source>Map centre</source>
+        <translation>Centre de la carte</translation>
+    </message>
+    <message>
+        <source>Near me</source>
+        <translation>À proximité</translation>
+    </message>
+    <message>
+        <source>Near destination</source>
+        <translation>Près de la destination</translation>
+    </message>
+    <message>
+        <source>Along route</source>
+        <translation>Sur le trajet</translation>
+    </message>
+    <message>
+        <source>%1 km</source>
+        <translation>%1 km</translation>
+    </message>
+    <message>
+        <source>Charging network</source>
+        <translation>Réseau de recharge</translation>
+    </message>
+    <message>
+        <source>Add your Open Charge Map API key in Settings.</source>
+        <translation>Ajoutez votre clé API Open Charge Map dans les paramètres.</translation>
+    </message>
+    <message>
+        <source>No search location available.</source>
+        <translation>Aucun lieu de recherche disponible.</translation>
+    </message>
+    <message>
+        <source>Finding charging stations…</source>
+        <translation>Recherche de bornes de recharge…</translation>
+    </message>
+    <message>
+        <source>%1 charging stations · %2</source>
+        <translation>%1 bornes de recharge · %2</translation>
+    </message>
+    <message>
+        <source>Selected location</source>
+        <translation>Lieu sélectionné</translation>
+    </message>
+    <message>
+        <source>%1 kW</source>
+        <translation>%1 kW</translation>
+    </message>
+    <message>
+        <source>Selected</source>
+        <translation>Sélectionné</translation>
+    </message>
+    <message>
+        <source>%1 from route (straight-line distance)</source>
+        <translation>À %1 du trajet (à vol d’oiseau)</translation>
+    </message>
+    <message>
+        <source>Driving detour</source>
+        <translation>Détour routier</translation>
+    </message>
+    <message>
+        <source>Detour preview unavailable.</source>
+        <translation>Aperçu du détour indisponible.</translation>
+    </message>
+    <message>
+        <source>Calculating driving detour…</source>
+        <translation>Calcul du détour…</translation>
+    </message>
+    <message>
+        <source>No detour estimate available.</source>
+        <translation>Aucune estimation du détour disponible.</translation>
+    </message>
+    <message>
+        <source>Distance change: %1%2</source>
+        <translation>Variation de distance : %1%2</translation>
+    </message>
+    <message>
+        <source>Driving time change: %1 min</source>
+        <translation>Variation du temps de conduite : %1 min</translation>
+    </message>
+    <message>
+        <source>Estimated arrival: %1 (excluding charging time)</source>
+        <translation>Arrivée estimée : %1 (hors temps de recharge)</translation>
+    </message>
+    <message>
+        <source>Calculate detour</source>
+        <translation>Calculer le détour</translation>
+    </message>
+    <message>
+        <source>Estimate compares fresh routes with the charger after existing stops. Traffic and route choice may change.</source>
+        <translation>L’estimation compare des itinéraires recalculés, avec la borne après les arrêts existants. La circulation et le choix du trajet peuvent changer.</translation>
+    </message>
+    <message>
+        <source>Add charging stop</source>
+        <translation>Ajouter un arrêt de recharge</translation>
+    </message>
+    <message>
+        <source>Use this charging station</source>
+        <translation>Utiliser cette borne</translation>
+    </message>
+    <message>
+        <source>Open Charge Map and its data contributors. Availability is not guaranteed.</source>
+        <translation>Open Charge Map et ses contributeurs. Disponibilité non garantie.</translation>
+    </message>
+</context>
+<context>
+    <name>ChargingStationPage</name>
+    <message>
+        <source>Charging station details</source>
+        <translation>Détails de la borne de recharge</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Retour</translation>
+    </message>
+</context>
+<context>
+    <name>ChargingDetails</name>
+    <message>
+        <source>Reported status: %1</source>
+        <translation>État signalé : %1</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Inconnu</translation>
+    </message>
+    <message>
+        <source>Connector</source>
+        <translation>Connecteur</translation>
+    </message>
+    <message>
+        <source>%1 kW</source>
+        <translation>%1 kW</translation>
+    </message>
+    <message>
+        <source>Last verified: %1</source>
+        <translation>Dernière vérification : %1</translation>
+    </message>
+    <message>
+        <source>Open Charge Map · %1 %2. Availability is not guaranteed.</source>
+        <translation>Open Charge Map · %1 %2. Disponibilité non garantie.</translation>
+    </message>
+</context>
+<context>
+    <name>QObject</name>
+    <message>
+        <source>Charging station</source>
+        <translation>Borne de recharge</translation>
+    </message>
+</context>
+<context>
+    <name>ChargingStations</name>
+    <message>
+        <source>Enter an Open Charge Map API key and a valid search location.</source>
+        <translation>Saisissez une clé API Open Charge Map et un lieu de recherche valide.</translation>
+    </message>
+    <message>
+        <source>A valid driving route and charging API key are required.</source>
+        <translation>Un itinéraire routier valide et une clé API de recharge sont nécessaires.</translation>
+    </message>
+    <message>
+        <source>A valid driving route is required.</source>
+        <translation>Un itinéraire routier valide est nécessaire.</translation>
+    </message>
+    <message>
+        <source>Charging stations could not be retrieved.</source>
+        <translation>Impossible de récupérer les bornes de recharge.</translation>
+    </message>
+    <message>
+        <source>Partial results: search limits reached or some areas unavailable (up to 300 km along route).</source>
+        <translation>Résultats partiels : limites de recherche atteintes ou zones indisponibles (jusqu’à 300 km du trajet).</translation>
+    </message>
+    <message>
+        <source>Search limit reached. Try a smaller search radius.</source>
+        <translation>Limite de recherche atteinte. Essayez un rayon plus petit.</translation>
+    </message>
+</context>
+<context>
+    <name>ChargingDetour</name>
+    <message>
+        <source>A live driving route with space for another stop is required.</source>
+        <translation>Un itinéraire routier en ligne permettant un arrêt supplémentaire est nécessaire.</translation>
+    </message>
+    <message>
+        <source>Invalid intermediate stop.</source>
+        <translation>Arrêt intermédiaire non valide.</translation>
+    </message>
+    <message>
+        <source>Routing API key required.</source>
+        <translation>Clé API de routage requise.</translation>
+    </message>
+    <message>
+        <source>Could not calculate the comparison route.</source>
+        <translation>Impossible de calculer l’itinéraire de comparaison.</translation>
+    </message>
+    <message>
+        <source>Could not calculate a route through this charging station.</source>
+        <translation>Impossible de calculer un itinéraire passant par cette borne.</translation>
     </message>
 </context>
 </TS>

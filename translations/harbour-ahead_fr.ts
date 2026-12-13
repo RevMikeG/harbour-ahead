@@ -684,8 +684,8 @@
         <translation>Signaler un bug ou proposer une amélioration</translation>
     </message>
     <message>
-        <source>Beta 1</source>
-        <translation>Beta 1</translation>
+        <source>Release Candidate 1</source>
+        <translation>Version candidate 1</translation>
     </message>
 </context>
 <context>

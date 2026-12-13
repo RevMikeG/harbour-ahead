@@ -356,6 +356,10 @@
         <source>Charging information is supplied by Open Charge Map and its data contributors. Reported status may not reflect live availability. Check access and compatibility before travelling.</source>
         <translation>Ladeinformationen stammen von Open Charge Map und seinen Datenlieferanten. Der gemeldete Status entspricht möglicherweise nicht der aktuellen Verfügbarkeit. Zugang und Kompatibilität vor der Fahrt prüfen.</translation>
     </message>
+    <message>
+        <source>About Ahead</source>
+        <translation>Über Ahead</translation>
+    </message>
 </context>
 <context>
     <name>AppRoot</name>
@@ -679,6 +683,10 @@
         <source>Report a bug or suggest an improvement</source>
         <translation>Fehler melden oder Verbesserung vorschlagen</translation>
     </message>
+    <message>
+        <source>Beta 1</source>
+        <translation>Beta 1</translation>
+    </message>
 </context>
 <context>
     <name>FirstRunTerms</name>
@@ -914,6 +922,18 @@
     <message>
         <source>Night</source>
         <translation>Nacht</translation>
+    </message>
+    <message>
+        <source>EV charging map layer</source>
+        <translation>Kartenebene für Ladestationen</translation>
+    </message>
+    <message>
+        <source>Add your Open Charge Map API key in Settings.</source>
+        <translation>Open Charge Map API-Schlüssel in den Einstellungen hinzufügen.</translation>
+    </message>
+    <message>
+        <source>Zoom in to see charging stations.</source>
+        <translation>Vergrößere die Karte, um Ladestationen zu sehen.</translation>
     </message>
 </context>
 <context>

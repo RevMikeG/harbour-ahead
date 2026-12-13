@@ -399,15 +399,71 @@ bool Navigator::transitousJourney() const
 
 void Navigator::maybeRefreshDelay(double lat, double lng, qint64 tsMs)
 {
-    // The itinerary is a snapshot. Do not use HERE to refresh a Transitous service
-    // or infer a matching vehicle from its public line name.
-    if (transitousJourney()) return;
     if (m_legIndex < 0 || m_legIndex >= m_legs.size() || m_refreshedThisLeg)
         return;
     TransitLeg &leg = m_legs[m_legIndex];
     if (leg.fromExpectedMs <= 0 || tsMs < leg.fromExpectedMs - kDelayRefreshWindowMs)
         return;
     m_refreshedThisLeg = true;
+    if (transitousJourney()) {
+        const QString id = m_itinerary.value("itineraryId").toString();
+        const auto url = TransitousClient::refreshUrl(id);
+        if (url.isEmpty()) return;
+        const int gen = ++m_transitRefreshGeneration;
+        m_transitousNavigation.plan(url, [this, gen, id](bool ok, const QJsonObject &json, const QString &) {
+            if (gen != m_transitRefreshGeneration || !transitousJourney() ||
+                m_state != QLatin1String("guiding") ||
+                m_itinerary.value("itineraryId").toString() != id ||
+                m_legIndex < 0 || m_legIndex >= m_legs.size()) return;
+            const auto items = ok ? ItineraryParser::parseTransitous(json) : QVariantList();
+            if (items.size() != 1) return;
+            const auto fresh = items.first().toMap();
+            const auto before = m_itinerary.value("legs").toList();
+            const auto after = fresh.value("legs").toList();
+            if (before.size() != after.size() || after.size() != m_legs.size()) return;
+            // Validate every remaining ride before changing any timings.
+            for (int i = m_legIndex; i < after.size(); ++i) {
+                const auto a = before.at(i).toMap();
+                const auto b = after.at(i).toMap();
+                if (a.value("type") != b.value("type")) return;
+                if (a.value("type").toString() == QLatin1String("pedestrian")) continue;
+                if (a.value("tripId").toString().isEmpty() || a.value("tripId") != b.value("tripId")) return;
+                for (const auto &key : {QStringLiteral("from"), QStringLiteral("to")}) {
+                    const auto x = a.value(key).toMap().value("stopId").toString();
+                    const auto y = b.value(key).toMap().value("stopId").toString();
+                    if (x.isEmpty() || x != y) return;
+                }
+            }
+            QVariantList merged = before;
+            QString changedPlatform;
+            for (int i = m_legIndex; i < after.size(); ++i) {
+                auto &current = m_legs[i];
+                if (current.type == QLatin1String("pedestrian")) continue;
+                const auto b = after.at(i).toMap();
+                const auto updated = parseTransitLeg(b);
+                if (i == m_legIndex && m_transitPhase == QLatin1String("wait") &&
+                    !updated.fromPlatform.isEmpty() && current.fromPlatform != updated.fromPlatform)
+                    changedPlatform = updated.fromPlatform;
+                current.fromExpectedMs = updated.fromExpectedMs;
+                current.toExpectedMs = updated.toExpectedMs;
+                current.fromDelay = updated.fromDelay;
+                current.toDelay = updated.toDelay;
+                current.fromPlatform = updated.fromPlatform;
+                auto original = merged.at(i).toMap();
+                original["from"] = b.value("from");
+                original["to"] = b.value("to");
+                original["realTime"] = b.value("realTime");
+                merged[i] = original;
+            }
+            m_itinerary["legs"] = merged;
+            if (!fresh.value("itineraryId").toString().isEmpty())
+                m_itinerary["itineraryId"] = fresh.value("itineraryId");
+            if (!changedPlatform.isEmpty())
+                emit announce(tr("Platform updated to %1").arg(changedPlatform), QStringLiteral("platform"));
+            emit transitChanged();
+        });
+        return;
+    }
     if (!m_client || !m_settings)
         return;
     if (!m_client->fixtureMode() && !m_settings->hasHereKey())

@@ -6,6 +6,7 @@ import "../theme/Fmt.js" as Fmt
 Item {
     id: root
     signal closed()
+    signal mapRequested(var segments)
     readonly property var service: TransitBoard.service
     readonly property var trip: TransitBoard.serviceDetails
     Rectangle { anchors.fill: parent; color: M.surface; MouseArea { anchors.fill: parent } }
@@ -66,6 +67,11 @@ Item {
             visible: TransitBoard.serviceBusy || TransitBoard.serviceError.length > 0
             text: TransitBoard.serviceBusy ? qsTr("Loading calling points…") :
                 TransitBoard.serviceError + ((root.trip.stops || []).length ? "\n" + qsTr("Showing previously fetched details.") : "")
+        }
+        PrimaryButton {
+            visible: (root.trip.segments || []).some(function(s) { return s.coordinates && s.coordinates.length >= 2 })
+            text: qsTr("Show route on map")
+            onClicked: root.mapRequested(root.trip.segments)
         }
         MText {
             width: parent.width; variant: "caption"; color: M.inkMuted

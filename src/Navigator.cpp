@@ -318,7 +318,8 @@ void Navigator::start(const QVariantMap &itinerary, const QVariantMap &destinati
     }
 
     rebuildFromItinerary(itinerary);
-    m_state = (m_maneuvers.isEmpty() || m_coords.size() < 2)
+    m_state = (m_maneuvers.isEmpty() || m_coords.size() < 2 ||
+            (m_mode == QLatin1String("car") && !m_stops.isEmpty() && !ItineraryParser::matchesVias(itinerary,stops())))
             ? QStringLiteral("error") : QStringLiteral("waitingForGps");
     emit stateChanged();
     emit maneuverChanged();
@@ -704,7 +705,9 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
     }
     const bool wasOffRoute = m_offRoute;
     checkOffRoute(wrongCourse ? threshold + 1 : bestPerp, ts);
-    if (!m_offRoute && m_routeRetryPending) {
+    const bool pendingMissedStop = m_mode == QLatin1String("car") && !m_stops.isEmpty()
+            && !m_stopDistances.isEmpty() && m_traveled > m_stopDistances.first()+100;
+    if (!m_offRoute && !pendingMissedStop && m_routeRetryPending) {
         m_routeRetryPending = false;
         m_failedReroutes = 0;
         m_retryAfterMs = -1;

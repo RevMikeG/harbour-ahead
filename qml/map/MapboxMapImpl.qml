@@ -20,6 +20,7 @@ Item {
 
     function setStyleJson(json) { if (json && json.length > 0) map.styleJson = json }
     function setStyleUrl(url) { map.styleUrl = url }
+    function selectionCenter() { return map.center }
     function setCenter(lat, lng) { map.center = QtPositioning.coordinate(lat, lng) }
     function setZoom(z) { map.zoomLevel = z }
     function panelMargins(left, top, right, bottom) { map.setMargins(left, top, right, bottom) }

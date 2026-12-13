@@ -1534,7 +1534,7 @@ Item {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("Manage stops")
-                    opacity: Navigator.canEditJourney && !root.gpsStale ? 1 : 0.45
+                    opacity: Navigator.journeyEditAvailable && !root.gpsStale ? 1 : 0.45
                     onClicked: root.manageJourneyRequested()
                 }
             }

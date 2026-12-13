@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QVariantMap>
+#include "TransitousClient.h"
 
 class AppSettings;
 class HereClient;
@@ -75,6 +76,7 @@ private:
     void bicyclePartDone(int gen, const QString &variant, bool ok, const QVariantList &items, const QString &error);
     void finish(const QString &mode, bool ok, const QVariantList &items, const QString &error);
 
+    TransitousClient m_transitous;
     AppSettings *m_settings;
     HereClient *m_client;
     QVariantMap m_from, m_to, m_results, m_status, m_errors;

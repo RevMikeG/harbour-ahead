@@ -66,6 +66,8 @@ private slots:
     void parser_viaValidation();
     void parser_tomtomVias();
     void navigator_drivingVias();
+    void navigator_passengerPermission();
+    void navigator_journeyEditTransaction();
     void urls_valhallaRequestCarriesViasAndNoKey();
     void parser_valhallaRouteBecomesAnItinerary();
     void navigator_stopIsReachedByWalkingUpToIt();
@@ -1122,6 +1124,76 @@ void TstDriver::parser_tomtomVias()
     const auto it=routes.first().toMap();
     QCOMPARE(it.value("stopOffsets").toList(),QVariantList{1});
     QVERIFY(ItineraryParser::matchesVias(it,QVariantList{QVariantMap{{"lat",52.001},{"lng",13.0}}}));
+}
+
+void TstDriver::navigator_passengerPermission()
+{
+    const auto route=makeItinerary("car",{onTestRoute(0),onTestRoute(1000)},
+        {makeAction("depart","","",60,0),makeAction("arrive","","",0,1)});
+    Navigator nav(nullptr,nullptr);
+    nav.start(route,destOf(onTestRoute(1000)));
+    QVERIFY(!nav.canEditJourney());
+    const auto p=onTestRoute(10);
+    nav.updatePosition(p.latitude(),p.longitude(),5,0,90,1000);
+    QVERIFY(nav.canEditJourney());
+    nav.updatePosition(p.latitude(),p.longitude(),5,10,90,2000);
+    QVERIFY(nav.journeyEditAvailable());
+    QVERIFY(!nav.canEditJourney());
+    QVERIFY(!nav.appendDrivingStop(destOf(onTestRoute(400))));
+    QVERIFY(nav.confirmJourneyPassenger());
+    QVERIFY(nav.canEditJourney());
+    nav.clearJourneyPassenger();
+    QVERIFY(!nav.canEditJourney());
+    QVERIFY(nav.confirmJourneyPassenger());
+    nav.updatePosition(p.latitude(),p.longitude(),50,10,90,3000);
+    QVERIFY(!nav.canEditJourney());
+    nav.updatePosition(p.latitude(),p.longitude(),5,10,90,4000);
+    QVERIFY(!nav.canEditJourney());
+    QVERIFY(nav.confirmJourneyPassenger());
+    nav.positionLost();
+    QVERIFY(!nav.canEditJourney());
+    nav.updatePosition(p.latitude(),p.longitude(),5,10,90,5000);
+    QVERIFY(!nav.canEditJourney());
+    QVERIFY(nav.confirmJourneyPassenger());
+    nav.stop();
+    QVERIFY(!nav.canEditJourney());
+}
+
+void TstDriver::navigator_journeyEditTransaction()
+{
+    auto route=makeItinerary("car",{onTestRoute(0),onTestRoute(400),onTestRoute(1000)},
+        {makeAction("depart","","",60,0),makeAction("arrive","","",60,1),makeAction("arrive","","",0,2)});
+    const auto stop=destOf(onTestRoute(400));
+    const auto dest=destOf(onTestRoute(1000));
+    route["vias"]=QVariantList{stop};
+    route["stopOffsets"]=QVariantList{1};
+    Navigator nav(nullptr,nullptr);
+    nav.start(route,dest);
+    const auto p=onTestRoute(10);
+    nav.updatePosition(p.latitude(),p.longitude(),5,0,90,1000);
+    // Stage the same snapshot that a live provider request holds.
+    auto stage=[&]() {
+        nav.m_proposedStops.clear();
+        nav.m_proposedDestination=dest;
+        nav.m_editingJourney=true;
+        nav.m_rerouting=true;
+    };
+    stage();
+    nav.applyRerouteResult(false,{});
+    QCOMPARE(nav.stops(),QVariantList{stop});
+    QCOMPARE(nav.destination(),dest);
+    QVERIFY(!nav.m_editingJourney);
+    stage();
+    nav.applyRerouteResult(true,QVariantList{route});
+    QCOMPARE(nav.stops(),QVariantList{stop});
+    QVERIFY(!nav.m_editingJourney);
+    stage();
+    auto replacement=makeItinerary("car",{onTestRoute(0),onTestRoute(1000)},
+        {makeAction("depart","","",60,0),makeAction("arrive","","",0,1)});
+    nav.applyRerouteResult(true,QVariantList{replacement});
+    QCOMPARE(nav.stopCount(),0);
+    QCOMPARE(nav.destination(),dest);
+    QVERIFY(!nav.m_editingJourney);
 }
 
 void TstDriver::navigator_drivingVias()

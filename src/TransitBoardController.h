@@ -9,6 +9,9 @@
 class TransitBoardController : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QVariantList nearbyStops READ nearbyStops NOTIFY nearbyChanged)
+    Q_PROPERTY(bool nearbyBusy READ nearbyBusy NOTIFY nearbyChanged)
+    Q_PROPERTY(QString nearbyError READ nearbyError NOTIFY nearbyChanged)
     Q_PROPERTY(bool hasEarlier READ hasEarlier NOTIFY boardChanged)
     Q_PROPERTY(bool hasLater READ hasLater NOTIFY boardChanged)
     Q_PROPERTY(bool currentPage READ currentPage NOTIFY boardChanged)
@@ -32,6 +35,11 @@ class TransitBoardController : public QObject
     Q_PROPERTY(QString updatedText READ updatedText NOTIFY boardChanged)
 public:
     explicit TransitBoardController(QObject *parent = nullptr);
+    QVariantList nearbyStops() const { return m_nearbyStops; }
+    bool nearbyBusy() const { return m_nearbyBusy; }
+    QString nearbyError() const { return m_nearbyError; }
+    Q_INVOKABLE void findNearby(double lat, double lng);
+    Q_INVOKABLE void clearNearby();
     QVariantList favouriteStops() const { return m_favourites; }
     bool selectedFavourite() const;
     Q_INVOKABLE bool isFavourite(const QString &stopId) const;
@@ -70,12 +78,19 @@ public:
     Q_INVOKABLE void refreshBoardIfStale();
     Q_INVOKABLE void closeBoard();
 signals:
+    void nearbyChanged();
     void favouritesChanged();
     void serviceChanged();
     void searchChanged();
     void stopsChanged();
     void boardChanged();
 private:
+    TransitousClient m_nearbyClient;
+    QVariantList m_nearbyStops;
+    bool m_nearbyBusy = false;
+    QString m_nearbyError;
+    quint64 m_nearbyGeneration = 0;
+    QPointer<QNetworkReply> m_nearbyReply;
     QVariantList m_favourites;
     TransitousClient m_serviceClient;
     QTimer m_serviceRetry;

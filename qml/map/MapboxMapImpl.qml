@@ -14,6 +14,7 @@ Item {
     property real zoomLevel: 2
     property bool ready: false
 
+    signal chargingStationClicked(var station)
     signal mapClicked(var coordinate)
     signal mapLongPressed(var coordinate)
     signal followInterrupted()
@@ -640,6 +641,50 @@ Item {
         }
     }
 
+    // Charging markers are independent of route pins and traffic layers.
+    property var _chargingMarkers: ({})
+    function clearChargingStations() {
+        for (var id in _chargingMarkers) {
+            map.removeLocationTracking("ev-marker-"+id)
+            _chargingMarkers[id].destroy()
+        }
+        _chargingMarkers=({})
+    }
+    function setChargingStations(items) {
+        clearChargingStations()
+        for (var i=0;i<items.length;i++) {
+            var station=items[i], id=String(station.ocmId)
+            var marker=chargingMarkerComponent.createObject(root,{"station":station})
+            if (!marker) continue
+            _chargingMarkers[id]=marker
+            map.trackLocation("ev-marker-"+id,QtPositioning.coordinate(station.lat,station.lng))
+        }
+    }
+    Component {
+        id: chargingMarkerComponent
+        Rectangle {
+            id: charger
+            property var station: null
+            width: 32*M.dp; height: width
+            radius: width/2
+            color: "#087e72"
+            border.color: "white"
+            border.width: 2*M.dp
+            visible: false
+            z: 9
+            Text {
+                anchors.centerIn: parent
+                text: "\u26A1"
+                color: "white"
+                font.pixelSize: 20*M.dp
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: if (charger.station) root.chargingStationClicked(charger.station)
+            }
+        }
+    }
+
     // --- Pins --------------------------------------------------------
     property var _pinItems: ({})
 
@@ -705,6 +750,13 @@ Item {
                     smItem.visible=visible
                     smItem.x=pixel.x-smItem.width/2
                     smItem.y=pixel.y-smItem.height/2
+                }
+            } else if (id.indexOf("ev-marker-") === 0) {
+                var ev=root._chargingMarkers[id.substring(10)]
+                if (ev) {
+                    ev.visible=visible
+                    ev.x=pixel.x-ev.width/2
+                    ev.y=pixel.y-ev.height/2
                 }
             } else if (id.indexOf("pin-") === 0) {
                 var pinId = id.substring(4)

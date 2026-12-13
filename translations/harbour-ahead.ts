@@ -66,6 +66,26 @@
         <source>No sign data for this area. Download a country in Settings.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Route preview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Platform %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelled stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Travel to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Travel from</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -427,6 +447,46 @@
         <source>Couldn&apos;t avoid all tolls in %1.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Transport modes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leave now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arrive by</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Depart at</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Journey time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Earlier</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>QObject</name>
@@ -482,6 +542,10 @@
     </message>
     <message>
         <source>Start navigation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>View on map</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -815,6 +879,18 @@
         <source>Start navigation</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Scheduled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Platform %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>View on map</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>TransitRouteCard</name>
@@ -862,6 +938,425 @@
     </message>
     <message>
         <source>Nothing was recorded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TransitPreferencesScreen</name>
+    <message>
+        <source>Train</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bus and coach</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tram</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Underground and metro</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ferry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Other public transport</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transport modes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the transport modes to include when planning your journey. Walking connections remain available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select at least one transport mode.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply and recalculate</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TransitTimeScreen</name>
+    <message>
+        <source>Choose a date and time in the future.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Journey time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leave now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Depart at</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arrive by</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Times are entered in your device's local time zone.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply and recalculate</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TransitBoardScreen</name>
+    <message>
+        <source>Cancelled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Expected %1 · %2 min late</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Expected %1 · %2 min early</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Expected %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scheduled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Public transport</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove favourite</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Travel to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Travel from</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Departures</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arrivals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updating timetable…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browsing timetable · Automatic refresh paused</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last updated %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Showing previously fetched times.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Platform %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previously platform %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No upcoming arrivals found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No upcoming departures found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No services on this page.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Earlier</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transitous · Real-time information where available</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TransitServiceScreen</name>
+    <message>
+        <source>Wheelchair access: reported accessible</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wheelchair access: reported not accessible</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bicycles: reported permitted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bicycles: reported not permitted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reservation: none indicated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reservation: required</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reservation: optional</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Service details</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 → %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Service cancelled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading calling points…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Showing previously fetched details.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide accessibility and travel information</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Accessibility and travel information</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wheelchair access: information unavailable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bicycle carriage: information unavailable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reservation: information unavailable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Data supplied through Transitous. Confirm access, carriage and booking requirements with the operator before travelling.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show route on map</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Calling points · Arrival / departure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide journey options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Journey options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Travel to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Travel from</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selected stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arrival</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Departure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Expected %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Platform %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelled stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No boarding or alighting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No boarding</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No alighting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transitous · Expected times only where available</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TransitStopSearch</name>
+    <message>
+        <source>%1 yd</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 mi</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 m</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 km</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Public transport stops</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Station or stop name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Favourites</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nearby</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find nearby stops</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting for GPS. You can still search by name.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding nearby stops…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 stops within 2 km</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find stops near your current location.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your favourite stations and stops</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save a favourite from any departure board.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding public transport stops…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find a station or stop to view its timetable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 stops found</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

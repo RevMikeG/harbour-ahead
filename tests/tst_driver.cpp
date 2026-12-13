@@ -18,6 +18,7 @@
 #include "TripPlanner.h"
 #include "AppSettings.h"
 #include "HereClient.h"
+#include "TransitousClient.h"
 #include "RoadAlerts.h"
 #include "SignPacks.h"
 #include "SpeedLimitStore.h"
@@ -123,6 +124,8 @@ private slots:
 
     // --- Navigator transit -------------------------------------------
     void parser_stopExpectedMsEqualsTime();
+    void transitous_requestContracts();
+    void transitous_parserContracts();
     void transit_walksWaitsRidesAlightsAndArrives();
     void transit_countsStopsByTimetableWithNoGpsFix();
     void transit_alightAnnouncementsFireExactlyOnce();
@@ -3551,4 +3554,52 @@ void TstDriver::charging_detourValidation()
     QVERIFY(detour.result().isEmpty());
     detour.clear();
     QVERIFY(detour.error().isEmpty());
+}
+
+// Synthetic MOTIS-shaped fixtures: no live API calls or credentials.
+void TstDriver::transitous_requestContracts()
+{
+    const QGeoCoordinate a(53.9, -2.0), b(53.91, -2.01);
+    const QUrlQuery plan(TransitousClient::planUrl(a,b));
+    QCOMPARE(plan.allQueryItemValues("detailedLegs").size(),1);
+    QCOMPARE(plan.allQueryItemValues("detailedTransfers").size(),1);
+    const QUrlQuery walk(TransitousClient::walkUrl(a,b));
+    QCOMPARE(walk.queryItemValue("directModes"),QStringLiteral("WALK"));
+    const QUrl refresh = TransitousClient::refreshUrl("id-123");
+    QCOMPARE(refresh.path(),QStringLiteral("/api/v6/refresh-itinerary"));
+    QCOMPARE(QUrlQuery(refresh).queryItemValue("itineraryId"),QStringLiteral("id-123"));
+    QVERIFY(TransitousClient::refreshUrl(QString()).isEmpty());
+}
+
+void TstDriver::transitous_parserContracts()
+{
+    const QJsonObject from{{"name","A"},{"lat",0.0},{"lon",0.0},{"stopId","a"}};
+    const QJsonObject to{{"name","B"},{"lat",0.001},{"lon",0.0},{"stopId","b"}};
+    // Polyline6: (0,0) then (0.001,0).
+    const QJsonObject geometry{{"points","??o}@?"},{"precision",6}};
+    QJsonObject leg{{"mode","WALK"},{"from",from},{"to",to},
+        {"startTime","2026-12-13T12:00:00Z"},{"endTime","2026-12-13T12:02:00Z"},
+        {"legGeometry",geometry},{"distance",111},
+        {"steps",QJsonArray{QJsonObject{{"relativeDirection","DEPART"},{"distance",111},{"polyline",geometry}}}}};
+    QJsonObject journey{{"id","example"},{"legs",QJsonArray{leg}}};
+    QJsonObject response{{"direct",QJsonArray{journey}},{"itineraries",QJsonArray{journey}}};
+    QVERIFY(ItineraryParser::parseTransitous(response).isEmpty());
+    const auto direct = ItineraryParser::parseTransitousWalking(response);
+    QCOMPARE(direct.size(),1);
+    const auto walking = direct.first().toMap();
+    QCOMPARE(walking.value("mode").toString(),QStringLiteral("pedestrian"));
+    QVERIFY(walking.value("geometryComplete").toBool());
+    QVERIFY(walking.value("walkingInstructionsComplete").toBool());
+    QCOMPARE(walking.value("actions").toList().size(),2);
+    leg["mode"]="BUS";
+    leg["tripId"]="trip-1";
+    journey["legs"]=QJsonArray{leg};
+    response["itineraries"]=QJsonArray{journey};
+    const auto transit=ItineraryParser::parseTransitous(response);
+    QCOMPARE(transit.size(),1);
+    QCOMPARE(transit.first().toMap().value("itineraryId").toString(),QStringLiteral("example"));
+    leg["cancelled"]=true;
+    journey["legs"]=QJsonArray{leg};
+    response["itineraries"]=QJsonArray{journey};
+    QVERIFY(ItineraryParser::parseTransitous(response).isEmpty());
 }

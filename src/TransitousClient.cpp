@@ -18,7 +18,7 @@ TransitousClient::TransitousClient(QObject *parent) : QObject(parent)
 }
 
 QUrl TransitousClient::planUrl(const QGeoCoordinate &from, const QGeoCoordinate &to,
-                              const QDateTime &time, bool arriveBy, const QStringList &transitModes)
+                              const QDateTime &time, bool arriveBy, const QStringList &transitModes, const QString &pageCursor)
 {
     if (!from.isValid() || !to.isValid() || (arriveBy && !time.isValid())) return QUrl();
     QUrl url(QStringLiteral("https://api.transitous.org/api/v6/plan"));
@@ -44,6 +44,8 @@ QUrl TransitousClient::planUrl(const QGeoCoordinate &from, const QGeoCoordinate 
         q.addQueryItem("time", time.toUTC().toString(Qt::ISODate));
         q.addQueryItem("arriveBy", arriveBy ? "true" : "false");
     }
+    if (pageCursor.size() > 8192) return {};
+    if (!pageCursor.isEmpty()) q.addQueryItem("pageCursor",pageCursor);
     url.setQuery(q);
     return url;
 }

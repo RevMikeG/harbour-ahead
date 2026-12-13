@@ -1380,6 +1380,15 @@ QVariantMap ItineraryParser::parseTransitousTrip(const QJsonObject &root, const 
         matched = true;
         if (result.isEmpty()) {
             result["agency"] = leg.value("agencyName").toString();
+            const auto bikes = leg.value("bikesAllowed");
+            result["bicycleCarriage"] = bikes.isBool() ? (bikes.toBool() ? QStringLiteral("allowed") : QStringLiteral("notAllowed")) : QStringLiteral("unknown");
+            const auto wheelchair = leg.value("wheelchairAccessible").toString();
+            result["wheelchairAccess"] = wheelchair == QLatin1String("ACCESSIBLE") ? QStringLiteral("accessible") :
+                wheelchair == QLatin1String("NOT_ACCESSIBLE") ? QStringLiteral("notAccessible") : QStringLiteral("unknown");
+            const auto reservation = leg.value("reservation").toString();
+            result["reservationStatus"] = reservation == QLatin1String("NONE") ? QStringLiteral("none") :
+                reservation == QLatin1String("REQUIRED") ? QStringLiteral("required") :
+                reservation == QLatin1String("OPTIONAL") ? QStringLiteral("optional") : QStringLiteral("unknown");
             result["lineName"] = leg.value("routeShortName").toString();
             result["transportMode"] = mode;
             result["origin"] = leg.value("from").toObject().value("name").toString();

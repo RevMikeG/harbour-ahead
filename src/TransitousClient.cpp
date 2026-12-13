@@ -1,0 +1,110 @@
+#include "TransitousClient.h"
+#include <QCoreApplication>
+#include <QJsonDocument>
+#include <QNetworkRequest>
+#include <QTimer>
+#include <QUrlQuery>
+
+namespace {
+constexpr int kMaxBytes = 8 * 1024 * 1024;
+constexpr qint64 kCacheMs = 60000;
+constexpr qint64 kMinIntervalMs = 5000;
+}
+
+TransitousClient::TransitousClient(QObject *parent) : QObject(parent)
+{
+    m_clock.start();
+}
+
+QUrl TransitousClient::planUrl(const QGeoCoordinate &from, const QGeoCoordinate &to,
+                              const QDateTime &time, bool arriveBy)
+{
+    if (!from.isValid() || !to.isValid() || (arriveBy && !time.isValid())) return QUrl();
+    QUrl url(QStringLiteral("https://api.transitous.org/api/v6/plan"));
+    QUrlQuery q;
+    auto point = [](const QGeoCoordinate &p) {
+        return QString::number(p.latitude(), 'f', 6) + QLatin1Char(',') +
+               QString::number(p.longitude(), 'f', 6);
+    };
+    q.addQueryItem("fromPlace", point(from));
+    q.addQueryItem("toPlace", point(to));
+    if (time.isValid()) {
+        q.addQueryItem("time", time.toUTC().toString(Qt::ISODate));
+        q.addQueryItem("arriveBy", arriveBy ? "true" : "false");
+    }
+    url.setQuery(q);
+    return url;
+}
+
+QPointer<QNetworkReply> TransitousClient::plan(const QUrl &url, Callback callback)
+{
+    auto fail = [this, callback](const QString &message) {
+        QTimer::singleShot(0, this, [callback, message]() { callback(false, QJsonObject(), message); });
+        return QPointer<QNetworkReply>();
+    };
+    if (!url.isValid() || url.scheme() != QLatin1String("https") ||
+        url.host() != QLatin1String("api.transitous.org") ||
+        url.path() != QLatin1String("/api/v6/plan") ||
+        !url.userInfo().isEmpty() || url.port(-1) != -1)
+        return fail(tr("Invalid public transport request."));
+
+    const qint64 now = m_clock.elapsed();
+    for (auto it = m_cache.begin(); it != m_cache.end();) {
+        if (now - it.value().stamp >= kCacheMs) it = m_cache.erase(it);
+        else ++it;
+    }
+    const auto cached = m_cache.constFind(url);
+    if (cached != m_cache.constEnd()) {
+        const auto json = cached.value().result;
+        QTimer::singleShot(0, this, [callback, json]() { callback(true, json, QString()); });
+        return {};
+    }
+    if (m_active || now < m_blockUntil || now - m_lastRequest < kMinIntervalMs)
+        return fail(tr("Please wait before searching for another public transport journey."));
+
+    m_lastRequest = now;
+    QNetworkRequest req(url);
+    req.setRawHeader("User-Agent", QByteArray("Ahead/") +
+        QCoreApplication::applicationVersion().toUtf8() +
+        " (Sailfish OS; https://github.com/RevMikeG/harbour-ahead)");
+    req.setRawHeader("Accept", "application/json");
+    QNetworkReply *reply = m_network.get(req);
+    m_active = reply;
+    auto *timeout = new QTimer(reply);
+    timeout->setSingleShot(true);
+    connect(timeout, &QTimer::timeout, reply, &QNetworkReply::abort);
+    timeout->start(20000);
+    connect(reply, &QNetworkReply::readyRead, this, [reply]() {
+        if (reply->bytesAvailable() > kMaxBytes) reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, url, callback]() {
+        m_active.clear();
+        reply->deleteLater();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 429 || status == 503) {
+            bool ok = false;
+            const int seconds = reply->rawHeader("Retry-After").toInt(&ok);
+            m_blockUntil = m_clock.elapsed() + 1000LL * (ok ? qBound(60, seconds, 86400) : 60);
+        }
+        if (reply->error() != QNetworkReply::NoError || status != 200) {
+            callback(false, {}, tr("Transitous request failed. Please try again later."));
+            return;
+        }
+        if (reply->bytesAvailable() > kMaxBytes) {
+            callback(false, {}, tr("Public transport response is too large."));
+            return;
+        }
+        QJsonParseError error;
+        const auto doc = QJsonDocument::fromJson(reply->readAll(), &error);
+        if (error.error != QJsonParseError::NoError || !doc.isObject() ||
+            !doc.object().value("itineraries").isArray()) {
+            callback(false, {}, tr("Invalid public transport response."));
+            return;
+        }
+        const auto json = doc.object();
+        if (m_cache.size() >= 8) m_cache.clear();
+        m_cache.insert(url, Cached{m_clock.elapsed(), json});
+        callback(true, json, QString());
+    });
+    return reply;
+}

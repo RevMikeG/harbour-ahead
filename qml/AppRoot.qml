@@ -250,7 +250,8 @@ Item {
         place.category="transitStop"
         root.closeServiceMapPreview()
         if (root.planningActive && stack.depth>0) {
-            while (stack.depth>1) stack.pop()
+            TransitBoard.closeBoard()
+            stack.trimTo(1)
             root.applyPlannerPlace(field,place)
         } else {
             TripPlanner.selectedMode="transit"
@@ -379,8 +380,7 @@ Item {
                               {"showSavedPlaces": true,"allowMapSelection": true})
         if (!item) return
         var chosen = function(p) {
-            root.startPlanning(p)
-            root.applyPlannerPlace("from",fromPlace)
+            root.startPlanning(p,fromPlace)
         }
         item.placeChosen.connect(chosen)
         item.mapSelectionRequested.connect(function() { root.beginMapSelection(qsTr("Select destination"),chosen) })
@@ -410,11 +410,11 @@ Item {
         return QtPositioning.coordinate(lat, lng)
     }
 
-    function startPlanning(toPlace) {
+    function startPlanning(toPlace, fromPlace) {
         root.planningActive = true
         root.planningDetails = null
         TripPlanner.clearVias()
-        TripPlanner.from = root.meAsPlace()
+        TripPlanner.from = fromPlace || root.meAsPlace()
         TripPlanner.to = toPlace
         TripPlanner.plan()
         stack.clear()

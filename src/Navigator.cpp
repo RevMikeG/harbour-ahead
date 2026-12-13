@@ -354,6 +354,24 @@ void Navigator::advanceStepPointer()
         ++m_stepIndex;
 }
 
+QVariantList Navigator::remainingRouteCoordinates() const
+{
+    QVariantList result;
+    if (m_mode != QLatin1String("car") || m_state != QLatin1String("guiding") ||
+        !m_snapped || m_offRoute || m_rerouting || m_coords.size()<2 ||
+        m_cumDist.size()!=m_coords.size()) return result;
+    int i=0;
+    while(i+1<m_cumDist.size() && m_cumDist[i+1]<=m_traveled) ++i;
+    if(i+1>=m_coords.size()) return result;
+    const QGeoCoordinate a(m_coords[i].first,m_coords[i].second);
+    const QGeoCoordinate b(m_coords[i+1].first,m_coords[i+1].second);
+    const double fraction=qBound(0.0,double(m_traveled-m_cumDist[i])/qMax(0.001,double(m_cumDist[i+1]-m_cumDist[i])),1.0);
+    result.append(QVariant::fromValue(a.atDistanceAndAzimuth(a.distanceTo(b)*fraction,a.azimuthTo(b))));
+    for(++i;i<m_coords.size();++i)
+        result.append(QVariant::fromValue(QGeoCoordinate(m_coords[i].first,m_coords[i].second)));
+    return result;
+}
+
 void Navigator::checkStopsReached(double lat, double lng)
 {
     if (m_mode == QLatin1String("car")) {

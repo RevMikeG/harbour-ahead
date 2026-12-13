@@ -630,8 +630,29 @@ void Navigator::maybeRerouteWalkLeg(double lat, double lng, qint64 tsMs)
                 current.cumDist = replacement.cumDist;
                 current.maneuvers = replacement.maneuvers;
                 current.totalLength = replacement.totalLength;
+                auto itineraryLegs = m_itinerary.value("legs").toList();
+                if (legIndex < itineraryLegs.size()) {
+                    auto oldLeg = itineraryLegs.at(legIndex).toMap();
+                    oldLeg["coordinates"] = map.value("coordinates");
+                    oldLeg["actions"] = map.value("actions");
+                    oldLeg["length"] = map.value("length");
+                    oldLeg["geometryAvailable"] = true;
+                    oldLeg["walkingInstructionsAvailable"] = true;
+                    itineraryLegs[legIndex] = oldLeg;
+                    QVariantList allCoordinates;
+                    int totalLength = 0;
+                    for (const auto &value : itineraryLegs) {
+                        const auto routeLeg = value.toMap();
+                        allCoordinates.append(routeLeg.value("coordinates").toList());
+                        totalLength += routeLeg.value("length").toInt();
+                    }
+                    m_itinerary["legs"] = itineraryLegs;
+                    m_itinerary["coordinates"] = allCoordinates;
+                    m_itinerary["length"] = totalLength;
+                }
                 loadWalkLegIntoRouteState(current);
                 m_curLegDistanceAlong = 0;
+                emit rerouted(m_itinerary);
                 updated = true;
                 emit announce(tr("Route updated"), QStringLiteral("rerouted"));
                 emit maneuverChanged();
@@ -701,8 +722,7 @@ void Navigator::acceptTransitAlternative(int index)
     }
     auto item = m_transitAlternatives.at(index).toMap();
     const auto legs = item.value("legs").toList();
-    if (legs.isEmpty() || !item.value("geometryComplete").toBool() ||
-        !item.value("walkingInstructionsComplete").toBool()) return;
+    if (!ItineraryParser::transitousGuidanceEligible(item)) return;
     for (const auto &v : legs) {
         const auto leg = v.toMap();
         if (leg.value("type").toString() != QLatin1String("transit")) continue;
@@ -757,9 +777,7 @@ void Navigator::replanTransitous()
             m_transitAlternatives.clear();
             for (const auto &value : items) {
                 auto item = value.toMap();
-                if (!item.value("geometryComplete").toBool() ||
-                    !item.value("walkingInstructionsComplete").toBool() ||
-                    item.value("itineraryId").toString().isEmpty()) continue;
+                if (!ItineraryParser::transitousGuidanceEligible(item)) continue;
                 item["previewOnly"] = true;
                 m_transitAlternatives.append(item);
             }

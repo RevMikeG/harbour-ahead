@@ -15,6 +15,7 @@ class HereClient;
 class TripPlanner : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(bool transitTimeSet READ transitTimeSet NOTIFY transitTimeChanged)
     Q_PROPERTY(QDateTime transitTime READ transitTime NOTIFY transitTimeChanged)
     Q_PROPERTY(bool transitArriveBy READ transitArriveBy NOTIFY transitTimeChanged)
     Q_PROPERTY(QStringList transitModes READ transitModes NOTIFY transitModesChanged)
@@ -34,6 +35,7 @@ class TripPlanner : public QObject
 public:
     TripPlanner(AppSettings *settings, HereClient *client, QObject *parent = nullptr);
 
+    bool transitTimeSet() const { return m_transitTime.isValid(); }
     QDateTime transitTime() const { return m_transitTime; }
     bool transitArriveBy() const { return m_transitArriveBy; }
     Q_INVOKABLE bool setTransitTime(const QDateTime &time, bool arriveBy);

@@ -25,6 +25,7 @@ public:
     static QUrl walkUrl(const QGeoCoordinate &from, const QGeoCoordinate &to);
     static QUrl stopSearchUrl(const QString &text);
     static QUrl stopsUrl(const QGeoCoordinate &minimum, const QGeoCoordinate &maximum);
+    static QUrl tripUrl(const QString &tripId);
     static QUrl boardUrl(const QString &stopId, bool arrivals = false, int count = 20);
     static QUrl refreshUrl(const QString &itineraryId);
     QPointer<QNetworkReply> plan(const QUrl &url, Callback callback);

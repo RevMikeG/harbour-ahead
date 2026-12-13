@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    1.1.0
-Release:    1
+Release:    8
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -187,6 +187,12 @@ echo "PASS: application resource permissions"
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Sun Dec 13 2026 RevMikeG - 1.1.0-8
+- Stable 1.1.0: multiple stops, active journey editing, EV charging and collapsible Settings.
+- Preserve upstream credits in legal notices and clarify Ahead identity.
+- Include charging data attribution and correct privacy documentation.
+- Release number supersedes RC1 for normal RPM upgrades.
+
 * Sun Dec 13 2026 RevMikeG - 1.1.0-4
 - Remove persistent observed-road traffic card; retain selected incident details.
 - Dismiss unanswered passenger confirmation after ten seconds.

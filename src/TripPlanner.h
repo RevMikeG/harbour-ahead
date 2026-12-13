@@ -16,6 +16,7 @@ class TripPlanner : public QObject
     Q_OBJECT
     Q_PROPERTY(QVariantMap from READ from WRITE setFrom NOTIFY fromChanged)
     Q_PROPERTY(QVariantMap to READ to WRITE setTo NOTIFY toChanged)
+    Q_PROPERTY(QVariantList vias READ vias NOTIFY viasChanged)
     Q_PROPERTY(QVariantMap results READ results NOTIFY resultsChanged)
     Q_PROPERTY(QVariantMap status READ status NOTIFY resultsChanged)
     Q_PROPERTY(QVariantMap errors READ errors NOTIFY resultsChanged)
@@ -33,6 +34,11 @@ public:
     void setFrom(const QVariantMap &p) { m_from = p; resetTolls(); emit fromChanged(); }
     QVariantMap to() const { return m_to; }
     void setTo(const QVariantMap &p) { m_to = p; resetTolls(); emit toChanged(); }
+    QVariantList vias() const { return m_vias; }
+    Q_INVOKABLE bool addVia(const QVariantMap &place);
+    Q_INVOKABLE void removeVia(int index);
+    Q_INVOKABLE void moveVia(int from, int to);
+    Q_INVOKABLE void clearVias();
     QVariantMap results() const { return m_results; }
     QVariantMap status() const { return m_status; }
     QVariantMap errors() const { return m_errors; }
@@ -52,6 +58,7 @@ public:
     Q_INVOKABLE void clear();
 
 signals:
+    void viasChanged();
     void fromChanged();
     void toChanged();
     void resultsChanged();
@@ -71,6 +78,7 @@ private:
     AppSettings *m_settings;
     HereClient *m_client;
     QVariantMap m_from, m_to, m_results, m_status, m_errors;
+    QVariantList m_vias;
     QString m_mode = QStringLiteral("car");
     int m_index = 0;
     bool m_planning = false;

@@ -141,7 +141,8 @@ Item {
                     mapView.fitInRect(coords, x, y, w, h)
             })
             item.editField.connect(function(field) {
-                var search = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), {})
+                SearchController.query = ""
+                var search = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), {"showSavedPlaces": true})
                 if (search) {
                     search.placeChosen.connect(function(place) {
                         stack.pop()

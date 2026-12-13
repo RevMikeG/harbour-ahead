@@ -7,6 +7,7 @@ Item {
     id: root
     signal closed()
     signal serviceChosen(var service)
+    signal journeyRequested(var stop, string field)
     property bool foreground: false
     property bool closing: false
     onForegroundChanged: {
@@ -77,6 +78,12 @@ Item {
             text: TransitBoard.selectedFavourite ? qsTr("Remove favourite") : qsTr("Add to favourites")
             enabled: !!TransitBoard.selectedStop.stopId
             onClicked: TransitBoard.toggleFavourite(TransitBoard.selectedStop)
+        }
+        Row {
+            spacing:M.spacingS
+            visible:typeof TransitBoard.selectedStop.lat==="number" && typeof TransitBoard.selectedStop.lng==="number"
+            TextButton { text:qsTr("Travel to"); onClicked:root.journeyRequested(TransitBoard.selectedStop,"to") }
+            TextButton { text:qsTr("Travel from"); onClicked:root.journeyRequested(TransitBoard.selectedStop,"from") }
         }
         Row {
             spacing: M.spacingS

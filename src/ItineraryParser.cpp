@@ -1318,6 +1318,52 @@ QVariantList ItineraryParser::parseTransitousWalking(const QJsonObject &root)
     return parseTransitousJourneys(root.value("direct").toArray(), true);
 }
 
+QVariantList ItineraryParser::parseTransitousBoard(const QJsonObject &root, bool arrivals)
+{
+    QVariantList rows;
+    for (const auto &v : root.value("stopTimes").toArray()) {
+        const auto event = v.toObject();
+        const auto place = event.value("place").toObject();
+        const QString mode = motisMode(event.value("mode").toString());
+        if (mode.isEmpty() || mode == QLatin1String("pedestrian")) continue;
+        const auto scheduled = QDateTime::fromString(place.value(arrivals ? "scheduledArrival" : "scheduledDeparture").toString(), Qt::ISODate);
+        const auto expected = QDateTime::fromString(place.value(arrivals ? "arrival" : "departure").toString(), Qt::ISODate);
+        const bool cancelled = event.value("cancelled").toBool() || event.value("tripCancelled").toBool() || place.value("cancelled").toBool();
+        const bool live = event.value("realTime").toBool() && expected.isValid();
+        const auto shown = live ? expected : scheduled.isValid() ? scheduled : expected;
+        if (!shown.isValid()) continue;
+        const QTimeZone zone(place.value("tz").toString().toUtf8());
+        auto clock = [&zone](const QDateTime &t) -> QString {
+            if (!t.isValid()) return {};
+            return (zone.isValid() ? t.toTimeZone(zone) : t.toLocalTime()).toString("HH:mm");
+        };
+        const bool delayKnown = live && scheduled.isValid();
+        const qint64 delay = delayKnown ? scheduled.secsTo(expected) : 0;
+        QString status = "scheduled";
+        if (cancelled) status = "cancelled";
+        else if (delayKnown) status = delay >= 60 ? "delayed" : delay <= -60 ? "early" : "onTime";
+        else if (live) status = "live";
+        QString destination = event.value("headsign").toString();
+        if (destination.isEmpty()) destination = event.value("tripTo").toObject().value("name").toString();
+        QString line = event.value("routeShortName").toString();
+        if (line.isEmpty()) line = event.value("displayName").toString();
+        rows.append(QVariantMap{
+            {"tripId", event.value("tripId").toString()}, {"stopId", place.value("stopId").toString()},
+            {"stopName", place.value("name").toString()}, {"transportMode", mode},
+            {"lineName", line}, {"headsign", destination}, {"agency", event.value("agencyName").toString()},
+            {"lineColor", event.value("routeColor").toString()}, {"lineTextColor", event.value("routeTextColor").toString()},
+            {"scheduledText", clock(scheduled)}, {"expectedText", live ? clock(expected) : QString()},
+            {"timeText", clock(shown)}, {"timeMs", shown.toMSecsSinceEpoch()},
+            {"realTime", live}, {"cancelled", cancelled}, {"delayKnown", delayKnown},
+            {"delaySeconds", delay}, {"status", status},
+            {"platform", place.value("track").toString(place.value("scheduledTrack").toString())},
+            {"scheduledPlatform", place.value("scheduledTrack").toString()}
+        });
+        if (rows.size() >= 100) break;
+    }
+    return rows;
+}
+
 bool ItineraryParser::transitousGuidanceEligible(const QVariantMap &itinerary)
 {
     if (itinerary.value("provider").toString() != QLatin1String("transitous") ||

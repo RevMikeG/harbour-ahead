@@ -234,6 +234,13 @@ void Navigator::rebuildFromItinerary(const QVariantMap &itinerary)
     // one; remember where, and name them after the stop instead of HERE's
     // generic "arrive" text.
     m_stopManeuvers.clear();
+    m_stopDistances.clear();
+    if (m_mode == QLatin1String("car")) {
+        for (const auto &v : itinerary.value(QStringLiteral("stopOffsets")).toList()) {
+            const int offset=v.toInt();
+            if (offset>=0 && offset<m_cumDist.size()) m_stopDistances.append(m_cumDist[offset]);
+        }
+    }
     for (int i = 0; i + 1 < m_maneuvers.size() && m_stopManeuvers.size() < m_stops.size(); ++i) {
         if (m_maneuvers[i].action == QStringLiteral("arrive")) {
             const QString title = m_stops.at(m_stopManeuvers.size()).value(QStringLiteral("title")).toString();
@@ -286,10 +293,9 @@ void Navigator::start(const QVariantMap &itinerary, const QVariantMap &destinati
     m_lastTrafficCheck = -1;
     m_lastTrafficFix = -1;
     m_destination = destination;
-    if (!m_stops.isEmpty()) {
-        m_stops.clear();
-        emit stopsChanged();
-    }
+    m_stops.clear();
+    for (const auto &v : itinerary.value(QStringLiteral("vias")).toList()) m_stops.append(v.toMap());
+    emit stopsChanged();
     m_stopManeuvers.clear();
     m_addingStop = false;
     ++m_rerouteGeneration;
@@ -341,6 +347,22 @@ void Navigator::advanceStepPointer()
 
 void Navigator::checkStopsReached(double lat, double lng)
 {
+    if (m_mode == QLatin1String("car")) {
+        if (m_stops.isEmpty() || m_stopDistances.isEmpty() || m_lastAccuracy < 0 || m_lastAccuracy > 30) return;
+        const auto stop=m_stops.first();
+        const double slat=stop.value("navLat",stop.value("lat")).toDouble();
+        const double slng=stop.value("navLng",stop.value("lng")).toDouble();
+        if (qAbs(m_traveled-m_stopDistances.first()) <= 100 &&
+            NavGeo::metersBetween(lat,lng,slat,slng) <= 75) {
+            const QString title=stop.value("title").toString();
+            m_stops.removeFirst();
+            m_stopDistances.removeFirst();
+            if (!m_stopManeuvers.isEmpty()) m_stopManeuvers.removeFirst();
+            emit announce(title.isEmpty()?tr("Stop reached"):tr("Stop reached: %1").arg(title),QStringLiteral("stopReached"));
+            emit stopsChanged();
+        }
+        return;
+    }
     // A stop is reached by passing its arrival maneuver, or just by walking
     // up to it (routes through "pass-through" stops have no such maneuver).
     while (!m_stops.isEmpty()
@@ -711,7 +733,7 @@ void Navigator::updatePosition(double lat, double lng, double accuracyM,
         emit stateChanged();
     }
 
-    if (m_snapped && !m_offRoute && !m_rerouting && m_stepIndex == m_maneuvers.size() - 1
+    if (m_snapped && !m_offRoute && !m_rerouting && (m_mode != QLatin1String("car") || m_stops.isEmpty()) && m_stepIndex == m_maneuvers.size() - 1
             && m_distanceToManeuver <= kArrivalRadius
             && NavGeo::metersBetween(lat, lng, m_coords.last().first, m_coords.last().second) <= kArrivalRadius) {
         invalidateTraffic();
@@ -805,7 +827,7 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
     qInfo("Navigation: %s reroute, moving=%d, heading constraint=%d, failures=%d",
           tomtom ? "TomTom" : "HERE", int(m_lastSpeed >= 4.0),
           int((tomtom ? courseArg : hereCourse) >= 0), m_failedReroutes);
-    const QUrl url = tomtom ? HereUrls::tomtomRoute(m_settings->tomtomApiKey(), from, to, m_settings->lang(), 0, courseArg)
+    const QUrl url = tomtom ? HereUrls::tomtomRoute(m_settings->tomtomApiKey(), from, to, m_settings->lang(), 0, courseArg, vias)
             : HereUrls::route(m_settings->hereApiKey(), mode, from, to, m_settings->lang(), m_settings->units(),
                               0, hereCourse, vias,
                               mode == QStringLiteral("bicycle") && variant == QStringLiteral("short")
@@ -888,7 +910,7 @@ void Navigator::maybeCheckTraffic(qint64 ts)
 {
     if (!m_settings || !m_client || m_client->fixtureMode() || m_simClockOn
             || m_settings->trafficReroute() == QLatin1String("off")
-            || m_mode != QLatin1String("car") || m_state != QLatin1String("guiding"))
+            || m_mode != QLatin1String("car") || m_state != QLatin1String("guiding") || !m_stops.isEmpty())
         return;
     const bool tomtom = routingProvider() == QLatin1String("TomTom");
     if (tomtom ? m_settings->tomtomApiKey().isEmpty() : !m_settings->hasHereKey()) return;
@@ -1087,6 +1109,10 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
 {
     ok = ok && !items.isEmpty()
             && items.first().toMap().value(QStringLiteral("coordinates")).toList().size() >= 2;
+    if (ok && m_mode == QLatin1String("car") && !m_stops.isEmpty()) {
+        ok = items.first().toMap().value(QStringLiteral("stopOffsets")).toList().size() == m_stops.size();
+        if (!ok) qWarning("Navigation: replacement route omitted requested stops");
+    }
     if (!ok && m_rerouting && !m_addingStop) {
         // Both transport failures and empty/unusable successful responses
         // must back off rather than exhaust the successful-reroute quota.
@@ -1103,7 +1129,8 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
         m_failedReroutes = 0;
         m_retryAfterMs = -1;
         m_routeRetryPending = false;
-        const QVariantMap newItinerary = items.first().toMap();
+        QVariantMap newItinerary = items.first().toMap();
+        if (m_mode == QLatin1String("car")) newItinerary[QStringLiteral("vias")]=stops();
         const bool addedStop = m_addingStop;
         m_addingStop = false;
         if (m_incidents) m_incidents->clear();

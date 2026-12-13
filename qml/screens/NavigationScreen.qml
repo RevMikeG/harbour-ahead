@@ -785,8 +785,8 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 label: Navigator.lineName || Fmt.transitLabel(Navigator.transportMode)
                 iconName: Fmt.transitIcon(Navigator.transportMode)
-                lineColor: Fmt.hexColor(Navigator.lineColor, "#ffffff")
-                textColor: Fmt.hexColor(Navigator.lineTextColor, M.primary)
+                lineColor: Fmt.transitLegColors(Navigator.activeTransitLegs)[Navigator.legIndex] || "#687783"
+                textColor: Fmt.contrastingText(Fmt.transitLegColors(Navigator.activeTransitLegs)[Navigator.legIndex] || "#687783")
             }
             Column {
                 width: parent.width - 120 * M.dp
@@ -804,6 +804,12 @@ Item {
                     text: (Navigator.platform ? qsTr("Platform %1 · ").arg(Navigator.platform) : "")
                           + qsTr("departs %1").arg(Navigator.departureText)
                           + (Navigator.departureDelay > 0 ? " (+" + Math.round(Navigator.departureDelay / 60) + ")" : "")
+                }
+                TextButton {
+                    visible: Navigator.routingProvider === "Transitous"
+                    text: qsTr("I have boarded")
+                    color_: "#ffffff"
+                    onClicked: Navigator.confirmTransitBoarding()
                 }
             }
             MText {
@@ -827,6 +833,13 @@ Item {
                 color_: "#ffffff"
                 onClicked: Navigator.replanTransit()
             }
+            TextButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: Navigator.routingProvider === "Transitous"
+                text: qsTr("I have boarded")
+                color_: "#ffffff"
+                onClicked: Navigator.confirmTransitBoarding()
+            }
         }
 
         // --- Transit: riding / about to alight --------------------------
@@ -842,8 +855,8 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 label: Navigator.lineName || Fmt.transitLabel(Navigator.transportMode)
                 iconName: Fmt.transitIcon(Navigator.transportMode)
-                lineColor: Fmt.hexColor(Navigator.lineColor, "#ffffff")
-                textColor: Fmt.hexColor(Navigator.lineTextColor, M.primary)
+                lineColor: Fmt.transitLegColors(Navigator.activeTransitLegs)[Navigator.legIndex] || "#687783"
+                textColor: Fmt.contrastingText(Fmt.transitLegColors(Navigator.activeTransitLegs)[Navigator.legIndex] || "#687783")
             }
             Column {
                 width: parent.width - 60 * M.dp

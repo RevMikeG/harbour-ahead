@@ -395,6 +395,26 @@
         <source>No speed limit or camera pack for this area. Download a country in Settings.</source>
         <translation>Aucun pack de limitations ou de radars pour cette zone. Téléchargez un pays dans les paramètres.</translation>
     </message>
+    <message>
+        <source>Route preview</source>
+        <translation>Aperçu de l'itinéraire</translation>
+    </message>
+    <message>
+        <source>Platform %1</source>
+        <translation>Quai %1</translation>
+    </message>
+    <message>
+        <source>Cancelled stop</source>
+        <translation>Arrêt supprimé</translation>
+    </message>
+    <message>
+        <source>Travel to</source>
+        <translation>Aller à</translation>
+    </message>
+    <message>
+        <source>Travel from</source>
+        <translation>Partir de</translation>
+    </message>
 </context>
 <context>
     <name>NavigationScreen</name>
@@ -580,6 +600,46 @@
     <message>
         <source>Couldn&apos;t avoid all tolls in %1.</source>
         <translation>Impossible d’éviter tous les péages en %1.</translation>
+    </message>
+    <message>
+        <source>Transport modes</source>
+        <translation>Modes de transport</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Personnalisé</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Tous</translation>
+    </message>
+    <message>
+        <source>Leave now</source>
+        <translation>Partir maintenant</translation>
+    </message>
+    <message>
+        <source>Arrive by</source>
+        <translation>Arriver avant</translation>
+    </message>
+    <message>
+        <source>Depart at</source>
+        <translation>Départ à</translation>
+    </message>
+    <message>
+        <source>Journey time</source>
+        <translation>Horaire du trajet</translation>
+    </message>
+    <message>
+        <source>Earlier</source>
+        <translation>Plus tôt</translation>
+    </message>
+    <message>
+        <source>Original</source>
+        <translation>Initial</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>Plus tard</translation>
     </message>
 </context>
 <context>
@@ -803,6 +863,10 @@
         <source>Start navigation</source>
         <translation>Démarrer le guidage</translation>
     </message>
+    <message>
+        <source>View on map</source>
+        <translation>Voir sur la carte</translation>
+    </message>
 </context>
 <context>
     <name>TransitDetailsScreen</name>
@@ -837,6 +901,18 @@
     <message>
         <source>Start navigation</source>
         <translation>Démarrer le guidage</translation>
+    </message>
+    <message>
+        <source>Scheduled</source>
+        <translation>Horaire théorique</translation>
+    </message>
+    <message>
+        <source>Platform %1</source>
+        <translation>Quai %1</translation>
+    </message>
+    <message>
+        <source>View on map</source>
+        <translation>Voir sur la carte</translation>
     </message>
 </context>
 <context>
@@ -1428,6 +1504,425 @@
     <message>
         <source>Could not calculate a route through this charging station.</source>
         <translation>Impossible de calculer un itinéraire passant par cette borne.</translation>
+    </message>
+</context>
+<context>
+    <name>TransitPreferencesScreen</name>
+    <message>
+        <source>Train</source>
+        <translation>Train</translation>
+    </message>
+    <message>
+        <source>Bus and coach</source>
+        <translation>Bus et autocar</translation>
+    </message>
+    <message>
+        <source>Tram</source>
+        <translation>Tramway</translation>
+    </message>
+    <message>
+        <source>Underground and metro</source>
+        <translation>Métro</translation>
+    </message>
+    <message>
+        <source>Ferry</source>
+        <translation>Ferry</translation>
+    </message>
+    <message>
+        <source>Other public transport</source>
+        <translation>Autres transports publics</translation>
+    </message>
+    <message>
+        <source>Transport modes</source>
+        <translation>Modes de transport</translation>
+    </message>
+    <message>
+        <source>Choose the transport modes to include when planning your journey. Walking connections remain available.</source>
+        <translation>Choisissez les modes de transport à inclure dans votre itinéraire. Les correspondances à pied restent disponibles.</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Tout sélectionner</translation>
+    </message>
+    <message>
+        <source>Select at least one transport mode.</source>
+        <translation>Sélectionnez au moins un mode de transport.</translation>
+    </message>
+    <message>
+        <source>Apply and recalculate</source>
+        <translation>Appliquer et recalculer</translation>
+    </message>
+</context>
+<context>
+    <name>TransitTimeScreen</name>
+    <message>
+        <source>Choose a date and time in the future.</source>
+        <translation>Choisissez une date et une heure futures.</translation>
+    </message>
+    <message>
+        <source>Journey time</source>
+        <translation>Horaire du trajet</translation>
+    </message>
+    <message>
+        <source>Leave now</source>
+        <translation>Partir maintenant</translation>
+    </message>
+    <message>
+        <source>Depart at</source>
+        <translation>Départ à</translation>
+    </message>
+    <message>
+        <source>Arrive by</source>
+        <translation>Arriver avant</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Date</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Heure</translation>
+    </message>
+    <message>
+        <source>Times are entered in your device's local time zone.</source>
+        <translation>Les heures sont saisies dans le fuseau horaire local de votre appareil.</translation>
+    </message>
+    <message>
+        <source>Apply and recalculate</source>
+        <translation>Appliquer et recalculer</translation>
+    </message>
+</context>
+<context>
+    <name>TransitBoardScreen</name>
+    <message>
+        <source>Cancelled</source>
+        <translation>Annulé</translation>
+    </message>
+    <message>
+        <source>Expected %1 · %2 min late</source>
+        <translation>Prévu à %1 · %2 min de retard</translation>
+    </message>
+    <message>
+        <source>Expected %1 · %2 min early</source>
+        <translation>Prévu à %1 · %2 min d'avance</translation>
+    </message>
+    <message>
+        <source>On time</source>
+        <translation>À l'heure</translation>
+    </message>
+    <message>
+        <source>Expected %1</source>
+        <translation>Prévu à %1</translation>
+    </message>
+    <message>
+        <source>Scheduled</source>
+        <translation>Horaire théorique</translation>
+    </message>
+    <message>
+        <source>Public transport</source>
+        <translation>Transports publics</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Actualiser</translation>
+    </message>
+    <message>
+        <source>Remove favourite</source>
+        <translation>Retirer des favoris</translation>
+    </message>
+    <message>
+        <source>Add to favourites</source>
+        <translation>Ajouter aux favoris</translation>
+    </message>
+    <message>
+        <source>Travel to</source>
+        <translation>Aller à</translation>
+    </message>
+    <message>
+        <source>Travel from</source>
+        <translation>Partir de</translation>
+    </message>
+    <message>
+        <source>Departures</source>
+        <translation>Départs</translation>
+    </message>
+    <message>
+        <source>Arrivals</source>
+        <translation>Arrivées</translation>
+    </message>
+    <message>
+        <source>Updating timetable…</source>
+        <translation>Actualisation des horaires…</translation>
+    </message>
+    <message>
+        <source>Browsing timetable · Automatic refresh paused</source>
+        <translation>Consultation des horaires · Actualisation automatique en pause</translation>
+    </message>
+    <message>
+        <source>Last updated %1</source>
+        <translation>Dernière mise à jour %1</translation>
+    </message>
+    <message>
+        <source>Showing previously fetched times.</source>
+        <translation>Affichage des horaires précédemment récupérés.</translation>
+    </message>
+    <message>
+        <source>Platform %1</source>
+        <translation>Quai %1</translation>
+    </message>
+    <message>
+        <source>Previously platform %1</source>
+        <translation>Quai initial %1</translation>
+    </message>
+    <message>
+        <source>No upcoming arrivals found.</source>
+        <translation>Aucune arrivée à venir trouvée.</translation>
+    </message>
+    <message>
+        <source>No upcoming departures found.</source>
+        <translation>Aucun départ à venir trouvé.</translation>
+    </message>
+    <message>
+        <source>No services on this page.</source>
+        <translation>Aucun service sur cette page.</translation>
+    </message>
+    <message>
+        <source>Earlier</source>
+        <translation>Plus tôt</translation>
+    </message>
+    <message>
+        <source>Now</source>
+        <translation>Maintenant</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>Plus tard</translation>
+    </message>
+    <message>
+        <source>Transitous · Real-time information where available</source>
+        <translation>Transitous · Informations en temps réel si disponibles</translation>
+    </message>
+</context>
+<context>
+    <name>TransitServiceScreen</name>
+    <message>
+        <source>Wheelchair access: reported accessible</source>
+        <translation>Accès en fauteuil roulant : déclaré accessible</translation>
+    </message>
+    <message>
+        <source>Wheelchair access: reported not accessible</source>
+        <translation>Accès en fauteuil roulant : déclaré inaccessible</translation>
+    </message>
+    <message>
+        <source>Bicycles: reported permitted</source>
+        <translation>Vélos : autorisés selon les données</translation>
+    </message>
+    <message>
+        <source>Bicycles: reported not permitted</source>
+        <translation>Vélos : interdits selon les données</translation>
+    </message>
+    <message>
+        <source>Reservation: none indicated</source>
+        <translation>Réservation : aucune indiquée</translation>
+    </message>
+    <message>
+        <source>Reservation: required</source>
+        <translation>Réservation : obligatoire</translation>
+    </message>
+    <message>
+        <source>Reservation: optional</source>
+        <translation>Réservation : facultative</translation>
+    </message>
+    <message>
+        <source>Service details</source>
+        <translation>Détails du service</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Actualiser</translation>
+    </message>
+    <message>
+        <source>%1 → %2</source>
+        <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <source>Service cancelled</source>
+        <translation>Service annulé</translation>
+    </message>
+    <message>
+        <source>Loading calling points…</source>
+        <translation>Chargement des arrêts desservis…</translation>
+    </message>
+    <message>
+        <source>Showing previously fetched details.</source>
+        <translation>Affichage des détails précédemment récupérés.</translation>
+    </message>
+    <message>
+        <source>Hide accessibility and travel information</source>
+        <translation>Masquer les informations d'accessibilité et de voyage</translation>
+    </message>
+    <message>
+        <source>Accessibility and travel information</source>
+        <translation>Informations d'accessibilité et de voyage</translation>
+    </message>
+    <message>
+        <source>Wheelchair access: information unavailable</source>
+        <translation>Accès en fauteuil roulant : information indisponible</translation>
+    </message>
+    <message>
+        <source>Bicycle carriage: information unavailable</source>
+        <translation>Transport de vélos : information indisponible</translation>
+    </message>
+    <message>
+        <source>Reservation: information unavailable</source>
+        <translation>Réservation : information indisponible</translation>
+    </message>
+    <message>
+        <source>Data supplied through Transitous. Confirm access, carriage and booking requirements with the operator before travelling.</source>
+        <translation>Données fournies via Transitous. Vérifiez l'accès, le transport et les réservations auprès de l'opérateur avant de voyager.</translation>
+    </message>
+    <message>
+        <source>Show route on map</source>
+        <translation>Afficher le trajet sur la carte</translation>
+    </message>
+    <message>
+        <source>Calling points · Arrival / departure</source>
+        <translation>Arrêts desservis · Arrivée / départ</translation>
+    </message>
+    <message>
+        <source>Hide journey options</source>
+        <translation>Masquer les options de trajet</translation>
+    </message>
+    <message>
+        <source>Journey options</source>
+        <translation>Options de trajet</translation>
+    </message>
+    <message>
+        <source>Travel to</source>
+        <translation>Aller à</translation>
+    </message>
+    <message>
+        <source>Travel from</source>
+        <translation>Partir de</translation>
+    </message>
+    <message>
+        <source>Selected stop</source>
+        <translation>Arrêt sélectionné</translation>
+    </message>
+    <message>
+        <source>Arrival</source>
+        <translation>Arrivée</translation>
+    </message>
+    <message>
+        <source>Departure</source>
+        <translation>Départ</translation>
+    </message>
+    <message>
+        <source>Expected %1</source>
+        <translation>Prévu à %1</translation>
+    </message>
+    <message>
+        <source>Platform %1</source>
+        <translation>Quai %1</translation>
+    </message>
+    <message>
+        <source>Cancelled stop</source>
+        <translation>Arrêt supprimé</translation>
+    </message>
+    <message>
+        <source>No boarding or alighting</source>
+        <translation>Montée et descente interdites</translation>
+    </message>
+    <message>
+        <source>No boarding</source>
+        <translation>Montée interdite</translation>
+    </message>
+    <message>
+        <source>No alighting</source>
+        <translation>Descente interdite</translation>
+    </message>
+    <message>
+        <source>Transitous · Expected times only where available</source>
+        <translation>Transitous · Heures prévues si disponibles</translation>
+    </message>
+</context>
+<context>
+    <name>TransitStopSearch</name>
+    <message>
+        <source>%1 yd</source>
+        <translation>%1 yd</translation>
+    </message>
+    <message>
+        <source>%1 mi</source>
+        <translation>%1 mi</translation>
+    </message>
+    <message>
+        <source>%1 m</source>
+        <translation>%1 m</translation>
+    </message>
+    <message>
+        <source>%1 km</source>
+        <translation>%1 km</translation>
+    </message>
+    <message>
+        <source>Public transport stops</source>
+        <translation>Arrêts de transport public</translation>
+    </message>
+    <message>
+        <source>Station or stop name</source>
+        <translation>Nom de gare ou d'arrêt</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Rechercher</translation>
+    </message>
+    <message>
+        <source>Favourites</source>
+        <translation>Favoris</translation>
+    </message>
+    <message>
+        <source>Nearby</source>
+        <translation>À proximité</translation>
+    </message>
+    <message>
+        <source>Find nearby stops</source>
+        <translation>Trouver les arrêts à proximité</translation>
+    </message>
+    <message>
+        <source>Waiting for GPS. You can still search by name.</source>
+        <translation>En attente du GPS. Vous pouvez toujours rechercher par nom.</translation>
+    </message>
+    <message>
+        <source>Finding nearby stops…</source>
+        <translation>Recherche des arrêts à proximité…</translation>
+    </message>
+    <message>
+        <source>%1 stops within 2 km</source>
+        <translation>%1 arrêts dans un rayon de 2 km</translation>
+    </message>
+    <message>
+        <source>Find stops near your current location.</source>
+        <translation>Trouvez les arrêts près de votre position.</translation>
+    </message>
+    <message>
+        <source>Your favourite stations and stops</source>
+        <translation>Vos gares et arrêts favoris</translation>
+    </message>
+    <message>
+        <source>Save a favourite from any departure board.</source>
+        <translation>Enregistrez un favori depuis un tableau des départs.</translation>
+    </message>
+    <message>
+        <source>Finding public transport stops…</source>
+        <translation>Recherche des arrêts…</translation>
+    </message>
+    <message>
+        <source>Find a station or stop to view its timetable.</source>
+        <translation>Recherchez une gare ou un arrêt pour consulter ses horaires.</translation>
+    </message>
+    <message>
+        <source>%1 stops found</source>
+        <translation>%1 arrêts trouvés</translation>
     </message>
 </context>
 </TS>

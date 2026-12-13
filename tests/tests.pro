@@ -13,6 +13,7 @@ DEFINES += FIXTURE_DIR=\\\":/fixtures\\\"
 RESOURCES += fixtures.qrc
 
 SOURCES += \
+    ../src/ChargingDetour.cpp \
     ../src/ChargingStations.cpp \
     ../src/TrafficIncidents.cpp \
     tst_driver.cpp \
@@ -30,6 +31,7 @@ SOURCES += \
     ../src/SpeedLimitStore.cpp
 
 HEADERS += \
+    ../src/ChargingDetour.h \
     ../src/ChargingStations.h \
     ../src/TrafficIncidents.h \
     ../src/FlexiblePolyline.h \

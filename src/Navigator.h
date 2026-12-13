@@ -183,6 +183,14 @@ public:
     // from the current position (one routing request). Does nothing in other
     // modes or while not guiding. On failure the stop is dropped again.
     Q_INVOKABLE void addStop(const QVariantMap &place);
+    Q_PROPERTY(QVariantMap destination READ destination NOTIFY stopsChanged)
+    QVariantMap destination() const { return m_destination; }
+    Q_INVOKABLE bool appendDrivingStop(const QVariantMap &place);
+    Q_INVOKABLE bool removeDrivingStop(int index);
+    Q_INVOKABLE bool moveDrivingStop(int from, int to);
+    Q_INVOKABLE bool changeDrivingDestination(const QVariantMap &place);
+    Q_PROPERTY(bool canEditJourney READ canEditJourney NOTIFY stateChanged)
+    bool canEditJourney() const;
     QVariantList stops() const;
     int stopCount() const { return m_stops.size(); }
 
@@ -242,6 +250,8 @@ private:
     void advanceStepPointer();
     void checkStopsReached(double lat, double lng);
     void dropFailedStop();
+    bool editDrivingJourney(const QVector<QVariantMap> &stops, const QVariantMap &destination);
+    void cancelJourneyEdit();
     void updateDerivedProperties();
     void checkAnnouncements(qint64 tsMs);
     void checkOffRoute(qreal perpDistance, qint64 tsMs);
@@ -329,6 +339,9 @@ private:
     QString m_mode;
     QVariantMap m_destination;
     QVariantMap m_itinerary;
+    bool m_editingJourney = false;
+    QVector<QVariantMap> m_proposedStops;
+    QVariantMap m_proposedDestination;
     QVector<QVariantMap> m_stops;       // pending user stops, in visiting order
     QString m_variant;                  // bicycle: "fast" | "short" | "green" (route flavour to keep on reroutes)
     QVector<qreal> m_stopDistances;

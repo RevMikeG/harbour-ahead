@@ -7,6 +7,7 @@ Item {
     id: root
     signal closed()
     signal startNavigation()
+    signal previewRequested()
 
     readonly property var itinerary: TripPlanner.selected
 
@@ -57,7 +58,7 @@ Item {
 
         ListView {
             width: parent.width
-            height: parent.height - (root.itinerary.mode === "car" ? 110 : 88) * M.dp - 64 * M.dp - M.topInset
+            height: parent.height - (root.itinerary.mode === "car" ? 110 : 88) * M.dp - 112 * M.dp - M.topInset - 1
             clip: true
             model: root.itinerary.actions || []
             delegate: ListRow {
@@ -71,14 +72,24 @@ Item {
 
         Item {
             width: parent.width
-            height: 64 * M.dp
-            PrimaryButton {
+            height: 112 * M.dp
+            Column {
                 anchors.centerIn: parent
+                spacing: M.spacingS
+                TextButton {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTr("View on map")
+                    enabled: (root.itinerary.coordinates || []).length >= 2
+                    onClicked: root.previewRequested()
+                }
+                PrimaryButton {
+                anchors.horizontalCenter: parent.horizontalCenter
                 readonly property bool provisional: TripPlanner.from.locationSource === "cached" || TripPlanner.to.locationSource === "cached"
                 text: provisional ? qsTr("Waiting for GPS") : qsTr("Start navigation")
                 enabled: !provisional
                 iconName: "navigation"
                 onClicked: root.startNavigation()
+                }
             }
         }
     }

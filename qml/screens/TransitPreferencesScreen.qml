@@ -84,7 +84,7 @@ Item {
                         anchors.right:parent.right; anchors.rightMargin:M.spacingM
                         anchors.verticalCenter:parent.verticalCenter
                         checked:root.chosen.indexOf(index)>=0
-                        onToggled:root.toggle(index)
+                        onToggled: { root.toggle(index); checked=Qt.binding(function(){return root.chosen.indexOf(index)>=0}) }
                     }
                     Divider { anchors.bottom:parent.bottom; width:parent.width }
                 }

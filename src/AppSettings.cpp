@@ -242,6 +242,27 @@ void AppSettings::setDrivingProvider(const QString &provider)
     emit drivingProviderChanged();
 }
 
+QString AppSettings::chargingApiKey() const { return m_s.value("charging/apiKey").toString().trimmed(); }
+void AppSettings::setChargingApiKey(const QString &key) {
+    if (chargingApiKey()==key.trimmed()) return;
+    m_s.setValue("charging/apiKey",key.trimmed()); m_s.sync(); emit chargingChanged();
+}
+bool AppSettings::chargingLayer() const { return m_s.value("charging/layer",false).toBool(); }
+void AppSettings::setChargingLayer(bool on) {
+    if(chargingLayer()==on) return;
+    m_s.setValue("charging/layer",on); m_s.sync(); emit chargingChanged();
+}
+int AppSettings::chargingConnector() const { return m_s.value("charging/connector",0).toInt(); }
+void AppSettings::setChargingConnector(int id) {
+    if(id<0 || id>1000 || chargingConnector()==id) return;
+    m_s.setValue("charging/connector",id); m_s.sync(); emit chargingChanged();
+}
+int AppSettings::chargingMinPower() const { return m_s.value("charging/minPower",0).toInt(); }
+void AppSettings::setChargingMinPower(int kw) {
+    if(kw<0 || kw>1000 || chargingMinPower()==kw) return;
+    m_s.setValue("charging/minPower",kw); m_s.sync(); emit chargingChanged();
+}
+
 QString AppSettings::hereApiKey() const { return m_s.value(QStringLiteral("here/apiKey")).toString().trimmed(); }
 void AppSettings::setHereApiKey(const QString &key)
 {

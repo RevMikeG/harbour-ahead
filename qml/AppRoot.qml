@@ -414,6 +414,10 @@ Item {
                     mapView.fitInRect(coords, x, y, w, h)
             })
             item.editField.connect(function(field) { root.chooseJourneyPlace(field, false) })
+            item.transitTimeRequested.connect(function() {
+                var page=stack.push(Qt.resolvedUrl("screens/TransitTimeScreen.qml"), {})
+                if (page) page.closed.connect(function() { stack.pop() })
+            })
             item.transitPreferencesRequested.connect(function() {
                 var page=stack.push(Qt.resolvedUrl("screens/TransitPreferencesScreen.qml"), {})
                 if (page) page.closed.connect(function() { stack.pop() })

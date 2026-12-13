@@ -651,7 +651,7 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
     for (const auto &rv : root.value(QStringLiteral("routes")).toArray()) {
         const auto r = rv.toObject();
         const auto sum = r.value(QStringLiteral("summary")).toObject();
-        QVariantList coords, actions, traffic, laneSections, speedLimits;
+        QVariantList coords, actions, traffic, laneSections, speedLimits, stopOffsets;
         for (const auto &lv : r.value(QStringLiteral("legs")).toArray()) {
             for (const auto &pv : lv.toObject().value(QStringLiteral("points")).toArray()) {
                 const auto p = pv.toObject();
@@ -664,7 +664,9 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
                 coords.append(QVariant::fromValue(c));
             }
             if (coords.isEmpty()) break;
+            stopOffsets.append(coords.size()-1);
         }
+        if (!stopOffsets.isEmpty()) stopOffsets.removeLast();
         if (coords.size() < 2) { qWarning("TomTom: missing route geometry"); continue; }
         const int duration = sum.value(QStringLiteral("travelTimeInSeconds")).toInt();
         const int length = sum.value(QStringLiteral("lengthInMeters")).toInt();
@@ -704,7 +706,7 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
             const auto maneuver = in.value(QStringLiteral("maneuver")).toString();
             QString action = QStringLiteral("turn"), direction;
             if (maneuver == QLatin1String("DEPART")) action = QStringLiteral("depart");
-            else if (maneuver == QLatin1String("ARRIVE") || maneuver.startsWith(QLatin1String("ARRIVE_"))) action = QStringLiteral("arrive");
+            else if (maneuver.startsWith(QLatin1String("WAYPOINT_")) || maneuver == QLatin1String("ARRIVE") || maneuver.startsWith(QLatin1String("ARRIVE_"))) action = QStringLiteral("arrive");
             else if (maneuver.contains(QLatin1String("ROUNDABOUT")) && maneuver.startsWith(QLatin1String("EXIT_"))) action = QStringLiteral("roundaboutExit");
             else if (maneuver.contains(QLatin1String("ROUNDABOUT"))) action = QStringLiteral("roundaboutEnter");
             else if (maneuver.contains(QLatin1String("UTURN")) || maneuver.contains(QLatin1String("U_TURN"))) action = QStringLiteral("uTurn");
@@ -811,6 +813,7 @@ QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
         it[QStringLiteral("actions")] = actions;
         it[QStringLiteral("traffic")] = traffic;
         it[QStringLiteral("laneSections")] = laneSections;
+        it[QStringLiteral("stopOffsets")] = stopOffsets;
         it[QStringLiteral("speedLimits")] = speedLimits;
         it[QStringLiteral("transfers")] = 0;
         it[QStringLiteral("walkDuration")] = 0;
@@ -838,7 +841,7 @@ QVariantList ItineraryParser::parseRoutes(const QJsonObject &root, const QString
         // below is a list-of-per-section-lists (each append() adds one nested
         // QVariantList), so coords.size() would only count sections.
         int pointOffset = 0;
-        QVariantList coords, legs, actions, traffic, speedLimits;
+        QVariantList coords, legs, actions, traffic, speedLimits, stopOffsets;
         QStringList tollOrder;
         QMap<QString, QStringList> tollSegs;
         for (const auto &sv : sections) {
@@ -869,6 +872,8 @@ QVariantList ItineraryParser::parseRoutes(const QJsonObject &root, const QString
             }
             coords.append(c);
             pointOffset += c.size();
+            if (s.value(QStringLiteral("arrival")).toObject().contains(QStringLiteral("waypoint")) && !c.isEmpty())
+                stopOffsets.append(pointOffset-1);
             actions.append(a);
             QVariantMap leg;
             leg[QStringLiteral("type")] = mode;
@@ -905,6 +910,7 @@ QVariantList ItineraryParser::parseRoutes(const QJsonObject &root, const QString
         QVariantMap tollMap;
         for (auto t = tollSegs.constBegin(); t != tollSegs.constEnd(); ++t)
             tollMap[t.key()] = t.value();
+        it[QStringLiteral("stopOffsets")] = stopOffsets;
         it[QStringLiteral("tollCountries")] = tollOrder;
         it[QStringLiteral("tollSegments")] = tollMap;
         it[QStringLiteral("attributions")] = QVariantList();

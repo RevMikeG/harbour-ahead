@@ -31,6 +31,7 @@ QUrl TransitousClient::planUrl(const QGeoCoordinate &from, const QGeoCoordinate 
     q.addQueryItem("toPlace", point(to));
     q.addQueryItem("detailedLegs", "true");
     q.addQueryItem("detailedTransfers", "true");
+    q.addQueryItem("useRoutedTransfers", "true");
     q.addQueryItem("joinInterlinedLegs", "false");
     if (time.isValid()) {
         q.addQueryItem("time", time.toUTC().toString(Qt::ISODate));

@@ -406,7 +406,8 @@ Item {
         }
         var item = stack.push(Qt.resolvedUrl("screens/JourneyManager.qml"), {
             "gpsReady": Qt.binding(function() { return mapView.hasFreshFix() && !mapView.gpsStale }),
-            "selectedPlace": selectedPlace || null
+            "selectedPlace": selectedPlace || null,
+            "foreground": Qt.binding(function() { return stack.depth === 2 && !root.mapSelectionCallback })
         })
         if (!item) return
         item.closed.connect(function() {

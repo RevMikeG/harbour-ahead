@@ -275,7 +275,7 @@ void Navigator::updateTransitPosition(double lat, double lng, double accuracyM,
         // works with no fix at all, e.g. underground) — but a GPS fix that
         // already arrives at/after the scheduled departure can promote the
         // phase here too, rather than waiting for the next tick.
-        if (!m_missedConnection && leg.fromExpectedMs > 0 && tsMs >= leg.fromExpectedMs) {
+        if (!transitousJourney() && !m_missedConnection && leg.fromExpectedMs > 0 && tsMs >= leg.fromExpectedMs) {
             m_transitPhase = QStringLiteral("ride");
             emit announce(tr("Boarded %1").arg(leg.lineName), QStringLiteral("boarded"));
             emit transitChanged();
@@ -355,7 +355,7 @@ void Navigator::updateTransitTick(qint64 tsMs)
         checkMissedConnection(tsMs);
         if (!m_missedConnection)
             maybeRefreshDelay(m_lastTransitLat, m_lastTransitLng, tsMs);
-        if (!m_missedConnection && leg.fromExpectedMs > 0 && tsMs >= leg.fromExpectedMs) {
+        if (!transitousJourney() && !m_missedConnection && leg.fromExpectedMs > 0 && tsMs >= leg.fromExpectedMs) {
             m_transitPhase = QStringLiteral("ride");
             emit announce(tr("Boarded %1").arg(leg.lineName), QStringLiteral("boarded"));
         }
@@ -403,6 +403,23 @@ void Navigator::updateTransitTick(qint64 tsMs)
     emit transitChanged();
 }
 
+void Navigator::confirmTransitBoarding()
+{
+    if (!transitousJourney() || m_state != QLatin1String("guiding") ||
+        m_transitPhase != QLatin1String("wait") ||
+        m_legIndex < 0 || m_legIndex >= m_legs.size()) return;
+    const auto legs = m_itinerary.value("legs").toList();
+    if (m_legIndex >= legs.size() || legs.at(m_legIndex).toMap().value("cancelled").toBool()) return;
+    m_missedConnection = false;
+    m_transitAlternatives.clear();
+    ++m_rerouteGeneration;
+    m_rerouting = false;
+    m_transitPhase = QStringLiteral("ride");
+    emit announce(tr("Boarded %1").arg(m_legs[m_legIndex].lineName), QStringLiteral("boarded"));
+    emit transitChanged();
+    emit stateChanged();
+}
+
 void Navigator::checkMissedConnection(qint64 tsMs)
 {
     if (m_legIndex < 0 || m_legIndex >= m_legs.size())
@@ -418,7 +435,7 @@ void Navigator::checkMissedConnection(qint64 tsMs)
     // "ask first", never spend a HERE call without a tap).
     const bool stillNear = !m_hasTransitFix
             || NavGeo::metersBetween(m_lastTransitLat, m_lastTransitLng, leg.fromLat, leg.fromLng) <= kMissedConnectionRadius;
-    if (stillNear) {
+    if (stillNear || transitousJourney()) {
         m_missedConnection = true;
         emit announce(tr("Missed %1? Find the next connection.").arg(leg.lineName), QStringLiteral("missed"));
     }

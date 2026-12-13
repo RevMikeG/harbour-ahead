@@ -1356,7 +1356,11 @@ QVariantList ItineraryParser::parseTransitousBoard(const QJsonObject &root, bool
         const auto scheduled = QDateTime::fromString(place.value(arrivals ? "scheduledArrival" : "scheduledDeparture").toString(), Qt::ISODate);
         const auto expected = QDateTime::fromString(place.value(arrivals ? "arrival" : "departure").toString(), Qt::ISODate);
         const bool cancelled = event.value("cancelled").toBool() || event.value("tripCancelled").toBool() || place.value("cancelled").toBool();
-        const bool live = event.value("realTime").toBool() && expected.isValid();
+        const QString reason = place.value(arrivals ? "arrivalTimestampReason" : "departureTimestampReason").toString();
+        const bool live = event.value("realTime").toBool() && expected.isValid() && reason != QLatin1String("NO_RT_DATA");
+        const bool restricted = event.value("pickupDropoffType").toString() == QLatin1String("NOT_ALLOWED") ||
+            place.value(arrivals ? "dropoffType" : "pickupType").toString() == QLatin1String("NOT_ALLOWED");
+        if (restricted && !cancelled) continue;
         const auto shown = live ? expected : scheduled.isValid() ? scheduled : expected;
         if (!shown.isValid()) continue;
         const QTimeZone zone(place.value("tz").toString().toUtf8());
@@ -1370,12 +1374,11 @@ QVariantList ItineraryParser::parseTransitousBoard(const QJsonObject &root, bool
         if (cancelled) status = "cancelled";
         else if (delayKnown) status = delay >= 60 ? "delayed" : delay <= -60 ? "early" : "onTime";
         else if (live) status = "live";
-        QString destination = event.value("headsign").toString();
-        if (destination.isEmpty()) destination = event.value("tripTo").toObject().value("name").toString();
-        QString line = event.value("routeShortName").toString();
-        if (line.isEmpty()) line = event.value("displayName").toString();
+        QString destination = arrivals ? event.value("tripFrom").toObject().value("name").toString() : event.value("headsign").toString();
+        if (destination.isEmpty() && !arrivals) destination = event.value("tripTo").toObject().value("name").toString();
+        const QString line = event.value("routeShortName").toString();
         rows.append(QVariantMap{
-            {"tripId", event.value("tripId").toString()}, {"stopId", place.value("stopId").toString()},
+            {"tripId", event.value("tripId").toString()}, {"serviceId", event.value("displayName").toString()}, {"stopId", place.value("stopId").toString()},
             {"stopName", place.value("name").toString()}, {"transportMode", mode},
             {"lineName", line}, {"headsign", destination}, {"agency", event.value("agencyName").toString()},
             {"lineColor", event.value("routeColor").toString()}, {"lineTextColor", event.value("routeTextColor").toString()},

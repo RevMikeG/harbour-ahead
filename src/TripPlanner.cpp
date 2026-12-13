@@ -3,6 +3,8 @@
 #include "HereClient.h"
 #include "HereUrls.h"
 #include "ItineraryParser.h"
+#include <QGeoCoordinate>
+#include <algorithm>
 
 namespace {
 
@@ -11,6 +13,13 @@ HereUrls::LatLng navPoint(const QVariantMap &p)
     const double lat = p.value(QStringLiteral("navLat"), p.value(QStringLiteral("lat"))).toDouble();
     const double lng = p.value(QStringLiteral("navLng"), p.value(QStringLiteral("lng"))).toDouble();
     return HereUrls::LatLng{lat, lng};
+}
+
+QVector<HereUrls::LatLng> navVias(const QVariantList &places)
+{
+    QVector<HereUrls::LatLng> out;
+    for (const auto &place : places) out.append(navPoint(place.toMap()));
+    return out;
 }
 
 const QStringList kModes = {QStringLiteral("car"), QStringLiteral("transit"),
@@ -61,9 +70,53 @@ void TripPlanner::clear()
     emit selectionChanged();
 }
 
+bool TripPlanner::addVia(const QVariantMap &place)
+{
+    if (m_vias.size() >= 5 || !place.contains("lat") || !place.contains("lng")
+            || place.value("locationSource").toString() == QLatin1String("pending")) return false;
+    bool latOk=false, lngOk=false;
+    const double lat=place.value("navLat",place.value("lat")).toDouble(&latOk);
+    const double lng=place.value("navLng",place.value("lng")).toDouble(&lngOk);
+    if (!latOk || !lngOk || !QGeoCoordinate(lat,lng).isValid()) return false;
+    m_vias.append(place);
+    resetTolls();
+    emit viasChanged();
+    plan();
+    return true;
+}
+
+void TripPlanner::removeVia(int index)
+{
+    if (index < 0 || index >= m_vias.size()) return;
+    m_vias.removeAt(index);
+    resetTolls();
+    emit viasChanged();
+    plan();
+}
+
+void TripPlanner::moveVia(int from, int to)
+{
+    if (from < 0 || to < 0 || from >= m_vias.size() || to >= m_vias.size() || from == to) return;
+    m_vias.move(from,to);
+    resetTolls();
+    emit viasChanged();
+    plan();
+}
+
+void TripPlanner::clearVias()
+{
+    if (m_vias.isEmpty()) return;
+    clear();
+    m_vias.clear();
+    resetTolls();
+    emit viasChanged();
+}
+
 void TripPlanner::swap()
 {
     std::swap(m_from, m_to);
+    std::reverse(m_vias.begin(),m_vias.end());
+    emit viasChanged();
     resetTolls();
     emit fromChanged();
     emit toChanged();
@@ -99,6 +152,18 @@ void TripPlanner::requestIfNeeded(const QString &mode)
             || m_to.value(QStringLiteral("locationSource")).toString() == QLatin1String("pending")) {
         m_status[mode] = QStringLiteral("error");
         m_errors[mode] = tr("Waiting for GPS. You can also choose a starting point manually.");
+        emit resultsChanged();
+        return;
+    }
+    if (!m_vias.isEmpty() && mode != QLatin1String("car")) {
+        m_status[mode] = QStringLiteral("error");
+        m_errors[mode] = tr("Planned intermediate stops are currently available for driving only.");
+        emit resultsChanged();
+        return;
+    }
+    if (!m_vias.isEmpty() && m_client->fixtureMode()) {
+        m_status[mode] = QStringLiteral("error");
+        m_errors[mode] = tr("Intermediate stops require live route calculation.");
         emit resultsChanged();
         return;
     }
@@ -196,7 +261,7 @@ void TripPlanner::requestCar(int gen, int carGen, int round)
         }
     }
     const QUrl url = HereUrls::route(key, QStringLiteral("car"), from, to, m_settings->lang(), m_settings->units(),
-                                     2, -1, QVector<HereUrls::LatLng>(), QString(), /*withTolls=*/true);
+                                     2, -1, navVias(m_vias), QString(), /*withTolls=*/true);
     auto done = [this, gen, carGen, round, avoidSegs](bool ok, const QJsonObject &json, const QString &err) {
         if (gen != m_generation || carGen != m_carGen)
             return;
@@ -250,7 +315,7 @@ void TripPlanner::request(const QString &mode)
     if (mode == QLatin1String("car") && m_settings->drivingProvider() == QLatin1String("tomtom") && !m_client->fixtureMode()) {
         const int gen = m_generation;
         if (!m_tollOrder.isEmpty() || !m_avoidTolls.isEmpty()) resetTolls();
-        const auto url = HereUrls::tomtomRoute(m_settings->tomtomApiKey(), navPoint(m_from), navPoint(m_to), m_settings->lang(), 2);
+        const auto url = HereUrls::tomtomRoute(m_settings->tomtomApiKey(), navPoint(m_from), navPoint(m_to), m_settings->lang(), 2, -1, navVias(m_vias));
         m_pending.append(m_client->get(url, QStringLiteral("route_tomtom"), [this, gen, mode](bool ok, const QJsonObject &json, const QString &err) {
             if (gen != m_generation) return;
             const QVariantList items = ok ? ItineraryParser::parseTomtom(json) : QVariantList();
@@ -362,12 +427,21 @@ void TripPlanner::bicyclePartDone(int gen, const QString &variant, bool ok, cons
 
 void TripPlanner::finish(const QString &mode, bool ok, const QVariantList &items, const QString &error)
 {
-    m_results[mode] = items;
+    QVariantList accepted;
+    for (const auto &v : items) {
+        auto it=v.toMap();
+        if (mode == QLatin1String("car") && !m_vias.isEmpty()) {
+            if (it.value("stopOffsets").toList().size() != m_vias.size()) continue;
+            it["vias"]=m_vias;
+        }
+        accepted.append(it);
+    }
+    m_results[mode] = accepted;
     if (!ok) {
         m_status[mode] = QStringLiteral("error");
         m_errors[mode] = error;
     } else {
-        m_status[mode] = items.isEmpty() ? QStringLiteral("empty") : QStringLiteral("ok");
+        m_status[mode] = accepted.isEmpty() ? QStringLiteral("empty") : QStringLiteral("ok");
     }
     emit resultsChanged();
     if (mode == m_mode)

@@ -645,6 +645,27 @@ static void tollStretches(const QJsonObject &section, QStringList *order, QMap<Q
     }
 }
 
+bool ItineraryParser::matchesVias(const QVariantMap &itinerary, const QVariantList &vias)
+{
+    const auto offsets=itinerary.value("stopOffsets").toList();
+    const auto coords=itinerary.value("coordinates").toList();
+    if (offsets.size()!=vias.size()) return false;
+    int previous=-1;
+    for(int i=0;i<vias.size();++i) {
+        bool ok=false, latOk=false, lngOk=false;
+        const int offset=offsets.at(i).toInt(&ok);
+        if (!ok || offset<=previous || offset<0 || offset>=coords.size()-1) return false;
+        const auto place=vias.at(i).toMap();
+        const QGeoCoordinate requested(place.value("navLat",place.value("lat")).toDouble(&latOk),
+                                       place.value("navLng",place.value("lng")).toDouble(&lngOk));
+        const auto actual=coords.at(offset).value<QGeoCoordinate>();
+        if (!latOk || !lngOk || !requested.isValid() || !actual.isValid() ||
+                requested.distanceTo(actual)>75.0) return false;
+        previous=offset;
+    }
+    return true;
+}
+
 QVariantList ItineraryParser::parseTomtom(const QJsonObject &root)
 {
     QVariantList out;

@@ -112,6 +112,7 @@ Item {
     function startPlanning(toPlace) {
         root.planningActive = true
         root.planningDetails = null
+        TripPlanner.clearVias()
         TripPlanner.from = root.meAsPlace()
         TripPlanner.to = toPlace
         TripPlanner.plan()
@@ -145,6 +146,10 @@ Item {
                     search.placeChosen.connect(function(place) {
                         stack.pop()
                         AppSettings.addRecent(place)
+                        if (field === "via") {
+                            if (!TripPlanner.addVia(place)) snackbar.show(qsTr("Unable to add intermediate stop."), "", 4000)
+                            return
+                        }
                         if (field === "from") TripPlanner.from = place
                         else TripPlanner.to = place
                         TripPlanner.plan()

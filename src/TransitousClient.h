@@ -28,6 +28,7 @@ public:
     static QUrl tripUrl(const QString &tripId);
     static QUrl boardUrl(const QString &stopId, bool arrivals = false, int count = 20);
     static QUrl refreshUrl(const QString &itineraryId);
+    int requestWaitMs() const;
     QPointer<QNetworkReply> plan(const QUrl &url, Callback callback);
 
 private:

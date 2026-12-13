@@ -261,6 +261,11 @@ void AppSettings::setChargingApiKey(const QString &key) {
     if (chargingApiKey()==key.trimmed()) return;
     m_s.setValue("charging/apiKey",key.trimmed()); m_s.sync(); emit chargingChanged();
 }
+bool AppSettings::transitStopLayer() const { return m_s.value("transit/stopLayer",false).toBool(); }
+void AppSettings::setTransitStopLayer(bool on) {
+    if (transitStopLayer()==on) return;
+    m_s.setValue("transit/stopLayer",on); m_s.sync(); emit transitStopLayerChanged();
+}
 bool AppSettings::chargingLayer() const { return m_s.value("charging/layer",false).toBool(); }
 void AppSettings::setChargingLayer(bool on) {
     if(chargingLayer()==on) return;

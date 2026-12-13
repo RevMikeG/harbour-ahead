@@ -23,6 +23,7 @@ QVariantList parseValhalla(const QJsonObject &root, const QString &mode);
 QVariantList parseTransit(const QJsonObject &root);
 QVariantList parseTransitous(const QJsonObject &root);
 QVariantList parseTransitousStops(const QJsonObject &root);
+QVariantMap parseTransitousTrip(const QJsonObject &root, const QString &tripId);
 QVariantList parseTransitousBoard(const QJsonObject &root, bool arrivals = false);
 QVariantList parseTransitousWalking(const QJsonObject &root);
 bool transitousGuidanceEligible(const QVariantMap &itinerary);

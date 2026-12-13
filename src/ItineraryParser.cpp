@@ -893,7 +893,7 @@ QVariantList ItineraryParser::parseRoutes(const QJsonObject &root, const QString
             }
             coords.append(c);
             pointOffset += c.size();
-            if (s.value(QStringLiteral("arrival")).toObject().contains(QStringLiteral("waypoint")) && !c.isEmpty())
+            if (mode == QLatin1String("car") && legs.size() < sections.size()-1 && !c.isEmpty())
                 stopOffsets.append(pointOffset-1);
             actions.append(a);
             QVariantMap leg;

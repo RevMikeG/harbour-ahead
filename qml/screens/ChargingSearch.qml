@@ -7,6 +7,8 @@ Item {
     id: root
     property var nearPlace: null
     property var destination: null
+    property var routeCoordinates: []
+    property bool alongRoute: false
     property var selected: null
     property var searchOrigin: nearPlace
     property int radiusKm: 25
@@ -36,6 +38,11 @@ Item {
         selected = null
         networkId = 0
         choosingNetwork = false
+        if (alongRoute) {
+            ChargingStations.searchRoute(AppSettings.chargingApiKey,routeCoordinates,5,
+                AppSettings.chargingConnector > 0 ? [AppSettings.chargingConnector] : [], AppSettings.chargingMinPower)
+            return
+        }
         if (!searchOrigin || searchOrigin.lat === undefined || searchOrigin.lng === undefined) { ChargingStations.clear(); return }
         ChargingStations.search(AppSettings.chargingApiKey, searchOrigin.lat, searchOrigin.lng,
             radiusKm, AppSettings.chargingConnector > 0 ? [AppSettings.chargingConnector] : [],
@@ -66,14 +73,15 @@ Item {
             width: parent.width
             visible: !root.selected && !root.choosingNetwork
             height: visible ? 48*M.dp : 0
-            TextButton { width: parent.width/2; text: root.nearPlace && root.nearPlace.title === qsTr("Map centre") ? qsTr("Map centre") : qsTr("Near me"); onClicked: { root.searchOrigin=root.nearPlace; root.refresh() } }
-            TextButton { width: parent.width/2; text: qsTr("Near destination"); enabled: !!root.destination; opacity: enabled ? 1 : 0.4
-                onClicked: { root.searchOrigin=root.destination; root.refresh() } }
+            TextButton { width: parent.width/(root.routeCoordinates.length>1?3:2); text: root.nearPlace && root.nearPlace.title === qsTr("Map centre") ? qsTr("Map centre") : qsTr("Near me"); onClicked: { root.alongRoute=false; root.searchOrigin=root.nearPlace; root.refresh() } }
+            TextButton { width: parent.width/(root.routeCoordinates.length>1?3:2); text: qsTr("Near destination"); enabled: !!root.destination; opacity: enabled ? 1 : 0.4
+                onClicked: { root.alongRoute=false; root.searchOrigin=root.destination; root.refresh() } }
+            TextButton { visible: root.routeCoordinates.length>1; width: parent.width/3; text: qsTr("Along route"); onClicked: { root.alongRoute=true; root.refresh() } }
         }
         Row {
             id: radii
             width: parent.width
-            visible: !root.selected && !root.choosingNetwork
+            visible: !root.selected && !root.choosingNetwork && !root.alongRoute
             height: visible ? 44*M.dp : 0
             Repeater {
                 model: [10,25,50,100]
@@ -101,10 +109,10 @@ Item {
             wrapMode: Text.WordWrap
             visible: !root.selected && !root.choosingNetwork
             text: AppSettings.chargingApiKey.length===0 ? qsTr("Add your Open Charge Map API key in Settings.") :
-                !root.searchOrigin ? qsTr("No search location available.") :
+                !root.searchOrigin && !root.alongRoute ? qsTr("No search location available.") :
                 ChargingStations.busy ? qsTr("Finding charging stations…") :
                 ChargingStations.error.length ? ChargingStations.error :
-                qsTr("%1 charging stations · %2").arg(root.filteredStations.length).arg(root.searchOrigin.title || qsTr("Selected location"))
+                qsTr("%1 charging stations · %2").arg(root.filteredStations.length).arg(root.alongRoute ? qsTr("Along route") : (root.searchOrigin.title || qsTr("Selected location")))
         }
         ListView {
             width: parent.width
@@ -117,6 +125,7 @@ Item {
                 iconName: "place"
                 title: modelData.title
                 subtitle: (modelData.operator || "") + (modelData.maxPowerKw>0 ? " · "+qsTr("%1 kW").arg(modelData.maxPowerKw) : "")
+                trailingText: root.alongRoute ? Fmt.distance(modelData.distanceAlongRoute,AppSettings.units) : ""
                 showChevron: true
                 onClicked: root.selected=modelData
             }
@@ -146,6 +155,7 @@ Item {
                 spacing: M.spacingS
                 MText { width: parent.width; variant: "title"; wrapMode: Text.WordWrap; text: root.selected ? root.selected.title : "" }
                 MText { width: parent.width; wrapMode: Text.WordWrap; text: root.selected ? root.selected.address : "" }
+                MText { width: parent.width; wrapMode: Text.WordWrap; visible: root.alongRoute && !!root.selected; text: visible ? qsTr("%1 from route (straight-line distance)").arg(Fmt.distance(root.selected.distanceFromRoute,AppSettings.units)) : "" }
                 ChargingDetails { width: parent.width; station: root.selected }
                 PrimaryButton { text: qsTr("Use this charging station"); onClicked: if(root.selected) root.placeChosen(root.selected) }
             }

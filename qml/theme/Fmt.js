@@ -192,3 +192,33 @@ var COUNTRIES = {
 function countryName(code) {
     return COUNTRIES[code] || code;
 }
+
+// Shared colours for the selected route and its journey timeline.
+function transitLegColors(legs) {
+    var palette = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#6A51A3", "#B8860B"];
+    var result = [], rideIndex = 0, previous = "";
+    for (var i = 0; i < legs.length; ++i) {
+        var leg = legs[i];
+        var color = "#687783";
+        if (leg.type !== "pedestrian") {
+            var supplied = String(leg.lineColor || "").replace(/^#/, "");
+            color = /^[0-9a-fA-F]{6}$/.test(supplied) ? "#" + supplied.toUpperCase() : "";
+            if (!color || color === "#FFFFFF" || color === "#000000" || color === previous)
+                color = palette[rideIndex % palette.length];
+            if (color === previous) color = palette[(rideIndex + 1) % palette.length];
+            previous = color;
+            ++rideIndex;
+        }
+        result.push(color);
+    }
+    return result;
+}
+
+function contrastingText(hex) {
+    var channels = [parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16)];
+    for (var i = 0; i < 3; ++i) {
+        var c = channels[i] / 255;
+        channels[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2] > 0.179 ? "#000000" : "#FFFFFF";
+}

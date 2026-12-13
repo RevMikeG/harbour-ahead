@@ -296,6 +296,31 @@ Item {
                 onClicked:root.transitTimeRequested()
             }
         }
+        Item {
+            width: parent.width
+            visible: TripPlanner.selectedMode === "transit" && AppSettings.transitProvider === "transitous" &&
+                     (TripPlanner.earlierJourneysAvailable || TripPlanner.laterJourneysAvailable || TripPlanner.browsingJourneys)
+            height: visible ? 44*M.dp : 0
+            Row {
+                anchors.centerIn: parent
+                spacing: M.spacingXs
+                TextButton {
+                    text: qsTr("Earlier")
+                    enabled: TripPlanner.earlierJourneysAvailable && TripPlanner.status.transit !== "loading"
+                    onClicked: TripPlanner.earlierJourneys()
+                }
+                TextButton {
+                    text: qsTr("Original")
+                    enabled: TripPlanner.browsingJourneys && TripPlanner.status.transit !== "loading"
+                    onClicked: TripPlanner.originalJourneys()
+                }
+                TextButton {
+                    text: qsTr("Later")
+                    enabled: TripPlanner.laterJourneysAvailable && TripPlanner.status.transit !== "loading"
+                    onClicked: TripPlanner.laterJourneys()
+                }
+            }
+        }
         Divider { width: parent.width }
     }
 

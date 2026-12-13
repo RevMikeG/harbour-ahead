@@ -5,6 +5,7 @@ import "../components"
 Item {
     id: root
     property bool gpsReady: false
+    property var selectedPlace: null
     readonly property bool editable: gpsReady && Navigator.canEditJourney && !Navigator.rerouting && Navigator.state === "guiding"
     readonly property bool needsPassenger: gpsReady && Navigator.journeyEditAvailable && !Navigator.canEditJourney && !Navigator.rerouting
     onGpsReadyChanged: if (!gpsReady) Navigator.clearJourneyPassenger()
@@ -90,6 +91,36 @@ Item {
                 TextButton {
                     text: qsTr("Cancel")
                     onClicked: root.closed()
+                }
+            }
+            Column {
+                width: parent.width
+                visible: root.editable && root.selectedPlace !== null
+                MText {
+                    width: parent.width
+                    variant: "subtitle"
+                    text: root.selectedPlace ? (root.selectedPlace.title || qsTr("Dropped pin")) : ""
+                }
+                ListRow {
+                    iconName: "place"
+                    title: qsTr("Add selected location as via point")
+                    enabled: root.editable && Navigator.stopCount < 5
+                    opacity: enabled ? 1 : 0.35
+                    onClicked: {
+                        var ok=Navigator.appendDrivingStop(root.selectedPlace)
+                        root.report(ok)
+                        if (ok) root.selectedPlace=null
+                    }
+                }
+                ListRow {
+                    iconName: "place"
+                    title: qsTr("Set selected location as destination")
+                    enabled: root.editable
+                    onClicked: {
+                        var ok=Navigator.changeDrivingDestination(root.selectedPlace)
+                        root.report(ok)
+                        if (ok) root.selectedPlace=null
+                    }
                 }
             }
             MText {

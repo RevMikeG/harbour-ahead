@@ -14,6 +14,7 @@ Item {
     property int depth: 0
     property var _stack: []
     property int revision: 0
+    readonly property var currentItem: { var r = revision; return _stack.length ? _stack[_stack.length-1] : null }
 
     function push(url, props) {
         var comp = Qt.createComponent(url)

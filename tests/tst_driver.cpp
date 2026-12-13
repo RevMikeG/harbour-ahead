@@ -3594,6 +3594,15 @@ void TstDriver::transitous_parserContracts()
     QVERIFY(walking.value("geometryComplete").toBool());
     QVERIFY(walking.value("walkingInstructionsComplete").toBool());
     QCOMPARE(walking.value("actions").toList().size(),2);
+    // Live MOTIS walks may start with CONTINUE rather than DEPART.
+    leg["steps"] = QJsonArray{QJsonObject{{"relativeDirection","CONTINUE"},{"distance",111},{"polyline",geometry}}};
+    journey["legs"] = QJsonArray{leg};
+    response["direct"] = QJsonArray{journey};
+    const auto continued = ItineraryParser::parseTransitousWalking(response);
+    QCOMPARE(continued.size(),1);
+    QVERIFY(continued.first().toMap().value("walkingInstructionsComplete").toBool());
+    QCOMPARE(continued.first().toMap().value("actions").toList().first().toMap().value("action").toString(),QStringLiteral("depart"));
+
     leg["mode"]="BUS";
     leg["tripId"]="trip-1";
     journey["legs"]=QJsonArray{leg};

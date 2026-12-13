@@ -28,7 +28,8 @@ public:
     static QUrl stopSearchUrl(const QString &text);
     static QUrl stopsUrl(const QGeoCoordinate &minimum, const QGeoCoordinate &maximum);
     static QUrl tripUrl(const QString &tripId);
-    static QUrl boardUrl(const QString &stopId, bool arrivals = false, int count = 20);
+    static QUrl boardUrl(const QString &stopId, bool arrivals = false, int count = 20,
+                         const QString &pageCursor = QString());
     static QUrl refreshUrl(const QString &itineraryId);
     int requestWaitMs() const;
     QPointer<QNetworkReply> plan(const QUrl &url, Callback callback);

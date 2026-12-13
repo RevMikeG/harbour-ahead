@@ -37,6 +37,26 @@ TripPlanner::TripPlanner(AppSettings *settings, HereClient *client, QObject *par
     });
 }
 
+void TripPlanner::setTransitModes(const QStringList &modes)
+{
+    const QStringList allowed{"RAIL","BUS","COACH","TRAM","SUBWAY","METRO","FERRY","AIRPLANE","FUNICULAR","CABLE_CAR","AERIAL_LIFT","OTHER"};
+    QStringList normalized;
+    for (const auto &mode : allowed)
+        if (modes.contains(mode)) normalized.append(mode);
+    if (!modes.isEmpty() && normalized.isEmpty()) return;
+    if (normalized == m_transitModes) return;
+    m_transitModes = normalized;
+    emit transitModesChanged();
+    if (m_planning && m_mode == QLatin1String("transit") &&
+        m_settings->transitProvider() == QLatin1String("transitous")) plan();
+    else {
+        m_results.remove("transit");
+        m_status.remove("transit");
+        m_errors.remove("transit");
+        emit resultsChanged();
+    }
+}
+
 void TripPlanner::setSelectedMode(const QString &m)
 {
     if (!kModes.contains(m)) return;
@@ -324,7 +344,7 @@ void TripPlanner::request(const QString &mode)
             const double lng = place.value("navLng", place.value("lng")).toDouble(&lngOk);
             return latOk && lngOk ? QGeoCoordinate(lat, lng) : QGeoCoordinate();
         };
-        const auto url = TransitousClient::planUrl(coordinate(m_from), coordinate(m_to));
+        const auto url = TransitousClient::planUrl(coordinate(m_from), coordinate(m_to), QDateTime(), false, m_transitModes);
         m_pending.append(m_transitous.plan(url, [this, gen, mode](bool ok, const QJsonObject &json, const QString &err) {
             if (gen != m_generation) return;
             auto items = ok ? ItineraryParser::parseTransitous(json) : QVariantList();

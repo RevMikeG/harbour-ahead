@@ -16,7 +16,8 @@ struct LatLng {
 };
 
 QUrl tomtomRoute(const QString &key, LatLng from, LatLng to, const QString &lang,
-                 int alternatives = 0, int courseDegrees = -1);
+                 int alternatives = 0, int courseDegrees = -1,
+                 const QVector<LatLng> &vias = QVector<LatLng>());
 QUrl autosuggest(const QString &key, const QString &q, LatLng at, const QString &lang, int limit = 8, const QString &country = QString());
 QUrl discover(const QString &key, const QString &q, LatLng at, const QString &lang, int limit = 20, const QString &country = QString());
 QUrl revgeocode(const QString &key, LatLng at, const QString &lang);

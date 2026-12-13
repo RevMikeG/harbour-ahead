@@ -46,6 +46,14 @@ Card {
                     text: (root.itinerary.departureText || "") + "  →  " + (root.itinerary.arrivalText || "")
                 }
                 MText {
+                    visible: !!root.itinerary.departureDate
+                    width: parent.width; wrapMode: Text.WordWrap
+                    variant: "caption"; color: M.inkMuted
+                    text: root.itinerary.departureDate ? Qt.formatDate(new Date(root.itinerary.departureDate+"T12:00:00"),"ddd d MMM") +
+                        (root.itinerary.arrivalDate && root.itinerary.arrivalDate!==root.itinerary.departureDate ?
+                        " → "+Qt.formatDate(new Date(root.itinerary.arrivalDate+"T12:00:00"),"ddd d MMM") : "") : ""
+                }
+                MText {
                     width: parent.width
                     wrapMode: Text.WordWrap
                     elide: Text.ElideNone

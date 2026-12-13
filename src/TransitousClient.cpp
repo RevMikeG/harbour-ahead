@@ -104,7 +104,7 @@ QUrl TransitousClient::tripUrl(const QString &tripId)
     return url;
 }
 
-QUrl TransitousClient::boardUrl(const QString &stopId, bool arrivals, int count)
+QUrl TransitousClient::boardUrl(const QString &stopId, bool arrivals, int count, const QString &pageCursor)
 {
     if (stopId.trimmed().isEmpty() || stopId.size() > 1024) return {};
     QUrl url("https://api.transitous.org/api/v6/stoptimes");
@@ -112,7 +112,9 @@ QUrl TransitousClient::boardUrl(const QString &stopId, bool arrivals, int count)
     query.addQueryItem("stopId", stopId);
     query.addQueryItem("arriveBy", arrivals ? "true" : "false");
     // Explicit future-facing direction is required for arrival boards.
-    query.addQueryItem("direction", "LATER");
+    if (pageCursor.size()>8192) return {};
+    if (pageCursor.isEmpty()) query.addQueryItem("direction", "LATER");
+    else query.addQueryItem("pageCursor",pageCursor);
     query.addQueryItem("n", QString::number(qBound(1, count, 40)));
     url.setQuery(query);
     return url;

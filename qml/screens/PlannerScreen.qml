@@ -126,6 +126,54 @@ Item {
             }
         }
 
+        Item {
+            width: parent.width
+            visible: TripPlanner.selectedMode === "car" || TripPlanner.vias.length > 0
+            height: visible ? Math.min(viaColumn.height, root.height * 0.32) : 0
+            clip: true
+            Flickable {
+                anchors.fill: parent
+                contentHeight: viaColumn.height
+                flickableDirection: Flickable.VerticalFlick
+                Column {
+                    id: viaColumn
+                    width: parent.width
+                    Repeater {
+                        model: TripPlanner.vias
+                        delegate: Row {
+                            width: viaColumn.width
+                            height: 44 * M.dp
+                            spacing: M.spacingXs
+                            MText {
+                                width: parent.width - 156 * M.dp
+                                anchors.verticalCenter: parent.verticalCenter
+                                elide: Text.ElideRight
+                                text: qsTr("Via %1: %2").arg(index + 1).arg(modelData.title || qsTr("Intermediate stop"))
+                            }
+                            RoundIconButton {
+                                iconName: "arrow_upward"; enabled: index > 0
+                                onClicked: TripPlanner.moveVia(index, index - 1)
+                            }
+                            RoundIconButton {
+                                iconName: "arrow_downward"; enabled: index + 1 < TripPlanner.vias.length
+                                onClicked: TripPlanner.moveVia(index, index + 1)
+                            }
+                            RoundIconButton {
+                                iconName: "close"
+                                onClicked: TripPlanner.removeVia(index)
+                            }
+                        }
+                    }
+                    PrimaryButton {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5
+                        text: qsTr("Add via point")
+                        onClicked: root.editField("via")
+                    }
+                }
+            }
+        }
+
         MText {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter

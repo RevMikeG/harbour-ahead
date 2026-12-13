@@ -7,6 +7,18 @@ Item {
     id: root
     signal closed()
     signal serviceChosen(var service)
+    property bool foreground: false
+    property bool closing: false
+    onForegroundChanged: {
+        TransitBoard.setBoardForeground(foreground && !closing)
+        if (foreground && !closing) TransitBoard.refreshBoardIfStale()
+    }
+    Timer {
+        interval: 60000
+        repeat: true
+        running: root.foreground && !root.closing
+        onTriggered: TransitBoard.refreshBoardIfStale()
+    }
     function statusText(service) {
         switch (service.status) {
         case "cancelled": return qsTr("Cancelled")
@@ -27,7 +39,7 @@ Item {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             iconName: "arrow_back"
-            onClicked: root.closed()
+            onClicked: { root.closing=true; TransitBoard.setBoardForeground(false); root.closed() }
         }
         MText {
             anchors.left: back.right; anchors.right: refresh.left
@@ -190,5 +202,5 @@ Item {
         variant: "caption"; color: M.inkMuted; wrapMode: Text.WordWrap
         text: qsTr("Transitous · Real-time information where available")
     }
-    Component.onDestruction: TransitBoard.closeBoard()
+    Component.onDestruction: { if (!root.closing) TransitBoard.closeBoard() }
 }

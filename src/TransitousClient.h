@@ -13,7 +13,7 @@
 #include <QHash>
 #include <functional>
 
-// Explicit user-initiated journey searches only. No background polling.
+// User-initiated journey and service requests; foreground board refresh only.
 class TransitousClient : public QObject
 {
     Q_OBJECT

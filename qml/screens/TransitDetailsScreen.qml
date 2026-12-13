@@ -34,7 +34,7 @@ Item {
 
         Item {
             width: parent.width
-            height: 88 * M.dp
+            height: 108 * M.dp
             RoundIconButton {
                 anchors.left: parent.left
                 anchors.top: parent.top
@@ -52,6 +52,14 @@ Item {
                     text: (root.itinerary.departureText || "") + "  →  " + (root.itinerary.arrivalText || "")
                 }
                 MText {
+                    visible: !!root.itinerary.departureDate
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    variant: "caption"; color: M.inkMuted
+                    text: root.itinerary.departureDate ? Qt.formatDate(new Date(root.itinerary.departureDate+"T12:00:00"),"ddd d MMM") +
+                        (root.itinerary.arrivalDate && root.itinerary.arrivalDate!==root.itinerary.departureDate ?
+                        " → "+Qt.formatDate(new Date(root.itinerary.arrivalDate+"T12:00:00"),"ddd d MMM") : "") : ""
+                }
+                MText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     variant: "body"
                     color: M.inkMuted
@@ -64,7 +72,7 @@ Item {
 
         Flickable {
             width: parent.width
-            height: parent.height - 88 * M.dp - 112 * M.dp - M.topInset - 1
+            height: parent.height - 108 * M.dp - 112 * M.dp - M.topInset - 1
             clip: true
             contentHeight: timeline.height + M.spacingM
 

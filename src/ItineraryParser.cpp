@@ -1157,7 +1157,12 @@ QVariantList motisWalkingActions(const QJsonArray &steps, const QVariantList &ge
         else if (direction == "ELEVATOR") instruction = QCoreApplication::translate("ItineraryParser", "Take the lift");
         else if (direction == "UTURN_LEFT" || direction == "UTURN_RIGHT") {
             action = "uTurn"; instruction = QCoreApplication::translate("ItineraryParser", "Turn back");
-        } else if (direction == "CONTINUE") instruction = QCoreApplication::translate("ItineraryParser", "Continue walking");
+        } else if (direction == "CONTINUE") {
+            if (actions.isEmpty() && offset == 0) {
+                action = "depart";
+                instruction = QCoreApplication::translate("ItineraryParser", "Start walking");
+            } else instruction = QCoreApplication::translate("ItineraryParser", "Continue walking");
+        }
         else return {}; // Do not invent roundabout exits or unknown manoeuvres.
         const QString street = step.value("streetName").toString();
         if (!street.isEmpty()) instruction = QCoreApplication::translate("ItineraryParser", "%1 — %2").arg(instruction, street);

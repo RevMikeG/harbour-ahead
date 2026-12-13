@@ -1299,7 +1299,7 @@ QVariantList ItineraryParser::parseTransitous(const QJsonObject &root)
             {"departureText", from.value("timeText")}, {"arrivalText", to.value("timeText")},
             {"transfers", qMax(0, boardings-1)}, {"walkDuration", walk}, {"coordinates", coords},
             {"legs", legs}, {"actions", QVariantList()}, {"attributions", attribution},
-            {"geometryComplete", completeGeometry}, {"walkingInstructionsComplete", completeWalking}, {"itineraryId", journey.value("itineraryId").toString()}});
+            {"geometryComplete", completeGeometry}, {"walkingInstructionsComplete", completeWalking}, {"itineraryId", journey.value("id").toString(journey.value("itineraryId").toString())}});
     }
     return out;
 }

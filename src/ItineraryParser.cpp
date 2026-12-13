@@ -1383,6 +1383,13 @@ QVariantMap ItineraryParser::parseTransitousTrip(const QJsonObject &root, const 
                 {"pickupAllowed",place.value("pickupType").toString() != QLatin1String("NOT_ALLOWED")},
                 {"dropoffAllowed",place.value("dropoffType").toString() != QLatin1String("NOT_ALLOWED")},
                 {"platform",place.value("track").toString(place.value("scheduledTrack").toString())}};
+            if (place.value("lat").isDouble() && place.value("lon").isDouble()) {
+                const QGeoCoordinate coord(place.value("lat").toDouble(),place.value("lon").toDouble());
+                if (coord.isValid()) {
+                    stop["lat"] = coord.latitude();
+                    stop["lng"] = coord.longitude();
+                }
+            }
             for (const QString &kind : {QString("arrival"),QString("departure")}) {
                 const QString scheduledKey = kind == QLatin1String("arrival") ? "scheduledArrival" : "scheduledDeparture";
                 auto scheduled = QDateTime::fromString(place.value(scheduledKey).toString(),Qt::ISODate);

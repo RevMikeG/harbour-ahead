@@ -14,6 +14,7 @@ Item {
     property real zoomLevel: 2
     property bool ready: false
 
+    signal serviceStopClicked(var stop)
     signal transitStopClicked(var stop)
     signal chargingStationClicked(var station)
     signal mapClicked(var coordinate)
@@ -170,7 +171,47 @@ Item {
     property var _trafficIds: []
 
     property var _serviceRouteIds: []
+    property var _serviceStopMarkers: ({})
+    function clearServiceStops() {
+        for (var id in _serviceStopMarkers) {
+            map.removeLocationTracking("svc-stop-"+id)
+            _serviceStopMarkers[id].destroy()
+        }
+        _serviceStopMarkers=({})
+    }
+    function setServiceStops(stops, selectedId) {
+        clearServiceStops()
+        for (var i=0; i<stops.length; i++) {
+            var stop=stops[i]
+            if (typeof stop.lat !== "number" || typeof stop.lng !== "number") continue
+            var id=String(i)
+            var marker=serviceStopComponent.createObject(root, {"stop":stop,"selected":stop.stopId===selectedId})
+            if (!marker) continue
+            _serviceStopMarkers[id]=marker
+            map.trackLocation("svc-stop-"+id,QtPositioning.coordinate(stop.lat,stop.lng))
+        }
+    }
+    Component {
+        id: serviceStopComponent
+        Rectangle {
+            id: callingPoint
+            property var stop: null
+            property bool selected: false
+            width: (selected ? 24 : 14)*M.dp
+            height: width; radius: width/2
+            color: selected ? M.primary : "#ffffff"
+            border.color: stop && stop.cancelled ? "#777777" : "#225c9b"
+            border.width: 2*M.dp
+            visible: false; z: selected ? 9 : 8
+            MouseArea {
+                anchors.centerIn: parent
+                width: 40*M.dp; height: width
+                onClicked: if (callingPoint.stop) root.serviceStopClicked(callingPoint.stop)
+            }
+        }
+    }
     function clearServiceRoute() {
+        clearServiceStops()
         for (var i=0; i<_serviceRouteIds.length; i++) {
             var id=_serviceRouteIds[i]
             map.removeLayer(id+"-outline")
@@ -823,6 +864,13 @@ Item {
                     smItem.visible=visible
                     smItem.x=pixel.x-smItem.width/2
                     smItem.y=pixel.y-smItem.height/2
+                }
+            } else if (id.indexOf("svc-stop-") === 0) {
+                var svc=root._serviceStopMarkers[id.substring(9)]
+                if (svc) {
+                    svc.visible=visible
+                    svc.x=pixel.x-svc.width/2
+                    svc.y=pixel.y-svc.height/2
                 }
             } else if (id.indexOf("pt-marker-") === 0) {
                 var pt=root._transitMarkers[id.substring(10)]

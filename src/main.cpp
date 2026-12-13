@@ -34,6 +34,7 @@
 #include "RoadAlerts.h"
 #include "SearchController.h"
 #include "ChargingStations.h"
+#include "ChargingDetour.h"
 #include "SignPacks.h"
 #include "TripPlanner.h"
 #include "VoiceClips.h"
@@ -96,6 +97,7 @@ int main(int argc, char *argv[])
     SearchController search(&settings, &client);
     ChargingStations charging;
     ChargingStations chargingMap;
+    ChargingDetour chargingDetour(&settings, &client);
     TrafficIncidents incidents(&settings, &client);
     Navigator navigator(&settings, &client);
     navigator.setTrafficIncidents(&incidents);
@@ -119,6 +121,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("SearchController"), &search);
     ctx->setContextProperty(QStringLiteral("ChargingStations"), &charging);
     ctx->setContextProperty(QStringLiteral("ChargingMap"), &chargingMap);
+    ctx->setContextProperty(QStringLiteral("ChargingDetour"), &chargingDetour);
     ctx->setContextProperty(QStringLiteral("Navigator"), &navigator);
     ctx->setContextProperty(QStringLiteral("TrafficIncidents"), &incidents);
     ctx->setContextProperty(QStringLiteral("AppTools"), &tools);

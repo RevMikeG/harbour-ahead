@@ -1313,6 +1313,63 @@ QVariantList ItineraryParser::parseTransitousWalking(const QJsonObject &root)
     return parseTransitousJourneys(root.value("direct").toArray(), true);
 }
 
+bool ItineraryParser::transitousGuidanceEligible(const QVariantMap &itinerary)
+{
+    if (itinerary.value("provider").toString() != QLatin1String("transitous") ||
+        itinerary.value("mode").toString() != QLatin1String("transit") ||
+        itinerary.value("itineraryId").toString().trimmed().isEmpty() ||
+        itinerary.value("itineraryId").toString().size() > 8192 ||
+        !itinerary.value("geometryComplete").toBool() ||
+        !itinerary.value("walkingInstructionsComplete").toBool()) return false;
+    const auto legs = itinerary.value("legs").toList();
+    bool hasRide = false, previousRide = false;
+    qint64 previousEnd = -1;
+    for (const auto &value : legs) {
+        const auto leg = value.toMap();
+        const auto type = leg.value("type").toString();
+        const bool ride = type == QLatin1String("transit");
+        if ((!ride && type != QLatin1String("pedestrian")) ||
+            leg.value("cancelled").toBool() ||
+            !leg.value("geometryAvailable").toBool() ||
+            (leg.value("stayOnVehicle").toBool() && (!ride || !previousRide))) return false;
+        const auto from = leg.value("from").toMap();
+        const auto to = leg.value("to").toMap();
+        bool startOk = false, endOk = false;
+        const qint64 start = from.value("expectedMs").toLongLong(&startOk);
+        const qint64 end = to.value("expectedMs").toLongLong(&endOk);
+        if (!startOk || !endOk || start <= 0 || end < start || start < previousEnd) return false;
+        previousEnd = end;
+        const auto geometry = leg.value("coordinates").toList();
+        if (geometry.size() < 2) return false;
+        for (const auto &point : geometry)
+            if (!point.value<QGeoCoordinate>().isValid()) return false;
+        if (ride) {
+            if (leg.value("tripId").toString().isEmpty() ||
+                from.value("stopId").toString().isEmpty() ||
+                to.value("stopId").toString().isEmpty()) return false;
+            hasRide = true;
+        } else {
+            const auto actions = leg.value("actions").toList();
+            if (!leg.value("walkingInstructionsAvailable").toBool() || actions.size() < 2 ||
+                actions.first().toMap().value("action").toString() != QLatin1String("depart") ||
+                actions.last().toMap().value("action").toString() != QLatin1String("arrive")) return false;
+            int previousOffset = -1;
+            for (const auto &value : actions) {
+                const auto action = value.toMap();
+                bool ok = false;
+                const int offset = action.value("offset").toInt(&ok);
+                if (!ok || offset < 0 || offset < previousOffset || offset >= geometry.size() ||
+                    action.value("instruction").toString().isEmpty()) return false;
+                previousOffset = offset;
+            }
+            if (actions.first().toMap().value("offset").toInt() != 0 ||
+                previousOffset != geometry.size() - 1) return false;
+        }
+        previousRide = ride;
+    }
+    return hasRide && itinerary.value("coordinates").toList().size() >= 2;
+}
+
 QVariantList ItineraryParser::parsePlaces(const QJsonObject &root)
 {
     QVariantList out;

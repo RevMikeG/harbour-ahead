@@ -22,6 +22,7 @@ SOURCES += \
     src/TripPlanner.cpp \
     src/SearchController.cpp \
     src/ChargingStations.cpp \
+    src/ChargingDetour.cpp \
     src/NavGeo.cpp \
     src/Navigator.cpp \
     src/NavigatorTransit.cpp \
@@ -44,6 +45,7 @@ HEADERS += \
     src/TripPlanner.h \
     src/SearchController.h \
     src/ChargingStations.h \
+    src/ChargingDetour.h \
     src/NavGeo.h \
     src/Navigator.h \
     src/RoadAlerts.h \

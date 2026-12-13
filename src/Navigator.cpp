@@ -91,6 +91,7 @@ QVariantMap Navigator::junctionGuidance() const
 
 QString Navigator::routingProvider() const
 {
+    if (transitousJourney()) return QStringLiteral("Transitous");
     return m_itinerary.value(QStringLiteral("provider")).toString() == QLatin1String("tomtom")
             ? QStringLiteral("TomTom") : QStringLiteral("HERE");
 }

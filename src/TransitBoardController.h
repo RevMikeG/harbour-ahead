@@ -69,6 +69,9 @@ signals:
 private:
     QVariantList m_favourites;
     TransitousClient m_serviceClient;
+    QTimer m_serviceRetry;
+    QPointer<QNetworkReply> m_serviceReply;
+    void fetchService();
     QVariantMap m_service, m_serviceDetails;
     bool m_serviceBusy = false;
     QString m_serviceError;

@@ -1,9 +1,53 @@
 #include "TransitBoardController.h"
 #include "ItineraryParser.h"
 #include <QDateTime>
+#include <QSettings>
 
 TransitBoardController::TransitBoardController(QObject *parent) : QObject(parent)
 {
+    const auto saved = QSettings().value("transit/favouriteStops").toList();
+    for (const auto &entry : saved) {
+        const auto stop = entry.toMap();
+        const QString id = stop.value("stopId").toString();
+        if (id.isEmpty() || id.size()>1024 || stop.value("name").toString().isEmpty() || isFavourite(id)) continue;
+        if (m_favourites.size() >= 100) break;
+        m_favourites.append(stop);
+    }
+}
+
+bool TransitBoardController::isFavourite(const QString &stopId) const
+{
+    if (stopId.isEmpty()) return false;
+    for (const auto &entry : m_favourites)
+        if (entry.toMap().value("stopId").toString() == stopId) return true;
+    return false;
+}
+
+bool TransitBoardController::selectedFavourite() const
+{
+    return isFavourite(m_stop.value("stopId").toString());
+}
+
+void TransitBoardController::toggleFavourite(const QVariantMap &stop)
+{
+    const QString id = stop.value("stopId").toString();
+    const QString name = stop.value("name").toString().trimmed();
+    if (id.trimmed().isEmpty() || id.size()>1024 || name.isEmpty()) return;
+    for (int i=0; i<m_favourites.size(); ++i) {
+        if (m_favourites.at(i).toMap().value("stopId").toString() == id) {
+            m_favourites.removeAt(i);
+            QSettings().setValue("transit/favouriteStops",m_favourites);
+            emit favouritesChanged();
+            return;
+        }
+    }
+    if (m_favourites.size()>=100) return;
+    QVariantMap saved;
+    for (const QString &key : {QString("stopId"),QString("name"),QString("modes"),QString("lat"),QString("lng"),QString("locality"),QString("provider"),QString("category")})
+        if (stop.contains(key)) saved[key]=stop.value(key);
+    m_favourites.append(saved);
+    QSettings().setValue("transit/favouriteStops",m_favourites);
+    emit favouritesChanged();
 }
 
 void TransitBoardController::openService(const QVariantMap &service)
@@ -105,6 +149,7 @@ void TransitBoardController::openBoard(const QVariantMap &stop, bool arrivals)
     if (m_boardBusy) return;
     if (TransitousClient::boardUrl(stop.value("stopId").toString(), arrivals).isEmpty()) return;
     m_stop = stop;
+    emit favouritesChanged();
     m_arrivals = arrivals;
     m_rows.clear();
     m_updatedText.clear();
@@ -139,6 +184,7 @@ void TransitBoardController::closeBoard()
     ++m_boardGeneration;
     m_boardBusy = false;
     m_stop.clear();
+    emit favouritesChanged();
     m_rows.clear();
     m_boardError.clear();
     m_updatedText.clear();

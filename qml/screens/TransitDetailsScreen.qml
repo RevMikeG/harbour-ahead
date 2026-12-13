@@ -10,6 +10,7 @@ Item {
 
     readonly property var itinerary: TripPlanner.selected
     property var expandedMap: ({})
+    readonly property var legColors: Fmt.transitLegColors(itinerary.legs || [])
 
     function toggleExpand(i) {
         var m = {}
@@ -76,6 +77,8 @@ Item {
                     model: root.itinerary.legs || []
                     delegate: Column {
                         id: legItem
+                        readonly property color routeColor: root.legColors[index] || "#687783"
+                        readonly property string routeHex: root.legColors[index] || "#687783"
                         width: timeline.width
                         spacing: M.spacingXs
 
@@ -84,7 +87,7 @@ Item {
                             spacing: M.spacingS
                             Rectangle {
                                 width: 10 * M.dp; height: 10 * M.dp; radius: 5 * M.dp
-                                color: modelData.type === "transit" ? Fmt.hexColor(modelData.lineColor, M.primary) : M.inkMuted
+                                color: legItem.routeColor
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                             MText {
@@ -109,7 +112,7 @@ Item {
                             Rectangle {
                                 width: 2 * M.dp
                                 height: Math.max(32 * M.dp, segCol.height)
-                                color: modelData.type === "transit" ? Fmt.hexColor(modelData.lineColor, M.primary) : M.outline
+                                color: legItem.routeColor
                             }
                             Column {
                                 id: segCol
@@ -124,8 +127,8 @@ Item {
                                         visible: modelData.type === "transit"
                                         label: modelData.lineName || Fmt.transitLabel(modelData.transportMode)
                                         iconName: Fmt.transitIcon(modelData.transportMode)
-                                        lineColor: Fmt.hexColor(modelData.lineColor, M.primary)
-                                        textColor: Fmt.hexColor(modelData.lineTextColor, "#ffffff")
+                                        lineColor: legItem.routeColor
+                                        textColor: Fmt.contrastingText(legItem.routeHex)
                                     }
                                     MText {
                                         visible: modelData.type === "transit" && (modelData.headsign || "").length > 0

@@ -226,6 +226,38 @@ Item {
         if (page) page.closed.connect(function() { stack.pop() })
     }
 
+    function openTransitBoard(stop, arrivals) {
+        TransitBoard.openBoard(stop, arrivals)
+        var page=stack.push(Qt.resolvedUrl("screens/TransitBoardScreen.qml"), {})
+        if (page) page.closed.connect(function() { TransitBoard.closeBoard(); stack.pop() })
+        else TransitBoard.closeBoard()
+    }
+
+    function openTransitMarker(stop) {
+        if (!stop || !stop.stopId || root.mapSelectionCallback || root.navItem) return
+        var planning=root.planningActive
+        if (stack.depth > (planning ? 1 : 0)) return
+        var place={}
+        for (var key in stop) place[key]=stop[key]
+        place.title=stop.name || stop.title || ""
+        var item=stack.push(Qt.resolvedUrl("screens/PlaceCard.qml"), {
+            "place":place,"journeyActions":true,"planningJourney":planning,
+            "viaAvailable":planning && TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5
+        })
+        if (!item) return
+        item.transitBoardRequested.connect(root.openTransitBoard)
+        item.closed.connect(function() { stack.pop() })
+        item.directionsClicked.connect(function(p) {
+            if (planning) { stack.pop(); root.applyPlannerPlace("to",p) }
+            else root.startPlanning(p)
+        })
+        item.journeyPointChosen.connect(function(field,p) {
+            if (planning) { stack.pop(); root.applyPlannerPlace(field,p) }
+            else if (field === "from") { stack.pop(); root.openSearchFrom(p) }
+            else root.startPlanning(p)
+        })
+    }
+
     function openChargingMarker(station) {
         if (root.mapSelectionCallback) return
         if (root.navItem) {
@@ -683,6 +715,9 @@ Item {
         anchors.fill: parent
         freeDriveAllowed: stack.depth === 0 && !root.navItem
         chargingMapAllowed: !root.mapSelectionCallback && (stack.depth === 0 || (stack.depth === 1 && (root.planningActive || !!root.navItem)))
+        transitLayerEnabled: AppSettings.transitStopLayer
+        transitMapAllowed: !root.mapSelectionCallback && !root.navItem && (stack.depth === 0 || (stack.depth === 1 && root.planningActive))
+        onTransitStopClicked: root.openTransitMarker(stop)
         onChargingStationClicked: root.openChargingMarker(station)
         onUsableFixReceived: root.refreshPlanningLocation()
         onMapClicked: if (!root.mapSelectionCallback) root.mapTappedDuringNav(coordinate)

@@ -219,6 +219,12 @@ Item {
         }
     }
 
+    function showChargingDetails(station) {
+        if (!station || !station.ocmId) return
+        var page=stack.push(Qt.resolvedUrl("screens/ChargingStationPage.qml"), {"station": station})
+        if (page) page.closed.connect(function() { stack.pop() })
+    }
+
     function openChargingMarker(station) {
         if (root.mapSelectionCallback) return
         if (root.navItem) {
@@ -233,6 +239,7 @@ Item {
             "viaAvailable": planning && TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5
         })
         if (!item) return
+        item.chargingDetailsRequested.connect(root.showChargingDetails)
         item.closed.connect(function() { stack.pop() })
         item.directionsClicked.connect(function(p) {
             if (planning) { stack.pop(); root.applyPlannerPlace("to",p) }
@@ -295,6 +302,7 @@ Item {
         mapView.fitCoordinates([placeCoord(place)], false)
         var item = stack.push(Qt.resolvedUrl("screens/PlaceCard.qml"), {"place": place})
         if (item) {
+            item.chargingDetailsRequested.connect(root.showChargingDetails)
             item.directionsClicked.connect(function(p) {
                 root.startPlanning(p)
             })

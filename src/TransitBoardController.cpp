@@ -5,6 +5,8 @@
 
 TransitBoardController::TransitBoardController(QObject *parent) : QObject(parent)
 {
+    m_boardRetry.setSingleShot(true);
+    connect(&m_boardRetry,&QTimer::timeout,this,&TransitBoardController::fetchBoard);
     const auto saved = QSettings().value("transit/favouriteStops").toList();
     for (const auto &entry : saved) {
         const auto stop = entry.toMap();
@@ -153,25 +155,61 @@ void TransitBoardController::openBoard(const QVariantMap &stop, bool arrivals)
     m_arrivals = arrivals;
     m_rows.clear();
     m_updatedText.clear();
+    m_boardUpdatedMs = 0;
     refreshBoard();
 }
 
 void TransitBoardController::refreshBoard()
 {
     if (m_boardBusy || m_stop.isEmpty()) return;
-    const auto url = TransitousClient::boardUrl(m_stop.value("stopId").toString(), m_arrivals);
-    if (url.isEmpty()) return;
-    const auto generation = ++m_boardGeneration;
     m_boardBusy = true;
     m_boardError.clear();
     emit boardChanged();
+    fetchBoard();
+}
+
+void TransitBoardController::setBoardForeground(bool foreground)
+{
+    m_boardForeground = foreground;
+    if (!foreground && m_boardRetry.isActive()) {
+        m_boardRetry.stop();
+        m_boardBusy = false;
+        emit boardChanged();
+    }
+}
+
+void TransitBoardController::refreshBoardIfStale()
+{
+    if (m_boardForeground && !m_boardBusy && !m_stop.isEmpty() &&
+        (m_boardUpdatedMs == 0 || QDateTime::currentMSecsSinceEpoch()-m_boardUpdatedMs >= 60000))
+        refreshBoard();
+}
+
+void TransitBoardController::fetchBoard()
+{
+    if (m_stop.isEmpty()) return;
+    const auto url = TransitousClient::boardUrl(m_stop.value("stopId").toString(), m_arrivals);
+    if (url.isEmpty()) { m_boardBusy = false; emit boardChanged(); return; }
+    const int wait = m_boardClient.requestWaitMs();
+    if (wait > 0) {
+        if (wait > 5000) {
+            m_boardBusy = false;
+            m_boardError = tr("Timetable updates temporarily limited. Please try again later.");
+            emit boardChanged();
+        } else {
+            m_boardRetry.start(wait+50);
+        }
+        return;
+    }
+    const auto generation = ++m_boardGeneration;
     const bool arrivals = m_arrivals;
-    m_boardClient.plan(url, [this,generation,arrivals](bool ok, const QJsonObject &json, const QString &error) {
+    m_boardReply = m_boardClient.plan(url, [this,generation,arrivals](bool ok, const QJsonObject &json, const QString &error) {
         if (generation != m_boardGeneration) return;
         m_boardBusy = false;
         if (ok) {
             m_rows = ItineraryParser::parseTransitousBoard(json, arrivals);
             m_updatedText = QDateTime::currentDateTime().toString("HH:mm");
+            m_boardUpdatedMs = QDateTime::currentMSecsSinceEpoch();
         }
         m_boardError = ok ? QString() : error;
         emit boardChanged();
@@ -182,6 +220,11 @@ void TransitBoardController::closeBoard()
 {
     closeService();
     ++m_boardGeneration;
+    m_boardRetry.stop();
+    if (m_boardReply) m_boardReply->abort();
+    m_boardReply.clear();
+    m_boardForeground = false;
+    m_boardUpdatedMs = 0;
     m_boardBusy = false;
     m_stop.clear();
     emit favouritesChanged();

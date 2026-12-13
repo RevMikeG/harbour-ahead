@@ -8,6 +8,8 @@ Item {
     signal placeChosen(var place)
     signal closed()
     signal mapSelectionRequested()
+    signal chargingRequested()
+    property bool allowCharging: false
     property bool allowMapSelection: false
     property bool showSavedPlaces: false
     property bool choosingCountry: false
@@ -176,6 +178,21 @@ Item {
             }
         }
 
+        ListRow {
+            id: chargingRow
+            width: parent.width
+            visible: root.allowCharging
+            height: visible ? 52 * M.dp : 0
+            iconName: "place"
+            title: qsTr("EV charging stations")
+            showChevron: true
+            onClicked: {
+                pill.focus = false
+                Qt.inputMethod.hide()
+                root.chargingRequested()
+            }
+        }
+
         MText {
             id: errorLabel
             visible: SearchController.query.length > 0 && SearchController.error.length > 0
@@ -209,7 +226,7 @@ Item {
         ListView {
             id: list
             width: parent.width
-            height: Math.max(0, parent.height - 56 * M.dp - countryRow.height - mapSelectionRow.height - searchStatus.height - root.topGap - (errorLabel.visible ? errorLabel.height : 0))
+            height: Math.max(0, parent.height - 56 * M.dp - countryRow.height - mapSelectionRow.height - chargingRow.height - searchStatus.height - root.topGap - (errorLabel.visible ? errorLabel.height : 0))
             clip: true
             model: SearchController.query.length === 0
                    ? root.destinationRows(AppSettings.home, AppSettings.work, AppSettings.savedPlaces, AppSettings.recents, root.showSavedPlaces)

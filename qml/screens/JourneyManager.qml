@@ -12,6 +12,16 @@ Item {
     Component.onDestruction: Navigator.clearJourneyPassenger()
     signal closed()
     signal choosePlace(string field)
+    property bool foreground: true
+    Timer {
+        interval: 10000
+        repeat: false
+        running: root.foreground && root.needsPassenger
+        onTriggered: {
+            Navigator.clearJourneyPassenger()
+            root.closed()
+        }
+    }
     function report(ok) {
         if (!ok) feedback.text = qsTr("Journey unchanged. Check your GPS fix and passenger confirmation.")
         else feedback.text = ""

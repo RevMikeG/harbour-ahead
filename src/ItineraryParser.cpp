@@ -1324,8 +1324,9 @@ QVariantList ItineraryParser::parseTransitousStops(const QJsonObject &root)
     QSet<QString> seen;
     for (const auto &v : root.value("stops").toArray()) {
         const auto stop = v.toObject();
-        const auto id = stop.value("stopId").toString();
+        const auto id = stop.value("stopId").toString(stop.value("id").toString());
         const auto name = stop.value("name").toString().trimmed();
+        if (stop.contains("type") && stop.value("type").toString() != QLatin1String("STOP")) continue;
         if (id.isEmpty() || id.size() > 1024 || name.isEmpty() || seen.contains(id) ||
             !stop.value("lat").isDouble() || !stop.value("lon").isDouble()) continue;
         const QGeoCoordinate coordinate(stop.value("lat").toDouble(), stop.value("lon").toDouble());

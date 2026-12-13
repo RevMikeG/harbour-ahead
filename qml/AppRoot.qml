@@ -394,6 +394,10 @@ Item {
             }
         }
         var itin = TripPlanner.selected
+        if (itin && (itin.previewOnly || itin.provider === "transitous")) {
+            snackbar.show(qsTr("Transitous journey preview only. Guided navigation is not yet available."), "", 4000)
+            return
+        }
         // Same emptiness check as updateRoutePreview() below: a QVariantMap
         // exposed to QML doesn't reliably support Object.keys(), so check a
         // concrete field instead of the map's own "shape".

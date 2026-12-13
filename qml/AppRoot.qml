@@ -242,12 +242,22 @@ Item {
         } else TransitBoard.closeBoard()
     }
 
+    property bool serviceMapPreview: false
+    function closeServiceMapPreview() {
+        mapView.clearServiceRoute()
+        root.serviceMapPreview=false
+    }
     function openTransitService(service) {
         if (!service || !service.tripId) return
         TransitBoard.openService(service)
         var page=stack.push(Qt.resolvedUrl("screens/TransitServiceScreen.qml"), {})
-        if (page) page.closed.connect(function() { TransitBoard.closeService(); stack.pop() })
-        else TransitBoard.closeService()
+        if (page) {
+            page.closed.connect(function() { root.closeServiceMapPreview(); TransitBoard.closeService(); stack.pop() })
+            page.mapRequested.connect(function(segments) {
+                if (root.navItem || root.mapSelectionCallback) return
+                if (mapView.showServiceRoute(segments)) root.serviceMapPreview=true
+            })
+        } else TransitBoard.closeService()
     }
 
     function openTransitMarker(stop) {
@@ -739,7 +749,7 @@ Item {
         onUsableFixReceived: root.refreshPlanningLocation()
         onMapClicked: if (!root.mapSelectionCallback) root.mapTappedDuringNav(coordinate)
         onMapLongPressed: {
-            if (root.mapSelectionCallback) return
+            if (root.mapSelectionCallback || root.serviceMapPreview) return
             if (root.mapTappedDuringNav(coordinate))
                 return
             if (root.navItem && Navigator.mode !== "car") return
@@ -833,11 +843,37 @@ Item {
 
     ScreenStack {
         id: stack
-        visible: !root.mapSelectionCallback
+        visible: !root.mapSelectionCallback && !root.serviceMapPreview
         z: 30
         panelWidth: root.mapLeftInset
     }
 
+    Card {
+        visible: root.serviceMapPreview
+        z: 35
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: M.spacingM
+        anchors.topMargin: M.topInset+M.spacingM
+        height: 64*M.dp
+        Row {
+            anchors.fill: parent
+            anchors.margins: M.spacingS
+            spacing: M.spacingS
+            RoundIconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                iconName: "arrow_back"
+                onClicked: root.closeServiceMapPreview()
+            }
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width-64*M.dp
+                MText { width: parent.width; variant: "subtitle"; text: qsTr("Service route") }
+                MText { width: parent.width; variant: "caption"; text: qsTr("Return to calling points"); color: M.inkMuted }
+            }
+        }
+    }
     Snackbar {
         id: snackbar
         z: 40

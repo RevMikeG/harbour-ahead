@@ -7,24 +7,32 @@ Item {
     id: root
     property bool viaPreview: false
     property bool activeJourney: false
+    property var currentOrigin: null
+    property bool closing: false
     readonly property bool previewAllowed: viaPreview && !!selected &&
         (activeJourney ? Navigator.canEditJourney && !Navigator.rerouting && Navigator.stopCount < 5 :
                          TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5)
     function previewDetour() {
         if (!previewAllowed) return
-        var origin = activeJourney ? nearPlace : TripPlanner.from
+        var origin = activeJourney ? (currentOrigin ? currentOrigin() : null) : TripPlanner.from
         if (!origin) return
         ChargingDetour.preview(origin, activeJourney ? Navigator.destination : TripPlanner.to,
             activeJourney ? Navigator.stops : TripPlanner.vias, selected,
             activeJourney ? Navigator.routingProvider : (TripPlanner.selected.provider || AppSettings.drivingProvider),
             activeJourney ? Navigator.drivingAvoidSegments() : (TripPlanner.selected.avoidSegments || []))
     }
-    onSelectedChanged: {
-        ChargingDetour.clear()
-        if (previewAllowed) previewDetour()
+    onSelectedChanged: ChargingDetour.clear()
+    onPreviewAllowedChanged: {
+        if (!previewAllowed) ChargingDetour.clear()
     }
-    onPreviewAllowedChanged: if (!previewAllowed) ChargingDetour.clear()
-    Component.onDestruction: ChargingDetour.clear()
+    Component.onDestruction: { if (!closing) { ChargingDetour.clear(); ChargingStations.clear() } }
+    function finish(place) {
+        if (closing) return
+        closing=true
+        ChargingDetour.clear()
+        if (place) placeChosen(place)
+        else closed()
+    }
     property var nearPlace: null
     property var destination: null
     property var routeCoordinates: []
@@ -80,7 +88,7 @@ Item {
                 iconName: "arrow_back"
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                onClicked: { if(root.choosingNetwork) root.choosingNetwork=false; else if(root.selected) root.selected=null; else root.closed() }
+                onClicked: { if(root.choosingNetwork) root.choosingNetwork=false; else if(root.selected) root.selected=null; else root.finish(null) }
             }
             MText {
                 anchors.left: back.right; anchors.right: parent.right
@@ -147,7 +155,7 @@ Item {
                 subtitle: (modelData.operator || "") + (modelData.maxPowerKw>0 ? " · "+qsTr("%1 kW").arg(modelData.maxPowerKw) : "")
                 trailingText: root.alongRoute ? Fmt.distance(modelData.distanceAlongRoute,AppSettings.units) : ""
                 showChevron: true
-                onClicked: root.selected=modelData
+                onClicked: { root.selected=modelData; if(root.previewAllowed) root.previewDetour() }
             }
         }
         ListView {
@@ -207,7 +215,7 @@ Item {
                     }
                     TextButton {
                         visible: root.previewAllowed && !ChargingDetour.busy
-                        text: qsTr("Recalculate detour")
+                        text: qsTr("Calculate detour")
                         onClicked: root.previewDetour()
                     }
                     MText {
@@ -219,7 +227,7 @@ Item {
                 PrimaryButton {
                     text: root.viaPreview ? qsTr("Add charging stop") : qsTr("Use this charging station")
                     enabled: !!root.selected && (!root.activeJourney || Navigator.canEditJourney)
-                    onClicked: if(root.selected) root.placeChosen(root.selected)
+                    onClicked: if(root.selected) root.finish(root.selected)
                 }
             }
         }

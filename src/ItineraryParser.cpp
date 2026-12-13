@@ -1318,6 +1318,32 @@ QVariantList ItineraryParser::parseTransitousWalking(const QJsonObject &root)
     return parseTransitousJourneys(root.value("direct").toArray(), true);
 }
 
+QVariantList ItineraryParser::parseTransitousStops(const QJsonObject &root)
+{
+    QVariantList stops;
+    QSet<QString> seen;
+    for (const auto &v : root.value("stops").toArray()) {
+        const auto stop = v.toObject();
+        const auto id = stop.value("stopId").toString();
+        const auto name = stop.value("name").toString().trimmed();
+        if (id.isEmpty() || id.size() > 1024 || name.isEmpty() || seen.contains(id) ||
+            !stop.value("lat").isDouble() || !stop.value("lon").isDouble()) continue;
+        const QGeoCoordinate coordinate(stop.value("lat").toDouble(), stop.value("lon").toDouble());
+        if (!coordinate.isValid()) continue;
+        seen.insert(id);
+        QStringList modes;
+        for (const auto &mode : stop.value("modes").toArray()) {
+            const auto normalized = motisMode(mode.toString());
+            if (!normalized.isEmpty() && !modes.contains(normalized)) modes.append(normalized);
+        }
+        stops.append(QVariantMap{{"id",id},{"stopId",id},{"name",name},{"lat",coordinate.latitude()},
+            {"lng",coordinate.longitude()},{"navLat",coordinate.latitude()},{"navLng",coordinate.longitude()},
+            {"provider","transitous"},{"category","transitStop"},{"modes",modes}});
+        if (stops.size() >= 500) break;
+    }
+    return stops;
+}
+
 QVariantList ItineraryParser::parseTransitousBoard(const QJsonObject &root, bool arrivals)
 {
     QVariantList rows;

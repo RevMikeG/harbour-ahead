@@ -15,6 +15,8 @@ class HereClient;
 class TripPlanner : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QDateTime transitTime READ transitTime NOTIFY transitTimeChanged)
+    Q_PROPERTY(bool transitArriveBy READ transitArriveBy NOTIFY transitTimeChanged)
     Q_PROPERTY(QStringList transitModes READ transitModes NOTIFY transitModesChanged)
     Q_PROPERTY(QVariantMap from READ from WRITE setFrom NOTIFY fromChanged)
     Q_PROPERTY(QVariantMap to READ to WRITE setTo NOTIFY toChanged)
@@ -32,6 +34,10 @@ class TripPlanner : public QObject
 public:
     TripPlanner(AppSettings *settings, HereClient *client, QObject *parent = nullptr);
 
+    QDateTime transitTime() const { return m_transitTime; }
+    bool transitArriveBy() const { return m_transitArriveBy; }
+    Q_INVOKABLE bool setTransitTime(const QDateTime &time, bool arriveBy);
+    Q_INVOKABLE void resetTransitTime();
     QStringList transitModes() const { return m_transitModes; }
     Q_INVOKABLE void setTransitModes(const QStringList &modes);
     QVariantMap from() const { return m_from; }
@@ -62,6 +68,7 @@ public:
     Q_INVOKABLE void clear();
 
 signals:
+    void transitTimeChanged();
     void transitModesChanged();
     void viasChanged();
     void fromChanged();
@@ -80,6 +87,8 @@ private:
     void bicyclePartDone(int gen, const QString &variant, bool ok, const QVariantList &items, const QString &error);
     void finish(const QString &mode, bool ok, const QVariantList &items, const QString &error);
 
+    QDateTime m_transitTime;
+    bool m_transitArriveBy = false;
     QStringList m_transitModes;
     TransitousClient m_transitous;
     AppSettings *m_settings;

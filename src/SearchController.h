@@ -41,6 +41,7 @@ public:
     Q_INVOKABLE void setCenter(double lat, double lng) { m_lat = lat; m_lng = lng; }
     Q_INVOKABLE void submit();
     Q_INVOKABLE void reverse(double lat, double lng);
+    Q_INVOKABLE void reverseForSelection(double lat, double lng, int requestId);
     Q_INVOKABLE void testKey();
     QString currentRoad() const { return m_currentRoad; }
     Q_INVOKABLE void updateCurrentRoad(double lat, double lng);
@@ -53,6 +54,7 @@ signals:
     void resultsChanged();
     void busyChanged();
     void reverseFinished(const QVariantMap &place, const QString &error);
+    void selectionReverseFinished(const QVariantMap &place, int requestId);
     void keyTested(bool ok, const QString &message);
 
 private:

@@ -40,7 +40,11 @@ Item {
         anchors.bottom: pagination.top
         clip: true
         Silica.VerticalScrollDecorator {}
+        // Permit pulley overscroll, including short or empty lists.
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.DragAndOvershootBounds
         Silica.PullDownMenu {
+            flickable: services
             Silica.MenuItem {
                 text: qsTr("Refresh")
                 enabled: !TransitBoard.boardBusy
@@ -127,7 +131,6 @@ Item {
             }
         }
         model: TransitBoard.rows
-        boundsBehavior: Flickable.StopAtBounds
         delegate: Silica.BackgroundItem {
             id: serviceRow
             onClicked: if (serviceRow.service.tripId) root.serviceChosen(serviceRow.service)

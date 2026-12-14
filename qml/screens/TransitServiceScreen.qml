@@ -31,9 +31,13 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left; anchors.right: parent.right
         anchors.bottom: attribution.top
-        clip: true; boundsBehavior: Flickable.StopAtBounds
+        clip: true
         Silica.VerticalScrollDecorator {}
+        // Permit pulley overscroll, including short or empty lists.
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.DragAndOvershootBounds
         Silica.PullDownMenu {
+            flickable: stops
             Silica.MenuItem {
                 text: qsTr("Refresh")
                 enabled: !TransitBoard.serviceBusy

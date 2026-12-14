@@ -8,7 +8,9 @@ Silica.Page {
     id: root
     signal closed()
     signal stopChosen(var stop)
-    property alias searchText: field.text
+    // ListView headers are instantiated in a separate component scope.
+    // Store the query on the page, not as an alias to a header item.
+    property string searchText: ""
     property bool preserveNearby: false
     property string submitted: ""
     property string tab: "favourites"
@@ -29,10 +31,10 @@ Silica.Page {
                (m<1000 ? qsTr("%1 m").arg(m) : qsTr("%1 km").arg((m/1000).toFixed(1)))
     }
     function submit() {
-        if (TransitBoard.searchBusy || field.text.trim().length < 2) return
+        if (TransitBoard.searchBusy || root.searchText.trim().length < 2) return
         tab = "search"
-        submitted = field.text.trim()
-        field.focus = false
+        submitted = root.searchText.trim().substring(0, 120)
+        if (results.headerItem) results.headerItem.dismissKeyboard()
         Qt.inputMethod.hide()
         TransitBoard.searchStops(submitted)
     }
@@ -44,6 +46,7 @@ Silica.Page {
         boundsBehavior: Flickable.DragAndOvershootBounds
         Silica.VerticalScrollDecorator {}
         header: Column {
+            function dismissKeyboard() { field.focus = false }
             width: results.width
             spacing: Silica.Theme.paddingSmall
             Silica.PageHeader { title: qsTr("Public transport stops") }
@@ -53,7 +56,10 @@ Silica.Page {
                 label: qsTr("Station or stop name")
                 placeholderText: qsTr("Station or stop name")
                 inputMethodHints: Qt.ImhNoPredictiveText
-                maximumLength: 120
+                text: root.searchText
+                onTextChanged: if (root.searchText !== text) root.searchText = text
+                // Limit input using the underlying Qt Quick text editor.
+                // Silica TextField does not expose maximumLength on all versions.
                 Silica.EnterKey.enabled: !TransitBoard.searchBusy && text.trim().length >= 2
                 Silica.EnterKey.onClicked: root.submit()
             }
@@ -112,7 +118,7 @@ Silica.Page {
             width: results.width
             height: Math.max(Silica.Theme.itemSizeMedium, labels.height + 2*Silica.Theme.paddingMedium)
             onClicked: {
-                field.focus = false
+                if (results.headerItem) results.headerItem.dismissKeyboard()
                 Qt.inputMethod.hide()
                 root.stopChosen(modelData)
             }

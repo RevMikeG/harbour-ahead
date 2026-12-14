@@ -84,7 +84,7 @@ Item {
             if (deduplicate && seen[k]) return
             seen[k] = true
             rows.push({place: p, title: label || p.title,
-                       subtitle: label ? (p.address || p.title) : (p.address || ""),
+                       subtitle: label ? (p.address || p.title) : (p.address === p.title ? "" : (p.address || "")),
                        icon: icon, group: group})
         }
         if (includeSaved) {
@@ -213,16 +213,22 @@ Item {
             model: SearchController.query.length === 0
                    ? root.destinationRows(AppSettings.home, AppSettings.work, AppSettings.savedPlaces, AppSettings.recents, root.showSavedPlaces)
                    : SearchController.results.map(function(p) {
-                       return {place: p, title: p.title, subtitle: p.address || "",
+                       return {place: p, title: p.title, subtitle: p.address === p.title ? "" : (p.address || ""),
                                icon: root.resultIcon(p.resultType), group: ""}
                    })
             delegate: Column {
                 width: list.width
-                Silica.SectionHeader {
-                    width: parent.width
+                Silica.Label {
+                    x: Silica.Theme.horizontalPageMargin
+                    width: Math.max(0, list.width - 2 * Silica.Theme.horizontalPageMargin)
                     visible: modelData.group.length > 0 && (index === 0 || list.model[index - 1].group !== modelData.group)
-                    height: visible ? implicitHeight : 0
+                    height: visible ? implicitHeight + 2 * Silica.Theme.paddingMedium : 0
                     text: modelData.group
+                    color: Silica.Theme.highlightColor
+                    font.pixelSize: Silica.Theme.fontSizeSmall
+                    horizontalAlignment: Text.AlignRight
+                    verticalAlignment: Text.AlignVCenter
+                    wrapMode: Text.Wrap
                 }
                 Silica.BackgroundItem {
                     id: row
@@ -243,7 +249,7 @@ Item {
                         Silica.Label {
                             width: parent.width
                             text: modelData.title
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.Wrap
                             color: row.highlighted ? Silica.Theme.highlightColor : Silica.Theme.primaryColor
                         }
                         Silica.Label {
@@ -251,9 +257,9 @@ Item {
                             visible: text.length > 0
                             height: visible ? implicitHeight : 0
                             font.pixelSize: Silica.Theme.fontSizeExtraSmall
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.Wrap
                             color: row.highlighted ? Silica.Theme.secondaryHighlightColor : Silica.Theme.secondaryColor
-                            text: modelData.subtitle + (modelData.place.distance !== undefined && modelData.place.distance >= 0
+                            text: modelData.subtitle + (modelData.group === "" && modelData.place.distance !== undefined && modelData.place.distance >= 0
                                   ? (modelData.subtitle.length ? " · " : "") + Fmt.distance(modelData.place.distance, AppSettings.units) : "")
                         }
                     }

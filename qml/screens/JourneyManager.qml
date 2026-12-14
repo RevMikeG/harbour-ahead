@@ -10,7 +10,11 @@ Silica.Page {
     readonly property bool editable: gpsReady && Navigator.canEditJourney && !Navigator.rerouting && Navigator.state === "guiding"
     readonly property bool needsPassenger: gpsReady && Navigator.journeyEditAvailable && !Navigator.canEditJourney && !Navigator.rerouting
     onGpsReadyChanged: if (!gpsReady) Navigator.clearJourneyPassenger()
-    Component.onDestruction: Navigator.clearJourneyPassenger()
+    signal dismissed()
+    Component.onDestruction: {
+        Navigator.clearJourneyPassenger()
+        dismissed()
+    }
     signal closed()
     signal choosePlace(string field)
     property bool foreground: root.status === Silica.PageStatus.Active && Qt.application.state === Qt.ApplicationActive

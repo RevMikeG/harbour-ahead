@@ -81,36 +81,27 @@ Silica.Page {
                 text: qsTr("All continents")
                 visible: root.continent.length > 0 || root.filter.length > 0
                 onClicked: {
-                    searchField.text = ""
+                    root.filter = ""
                     root.continent = ""
                     list.positionViewAtBeginning()
                 }
             }
         }
         header: Column {
+            function dismissKeyboard() { searchField.focus = false }
             width: list.width
             spacing: Silica.Theme.paddingSmall
-            Item {
-                width: parent.width
-                height: heading.height
-                Silica.PageHeader {
-                    id: heading
-                    title: root.continent.length > 0 ? root.continent : qsTr("Speed limits & camera data")
-                }
-                RoundIconButton {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: root.continent.length > 0
-                    iconName: "arrow_back"
-                    elevation: 0
-                    bg: "transparent"
-                    iconColor: Silica.Theme.primaryColor
-                    onClicked: {
-                        root.continent = ""
-                        searchField.text = ""
-                        list.positionViewAtBeginning()
-                    }
+            Silica.PageHeader {
+                title: root.continent.length > 0 ? root.continent : qsTr("Speed limits & camera data")
+            }
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.continent.length > 0
+                text: qsTr("All continents")
+                onClicked: {
+                    root.continent = ""
+                    root.filter = ""
+                    list.positionViewAtBeginning()
                 }
             }
             Silica.TextField {
@@ -118,7 +109,8 @@ Silica.Page {
                 width: parent.width
                 label: qsTr("Country")
                 placeholderText: qsTr("Search")
-                onTextChanged: root.filter = text
+                text: root.filter
+                onTextChanged: if (root.filter !== text) root.filter = text
                 Silica.EnterKey.onClicked: { focus = false; Qt.inputMethod.hide() }
             }
             Silica.Label {
@@ -148,7 +140,7 @@ Silica.Page {
             menu: modelData.isContinent ? null : countryMenu
             onClicked: {
                 if (modelData.isContinent) {
-                    searchField.focus = false
+                    if (list.headerItem) list.headerItem.dismissKeyboard()
                     Qt.inputMethod.hide()
                     root.continent = modelData.name
                     list.positionViewAtBeginning()

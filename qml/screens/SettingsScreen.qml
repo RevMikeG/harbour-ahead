@@ -50,7 +50,10 @@ Silica.Page {
         clip: true
         contentHeight: content.height + Silica.Theme.paddingLarge
         Silica.VerticalScrollDecorator {}
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.DragAndOvershootBounds
         Silica.PullDownMenu {
+            flickable: flick
             Silica.MenuItem { text: qsTr("About Ahead"); onClicked: root.aboutRequested() }
         }
 
@@ -644,27 +647,24 @@ Silica.Page {
                             Row {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 spacing: Silica.Theme.paddingSmall
-                                RoundIconButton {
-                                    elevation: 0
-                                    iconName: voiceRow.recording ? "stop" : "mic"
-                                    iconColor: voiceRow.recording ? M.bad : M.ink
+                                Silica.Button {
+                                    width: (content.width - 2*Silica.Theme.horizontalPageMargin - 2*Silica.Theme.paddingSmall)/3
+                                    text: voiceRow.recording ? qsTr("Stop") : qsTr("Record")
                                     onClicked: {
                                         if (voiceRow.recording) VoiceClips.stopRecording()
                                         else VoiceClips.startRecording(modelData.kind)
                                     }
                                 }
-                                RoundIconButton {
-                                    elevation: 0
+                                Silica.Button {
+                                    width: (content.width - 2*Silica.Theme.horizontalPageMargin - 2*Silica.Theme.paddingSmall)/3
                                     enabled: voiceRow.has && !voiceRow.recording
-                                    opacity: enabled ? 1 : 0.35
-                                    iconName: "play_arrow"
+                                    text: qsTr("Play")
                                     onClicked: VoiceClips.play(modelData.kind)
                                 }
-                                RoundIconButton {
-                                    elevation: 0
+                                Silica.Button {
+                                    width: (content.width - 2*Silica.Theme.horizontalPageMargin - 2*Silica.Theme.paddingSmall)/3
                                     enabled: voiceRow.has && !voiceRow.recording
-                                    opacity: enabled ? 1 : 0.35
-                                    iconName: "delete"
+                                    text: qsTr("Delete")
                                     onClicked: VoiceClips.remove(modelData.kind)
                                 }
                             }

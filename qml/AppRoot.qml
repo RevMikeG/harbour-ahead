@@ -245,6 +245,7 @@ Item {
             var query = SearchController.query
             root.returnToMapPage()
             if (manager) {
+                root.journeyManagerPage=null
                 Navigator.clearJourneyPassenger()
                 root.beginMapSelection(mapLabel, function(place) {
                     // A new manager requires fresh passenger confirmation.
@@ -677,6 +678,7 @@ Item {
         })
         if(!item) return
         root.journeyManagerPage=item
+        item.dismissed.connect(function(){ if (root.journeyManagerPage === item) root.journeyManagerPage = null })
         item.closed.connect(function(){
             if(root.nativePageStack.currentPage===item) root.nativePageStack.pop()
         })
@@ -740,7 +742,11 @@ Item {
     }
 
     function stopNavigation() {
-        if (root.journeyManagerPage) root.returnToMapPage()
+        if (root.journeyManagerPage) {
+            root.journeyManagerPage=null
+            Navigator.clearJourneyPassenger()
+            root.returnToMapPage()
+        }
         var completedCar = Navigator.state === "arrived" && Navigator.mode === "car"
         root.clearStopCandidate()
         for (var i = 0; i < root.stopPinCount; i++)

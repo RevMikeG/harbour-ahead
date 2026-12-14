@@ -90,16 +90,15 @@ Silica.Page {
             id: header
             width: parent.width; height: heading.height
             Silica.PageHeader { id: heading; title: qsTr("EV charging") }
-            RoundIconButton {
+            Silica.Button {
                 id: back
                 visible: !!root.selected || root.choosingNetwork
-                elevation: 0
-                bg: "transparent"
-                iconColor: Silica.Theme.primaryColor
-                iconName: "arrow_back"
                 anchors.left: parent.left
+                anchors.leftMargin: Silica.Theme.horizontalPageMargin
                 anchors.verticalCenter: parent.verticalCenter
-                onClicked: { if(root.choosingNetwork) root.choosingNetwork=false; else if(root.selected) root.selected=null; else root.finish(null) }
+                width: parent.width * 0.32
+                text: qsTr("Back")
+                onClicked: { if(root.choosingNetwork) root.choosingNetwork=false; else if(root.selected) root.selected=null }
             }
         }
         Silica.ComboBox {

@@ -2,9 +2,7 @@ import QtQuick 2.6
 import Nemo.KeepAlive 1.2
 import Nemo.Notifications 1.0
 
-// Platform services for navigation on Sailfish OS. The Android build
-// replaces this file (android/qml/components/NavSystem.qml) with the same
-// interface.
+// Native Sailfish platform services for navigation.
 Item {
     id: root
     // Guidance is running: keep the CPU (and so GPS and timers) alive.

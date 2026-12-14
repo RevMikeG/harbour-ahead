@@ -1238,7 +1238,7 @@ Item {
         z: 25
         // Clear of the sheet's side tab on wide screens.
         x: root.mapLeftInset + M.spacingM + (root.wide ? 36 * M.dp : 0)
-        y: M.spacingM + AppTools.insetTop
+        y: M.spacingM
         visible: mapView.freeDriving && !mapView.gpsStale && stack.depth === 0 && RoadAlerts.kind !== ""
     }
 

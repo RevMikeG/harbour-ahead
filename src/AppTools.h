@@ -95,11 +95,6 @@ class AppTools : public QObject
     Q_PROPERTY(qreal dp READ dp CONSTANT)
     Q_PROPERTY(qreal cm READ cm CONSTANT)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
-    Q_PROPERTY(bool android READ isAndroid CONSTANT)
-    Q_PROPERTY(qreal insetTop READ insetTop NOTIFY insetsChanged)
-    Q_PROPERTY(qreal insetBottom READ insetBottom NOTIFY insetsChanged)
-    Q_PROPERTY(qreal insetLeft READ insetLeft NOTIFY insetsChanged)
-    Q_PROPERTY(qreal insetRight READ insetRight NOTIFY insetsChanged)
 
 public:
     explicit AppTools(AppSettings *settings, bool fixtures, const QString &devScreen, bool devDark, bool devLight, qreal dp, QObject *parent = nullptr)
@@ -118,23 +113,6 @@ public:
     // Pixels in one physical centimetre.
     qreal cm() const { return QGuiApplication::primaryScreen()->physicalDotsPerInch() / 2.54; }
     QString appVersion() const { return QStringLiteral(APP_VERSION); }
-#ifdef Q_OS_ANDROID
-    bool isAndroid() const { return true; }
-#else
-    bool isAndroid() const { return false; }
-#endif
-    // System-bar / cut-out insets in logical pixels (always 0 off Android).
-    qreal insetTop() const { return m_insets[0]; }
-    qreal insetBottom() const { return m_insets[1]; }
-    qreal insetLeft() const { return m_insets[2]; }
-    qreal insetRight() const { return m_insets[3]; }
-
-    // Platform services (AppTools.cpp). Android-only; no-ops elsewhere, where
-    // QML talks to Nemo directly.
-    Q_INVOKABLE void setKeepScreenOn(bool on);
-    Q_INVOKABLE void vibrate(int ms);
-    Q_INVOKABLE void notify(const QString &title, const QString &body);
-    Q_INVOKABLE void refreshInsets();
 
     Q_INVOKABLE QString cacheDir() const
     {
@@ -301,7 +279,6 @@ public:
 signals:
     void style3dReady(const QString &json);
     void trafficOverlayProviderChanged();
-    void insetsChanged();
 
 private:
     QString trafficTileUrl(bool night) const
@@ -458,7 +435,6 @@ private:
     bool m_devLight;
     qreal m_dp;
     TrafficTileManager m_trafficTiles;
-    qreal m_insets[4] = {0, 0, 0, 0}; // top, bottom, left, right
 };
 
 #endif // APPTOOLS_H

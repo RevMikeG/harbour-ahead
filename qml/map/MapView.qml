@@ -40,7 +40,7 @@ Item {
         return hasFix && fixAccuracy >= 0 && fixAccuracy <= maxFixAccuracy
                 && lastUsableFixMs > 0 && new Date().getTime() - lastUsableFixMs <= 30000
     }
-    readonly property real maxFixAccuracy: AppTools.android ? 150 : 100
+    readonly property real maxFixAccuracy: 100
 
     // While navigating, real GPS fixes drive Navigator (unless a simulated
     // run is feeding it instead — see NavigationScreen.qml) and the map
@@ -756,11 +756,8 @@ Item {
         // fix like this snapped the follow camera to a completely wrong
         // place). GPS-only is slower to get a first fix but trustworthy,
         // which matters far more for turn-by-turn than for the blue dot.
-        // On Android the satellite-only mode never produces a fix on a tablet
-        // without a GPS chip (or indoors), so the fused/network position
-        // is used there too.
-        preferredPositioningMethods: AppTools.android ? PositionSource.AllPositioningMethods
-                                                      : PositionSource.SatellitePositioningMethods
+        // Retain the existing Sailfish satellite-only positioning policy.
+        preferredPositioningMethods: PositionSource.SatellitePositioningMethods
         // 1s fixes while navigating (turns need to be caught promptly);
         // 4s the rest of the time, since the blue dot doesn't need to be
         // millisecond-accurate and this is easier on the battery.

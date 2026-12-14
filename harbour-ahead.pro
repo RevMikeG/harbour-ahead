@@ -13,7 +13,6 @@ SOURCES += \
     src/TrafficTileManager.cpp \
     src/TrafficIncidents.cpp \
     src/main.cpp \
-    src/AppTools.cpp \
     src/AppSettings.cpp \
     src/HereClient.cpp \
     src/HereUrls.cpp \

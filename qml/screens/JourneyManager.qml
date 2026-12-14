@@ -3,7 +3,7 @@ import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 
-Item {
+Silica.Page {
     id: root
     property bool gpsReady: false
     property var selectedPlace: null
@@ -13,7 +13,7 @@ Item {
     Component.onDestruction: Navigator.clearJourneyPassenger()
     signal closed()
     signal choosePlace(string field)
-    property bool foreground: true
+    property bool foreground: root.status === Silica.PageStatus.Active && Qt.application.state === Qt.ApplicationActive
     Timer {
         interval: 10000
         repeat: false
@@ -28,11 +28,6 @@ Item {
         else feedback.text = ""
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
-        MouseArea { anchors.fill: parent }
-    }
     Silica.SilicaFlickable {
         id: flick
         anchors.fill: parent
@@ -46,21 +41,7 @@ Item {
             id: body
             width: flick.width
             spacing: Silica.Theme.paddingSmall
-            Item {
-                width: parent.width
-                height: heading.height
-                Silica.PageHeader { id: heading; title: qsTr("Manage journey") }
-                RoundIconButton {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "arrow_back"
-                    elevation: 0
-                    bg: "transparent"
-                    iconColor: Silica.Theme.primaryColor
-                    onClicked: root.closed()
-                }
-            }
+            Silica.PageHeader { title: qsTr("Manage journey") }
             Silica.Label {
                 id: feedback
                 x: Silica.Theme.horizontalPageMargin

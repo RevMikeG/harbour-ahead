@@ -1,161 +1,96 @@
 import QtQuick 2.6
 import Sailfish.Silica 1.0 as Silica
-import "../theme"
-import "../components"
 import "../theme/Fmt.js" as Fmt
 
-// Map stays visible through this screen: only a back button and a bottom
-// card are drawn, WeGo-style, rather than a full opaque page.
-Item {
+Silica.Page {
     id: root
     property var place: ({})
     property bool journeyActions: false
     property bool planningJourney: false
     property bool viaAvailable: false
+    property bool preserveForMap: false
+    signal dismissed()
+    signal mapRequested()
     signal journeyPointChosen(string field, var place)
     signal directionsClicked(var place)
     signal closed()
     signal chargingDetailsRequested(var station)
     signal transitBoardRequested(var stop, bool arrivals)
+    Component.onDestruction: if (!preserveForMap) dismissed()
 
-    RoundIconButton {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.margins: M.spacingM
-        iconName: "arrow_back"
-        onClicked: root.closed()
-    }
-
-    Rectangle {
-        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
-        radius: M.radiusCard
-        MouseArea { anchors.fill: parent }
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: M.spacingM
-        height: Math.min(content.height + M.spacingM * 2, Math.max(0, root.height - Silica.Theme.itemSizeMedium - 2*Silica.Theme.paddingLarge))
-        Silica.SilicaFlickable {
-            anchors.fill: parent
-            clip: true
-            contentWidth: width
-            contentHeight: content.height + M.spacingM * 2
-            flickableDirection: Flickable.VerticalFlick
-            boundsBehavior: Flickable.StopAtBounds
-            Silica.VerticalScrollDecorator {}
+    Silica.SilicaFlickable {
+        id: flick
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: body.height + Silica.Theme.paddingLarge
+        clip: true
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.DragAndOvershootBounds
+        Silica.VerticalScrollDecorator {}
+        Silica.PullDownMenu {
+            flickable: flick
+            Silica.MenuItem { text: qsTr("Set as Home"); onClicked: AppSettings.home = root.place }
+            Silica.MenuItem { text: qsTr("Set as Work"); onClicked: AppSettings.work = root.place }
+            Silica.MenuItem { text: qsTr("Save place"); onClicked: AppSettings.addSavedPlace(root.place) }
+        }
         Column {
-            id: content
-            width: parent.width - M.spacingM * 2
-            x: M.spacingM
-            y: M.spacingM
-            spacing: M.spacingS
-
+            id: body
+            width: flick.width
+            spacing: Silica.Theme.paddingMedium
+            Silica.PageHeader { title: qsTr("Place details") }
             Silica.Label {
-                width: parent.width
+                x: Silica.Theme.horizontalPageMargin; width: parent.width-2*x
                 font.pixelSize: Silica.Theme.fontSizeLarge
-                text: root.place.title || ""
-                wrapMode: Text.WordWrap
+                text: root.place.title || ""; wrapMode: Text.Wrap
             }
             Silica.Label {
-                width: parent.width
-                visible: (root.place.address || "").length > 0
-                font.pixelSize: Silica.Theme.fontSizeSmall
-                color: Silica.Theme.secondaryColor
-                text: root.place.address || ""
-                wrapMode: Text.WordWrap
+                x: Silica.Theme.horizontalPageMargin; width: parent.width-2*x
+                visible: text.length > 0
+                text: root.place.address === root.place.title ? "" : root.place.address || ""
+                color: Silica.Theme.secondaryColor; wrapMode: Text.Wrap
             }
             Silica.Label {
+                x: Silica.Theme.horizontalPageMargin; width: parent.width-2*x
                 visible: root.place.distance !== undefined && root.place.distance >= 0
-                font.pixelSize: Silica.Theme.fontSizeExtraSmall
-                color: Silica.Theme.secondaryColor
                 text: Fmt.distance(root.place.distance || 0, AppSettings.units)
+                color: Silica.Theme.secondaryColor
             }
-
-            ListRow {
-                visible: !!root.place.ocmId
-                height: visible ? 64*M.dp : 0
-                title: qsTr("Charging station details")
-                subtitle: (root.place.operator || "") + (root.place.maxPowerKw > 0 ? " · " + qsTr("%1 kW").arg(root.place.maxPowerKw) : "")
-                showChevron: true
-                onClicked: root.chargingDetailsRequested(root.place)
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("View on map")
+                enabled: typeof root.place.lat === "number" && typeof root.place.lng === "number"
+                onClicked: root.mapRequested()
             }
-
-            ListRow {
-                visible: !!root.place.stopId && root.place.provider === "transitous"
-                height: visible ? 52*M.dp : 0
-                title: qsTr("Live departures")
-                showChevron: true
-                onClicked: root.transitBoardRequested(root.place,false)
-            }
-            ListRow {
-                visible: !!root.place.stopId && root.place.provider === "transitous"
-                height: visible ? 52*M.dp : 0
-                title: qsTr("Live arrivals")
-                showChevron: true
-                onClicked: root.transitBoardRequested(root.place,true)
-            }
-            Item { width: 1; height: M.spacingXs }
-
-            ListRow {
-                visible: root.journeyActions
-                height: visible ? 52 * M.dp : 0
-                iconName: "my_location"
-                title: qsTr("Set as starting point")
-                onClicked: root.journeyPointChosen("from",root.place)
-            }
-            ListRow {
-                visible: root.journeyActions && root.viaAvailable
-                height: visible ? 52 * M.dp : 0
-                iconName: "place"
-                title: qsTr("Add via point")
-                onClicked: root.journeyPointChosen("via",root.place)
+            Repeater {
+                model: [
+                    {show:!!root.place.ocmId, text:qsTr("Charging station details"), action:"charging"},
+                    {show:!!root.place.stopId && root.place.provider==="transitous",text:qsTr("Live departures"),action:"departures"},
+                    {show:!!root.place.stopId && root.place.provider==="transitous",text:qsTr("Live arrivals"),action:"arrivals"},
+                    {show:root.journeyActions,text:qsTr("Set as starting point"),action:"from"},
+                    {show:root.journeyActions && root.viaAvailable,text:qsTr("Add via point"),action:"via"}
+                ]
+                delegate: Silica.BackgroundItem {
+                    width: body.width
+                    visible: modelData.show
+                    height: visible ? Math.max(Silica.Theme.itemSizeMedium, rowLabel.height + 2*Silica.Theme.paddingSmall) : 0
+                    onClicked: {
+                        if (modelData.action==="charging") root.chargingDetailsRequested(root.place)
+                        else if (modelData.action==="departures" || modelData.action==="arrivals") root.transitBoardRequested(root.place,modelData.action==="arrivals")
+                        else root.journeyPointChosen(modelData.action,root.place)
+                    }
+                    Silica.Label {
+                        id: rowLabel
+                        x: Silica.Theme.horizontalPageMargin; width: parent.width-2*x
+                        anchors.verticalCenter: parent.verticalCenter
+                        wrapMode: Text.Wrap; text: modelData.text
+                    }
+                }
             }
             Silica.Button {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.journeyActions ? qsTr("Set as destination") : qsTr("Directions")
                 onClicked: root.directionsClicked(root.place)
             }
-
-            Row {
-                id: actions
-                width: parent.width
-                spacing: M.spacingXs
-
-                Repeater {
-                    model: [qsTr("Set as Home"), qsTr("Set as Work"), qsTr("Save place")]
-                    delegate: Item {
-                        width: (actions.width - 2 * actions.spacing) / 3
-                        height: 48 * M.dp
-
-                        Silica.Label {
-                            anchors.fill: parent
-                            anchors.margins: M.spacingXs
-                            text: modelData
-                            font.pixelSize: Silica.Theme.fontSizeSmall
-                            color: Silica.Theme.highlightColor
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            wrapMode: Text.WordWrap
-                            elide: Text.ElideNone
-                            fontSizeMode: Text.Fit
-                            minimumPixelSize: M.sizeCaption
-                        }
-
-                        Ripple {
-                            rippleColor: Qt.rgba(0, 0, 0, 0.1)
-                            onClicked: {
-                                if (index === 0)
-                                    AppSettings.home = root.place
-                                else if (index === 1)
-                                    AppSettings.work = root.place
-                                else
-                                    AppSettings.addSavedPlace(root.place)
-                            }
-                        }
-                    }
-                }
-            }
-        }
         }
     }
 }

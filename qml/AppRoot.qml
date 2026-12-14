@@ -223,13 +223,18 @@ Item {
             root.nativePageStack.pop(root.parent, Silica.PageStackAction.Immediate)
     }
 
-    function openNativeSearch(options, chosen, charging, mapLabel) {
+    function openNativeSearch(options, chosen, charging, mapLabel, manager) {
         if (!root.nativePageStack) return
         var page = root.nativePageStack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), options)
         if (!page) return
         var commit = function(place) {
-            root.returnToMapPage()
-            chosen(place)
+            if (manager && root.journeyManagerPage === manager) {
+                chosen(place)
+                root.nativePageStack.pop(manager, Silica.PageStackAction.Immediate)
+            } else {
+                root.returnToMapPage()
+                chosen(place)
+            }
         }
         page.placeChosen.connect(commit)
         page.closed.connect(function() {
@@ -239,7 +244,13 @@ Item {
         if (mapLabel) page.mapSelectionRequested.connect(function() {
             var query = SearchController.query
             root.returnToMapPage()
-            root.beginMapSelection(mapLabel, chosen, function() {
+            if (manager) {
+                Navigator.clearJourneyPassenger()
+                root.beginMapSelection(mapLabel, function(place) {
+                    // A new manager requires fresh passenger confirmation.
+                    root.openJourneyManager(place)
+                }, function() { root.openJourneyManager() })
+            } else root.beginMapSelection(mapLabel, chosen, function() {
                 SearchController.query = query
                 root.openNativeSearch(options, chosen, charging, mapLabel)
             })
@@ -262,7 +273,7 @@ Item {
         root.openNativeSearch({"showSavedPlaces": true, "allowMapSelection": true, "allowCharging": allowCharging}, chosen,
             allowCharging ? function(commit) {
                 root.openChargingSearch(commit, active, active ? Navigator.destination : TripPlanner.to, field)
-            } : null, label)
+            } : null, label, active ? root.journeyManagerPage : null)
     }
 
     function openSearch(planDirectly) {
@@ -392,87 +403,32 @@ Item {
         return page
     }
 
+    property var placePage: null
+    property var placePreviewState: null
+    readonly property bool placeMapPreview: placePreviewState !== null
+
     function openTransitMarker(stop) {
-        if (!stop || !stop.stopId || root.mapSelectionCallback || root.navItem) return
-        var planning=root.planningActive
-        if (stack.depth > (planning ? 1 : 0)) return
+        if (!stop || !stop.stopId || root.mapSelectionCallback || root.navItem || root.placeMapPreview) return
         var place={}
         for (var key in stop) place[key]=stop[key]
         place.title=stop.name || stop.title || ""
-        var item=stack.push(Qt.resolvedUrl("screens/PlaceCard.qml"), {
-            "place":place,"journeyActions":true,"planningJourney":planning,
-            "viaAvailable":planning && TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5
-        })
-        if (!item) return
-        item.transitBoardRequested.connect(root.openTransitBoard)
-        item.closed.connect(function() { stack.pop() })
-        item.directionsClicked.connect(function(p) {
-            if (planning) { stack.pop(); root.applyPlannerPlace("to",p) }
-            else root.startPlanning(p)
-        })
-        item.journeyPointChosen.connect(function(field,p) {
-            if (planning) { stack.pop(); root.applyPlannerPlace(field,p) }
-            else if (field === "from") { stack.pop(); root.openSearchFrom(p) }
-            else root.startPlanning(p)
-        })
+        root.openNativePlace(place,true,"place")
     }
-
     function openChargingMarker(station) {
-        if (root.mapSelectionCallback) return
+        if (root.mapSelectionCallback || root.placeMapPreview) return
         if (root.navItem) {
             if (Navigator.mode === "car" && stack.depth === 1)
                 root.openJourneyManager(station)
             return
         }
-        if (stack.depth > (root.planningActive ? 1 : 0)) return
-        var planning=root.planningActive
-        var item=stack.push(Qt.resolvedUrl("screens/PlaceCard.qml"), {
-            "place": station, "journeyActions": true, "planningJourney": planning,
-            "viaAvailable": planning && TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5
-        })
-        if (!item) return
-        item.chargingDetailsRequested.connect(root.showChargingDetails)
-        item.closed.connect(function() { stack.pop() })
-        item.directionsClicked.connect(function(p) {
-            if (planning) { stack.pop(); root.applyPlannerPlace("to",p) }
-            else root.startPlanning(p)
-        })
-        item.journeyPointChosen.connect(function(field,p) {
-            if (planning) { stack.pop(); root.applyPlannerPlace(field,p) }
-            else if (field === "from") { stack.pop(); root.openSearchFrom(p) }
-            else root.startPlanning(p)
-        })
+        root.openNativePlace(station,true,"place")
     }
-
-    function openMapPoint(lat, lng) {
-        var place = {"title": qsTr("Dropped pin"), "address": "",
-                     "lat": lat, "lng": lng, "navLat": lat, "navLng": lng}
-        if (root.navItem) {
-            root.openJourneyManager(place)
-            return
-        }
-        var planning = root.planningActive
-        var item = stack.push(Qt.resolvedUrl("screens/PlaceCard.qml"), {
-            "place": place, "journeyActions": true, "planningJourney": planning,
-            "viaAvailable": planning && TripPlanner.selectedMode === "car" && TripPlanner.vias.length < 5
-        })
-        if (!item) return
-        item.closed.connect(function() { stack.pop(); mapView.removePin("mapchoice") })
-        item.directionsClicked.connect(function(p) {
-            mapView.removePin("mapchoice")
-            if (planning) { stack.pop(); root.applyPlannerPlace("to",p) }
-            else root.startPlanning(p)
-        })
-        item.journeyPointChosen.connect(function(field,p) {
-            mapView.removePin("mapchoice")
-            if (planning) { stack.pop(); root.applyPlannerPlace(field,p) }
-            else if (field === "from") {
-                stack.pop()
-                root.openSearchFrom(p)
-            } else root.startPlanning(p)
-        })
-        mapView.showPin("mapchoice",place,"place")
-        root.lookupMapLabel(place,function(p) { if (item) item.place=p })
+    function openMapPoint(lat,lng) {
+        if (root.placeMapPreview) return
+        var place={"title":qsTr("Dropped pin"),"address":"","lat":lat,"lng":lng,"navLat":lat,"navLng":lng}
+        if (root.navItem) { root.openJourneyManager(place); return }
+        var page=root.openNativePlace(place,true,"place")
+        if (page) root.lookupMapLabel(place,function(p){if(root.placePage===page) page.place=p})
     }
     function openSearchFrom(fromPlace) {
         SearchController.query = ""
@@ -480,21 +436,58 @@ Item {
             function(place) { root.startPlanning(place, fromPlace) }, null, qsTr("Select destination"))
     }
 
-    function openPlaceCard(place, kind) {
-        mapView.clearPins()
-        mapView.showPin("dest", place, kind || "destination")
-        mapView.fitCoordinates([placeCoord(place)], false)
-        var item = stack.push(Qt.resolvedUrl("screens/PlaceCard.qml"), {"place": place})
-        if (item) {
-            item.chargingDetailsRequested.connect(root.showChargingDetails)
-            item.directionsClicked.connect(function(p) {
-                root.startPlanning(p)
-            })
-            item.closed.connect(function() {
-                stack.pop()
-                mapView.clearPins()
-            })
+    function openPlaceCard(place,kind) { root.openNativePlace(place,false,kind || "destination") }
+
+    function openNativePlace(place,actions,kind) {
+        if (!root.nativePageStack || root.placePage) return null
+        var planning=root.planningActive
+        var page=root.nativePageStack.push(Qt.resolvedUrl("screens/PlaceCard.qml"),{
+            "place":place,"journeyActions":actions,"planningJourney":planning,
+            "viaAvailable":planning && TripPlanner.selectedMode==="car" && TripPlanner.vias.length<5
+        })
+        if (!page) return null
+        root.placePage=page
+        page.dismissed.connect(function(){
+            if(root.placePage===page) {
+                root.placePage=null
+                mapView.removePin("placepreview")
+            }
+        })
+        page.chargingDetailsRequested.connect(root.showChargingDetails)
+        page.transitBoardRequested.connect(function(stop,arrivals){root.openTransitBoard(stop,arrivals,null)})
+        function choose(field,p) {
+            root.placePage=null
+            root.returnToMapPage()
+            mapView.removePin("placepreview")
+            root.closeRouteMapPreview()
+            if (planning && root.planningActive) {
+                root.applyPlannerPlace(field,p)
+                root.showPlanner()
+            } else if (field==="from") root.openSearchFrom(p)
+            else root.startPlanning(p)
         }
+        page.directionsClicked.connect(function(p){choose("to",p)})
+        page.journeyPointChosen.connect(choose)
+        page.mapRequested.connect(function(){
+            if(root.nativePageStack.currentPage!==page) return
+            root.placePreviewState={"place":page.place,"actions":actions,"kind":kind}
+            page.preserveForMap=true
+            root.placePage=null
+            root.returnToMapPage()
+            mapView.setFollowMe(false,false)
+            mapView.showPin("placepreview",root.placePreviewState.place,kind)
+            mapView.fitCoordinates([root.placeCoord(root.placePreviewState.place)],false)
+        })
+        return page
+    }
+
+    function closePlacePreview() {
+        var saved=root.placePreviewState
+        if(!saved) return
+        root.placePreviewState=null
+        mapView.removePin("placepreview")
+        if(root.planningActive) root.showPlanner()
+        root.openNativePlace(saved.place,saved.actions,saved.kind)
     }
 
     function placeCoord(p) {
@@ -670,24 +663,26 @@ Item {
         }
     }
 
+    property var journeyManagerPage: null
     function openJourneyManager(selectedPlace) {
+        if (!root.nativePageStack || root.journeyManagerPage) return
         Navigator.clearJourneyPassenger()
         if (!Navigator.journeyEditAvailable || mapView.gpsStale || !mapView.hasFreshFix()) {
             snackbar.show(qsTr("A reliable GPS fix and passenger confirmation when moving are required to change your journey."), "", 4000)
             return
         }
-        var item = stack.push(Qt.resolvedUrl("screens/JourneyManager.qml"), {
-            "gpsReady": Qt.binding(function() { return mapView.hasFreshFix() && !mapView.gpsStale }),
-            "selectedPlace": selectedPlace || null,
-            "foreground": Qt.binding(function() { return stack.depth === 2 && !root.mapSelectionCallback })
+        var item=root.nativePageStack.push(Qt.resolvedUrl("screens/JourneyManager.qml"),{
+            "gpsReady":Qt.binding(function(){return mapView.hasFreshFix() && !mapView.gpsStale}),
+            "selectedPlace":selectedPlace || null
         })
-        if (!item) return
-        item.closed.connect(function() {
-            Navigator.clearJourneyPassenger()
-            stack.pop()
+        if(!item) return
+        root.journeyManagerPage=item
+        item.closed.connect(function(){
+            if(root.nativePageStack.currentPage===item) root.nativePageStack.pop()
         })
-        item.choosePlace.connect(function(field) { root.chooseJourneyPlace(field, true) })
-        if (selectedPlace && !selectedPlace.ocmId) root.lookupMapLabel(selectedPlace,function(p) { if (item && item.selectedPlace) item.selectedPlace=p })
+        item.choosePlace.connect(function(field){root.chooseJourneyPlace(field,true)})
+        if(selectedPlace && !selectedPlace.ocmId)
+            root.lookupMapLabel(selectedPlace,function(p){if(root.journeyManagerPage===item && item.selectedPlace) item.selectedPlace=p})
     }
 
     // Tapping (or long-pressing) the map while walking or cycling offers to
@@ -745,6 +740,7 @@ Item {
     }
 
     function stopNavigation() {
+        if (root.journeyManagerPage) root.returnToMapPage()
         var completedCar = Navigator.state === "arrived" && Navigator.mode === "car"
         root.clearStopCandidate()
         for (var i = 0; i < root.stopPinCount; i++)
@@ -894,17 +890,17 @@ Item {
     MapView {
         id: mapView
         anchors.fill: parent
-        freeDriveAllowed: stack.depth === 0 && !root.navItem && !root.serviceMapPreview && !root.planningActive
-        chargingMapAllowed: !root.mapSelectionCallback && !root.serviceMapPreview && (stack.depth === 0 || (stack.depth === 1 && (root.planningActive || !!root.navItem)))
+        freeDriveAllowed: stack.depth === 0 && !root.navItem && !root.serviceMapPreview && !root.planningActive && !root.placeMapPreview
+        chargingMapAllowed: !root.mapSelectionCallback && !root.serviceMapPreview && (stack.depth === 0 || (stack.depth === 1 && (root.planningActive || !!root.navItem))) && !root.placeMapPreview
         transitLayerEnabled: AppSettings.transitStopLayer
-        transitMapAllowed: !root.mapSelectionCallback && !root.serviceMapPreview && !root.navItem && (stack.depth === 0 || (stack.depth === 1 && root.planningActive))
+        transitMapAllowed: !root.mapSelectionCallback && !root.serviceMapPreview && !root.navItem && (stack.depth === 0 || (stack.depth === 1 && root.planningActive)) && !root.placeMapPreview
         onServiceStopClicked: if (root.serviceMapPreview) root.serviceMapStop=stop
         onTransitStopClicked: root.openTransitMarker(stop)
         onChargingStationClicked: root.openChargingMarker(station)
         onUsableFixReceived: root.refreshPlanningLocation()
         onMapClicked: if (!root.mapSelectionCallback) root.mapTappedDuringNav(coordinate)
         onMapLongPressed: {
-            if (root.mapSelectionCallback || root.serviceMapPreview || root.routeMapPreview) return
+            if (root.mapSelectionCallback || root.serviceMapPreview || root.routeMapPreview || root.placeMapPreview) return
             if (root.mapTappedDuringNav(coordinate))
                 return
             if (root.navItem && Navigator.mode !== "car") return
@@ -1030,6 +1026,21 @@ Item {
         panelWidth: root.mapLeftInset
     }
 
+    Card {
+        visible: root.placeMapPreview
+        z: 46
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: M.spacingM
+        anchors.topMargin: M.topInset + M.spacingM
+        height: 64*M.dp
+        Silica.Button {
+            anchors.centerIn: parent
+            text: qsTr("Return to place details")
+            onClicked: root.closePlacePreview()
+        }
+    }
     Card {
         visible: root.routeMapPreview
         z: 35
@@ -1505,6 +1516,7 @@ Item {
     // Returns false at the root, where the key should leave the app.
     function goBack() {
         if (!AppSettings.termsAccepted) return true
+        if (root.placeMapPreview) { root.closePlacePreview(); return true }
         if (root.serviceMapPreview) { root.closeServiceMapPreview(true); return true }
         if (root.routeMapPreview) { root.closeRouteMapPreview(true); root.updateRoutePreview(); return true }
         if (stack.depth === 0)

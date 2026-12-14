@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 
@@ -6,166 +7,185 @@ Item {
     id: root
     width: parent ? parent.width : 360
     height: parent ? parent.height : 400
-
-    // True when the sheet is tall enough to scroll its content instead of
-    // being dragged (the side panel, or the sheet pulled all the way up).
     property bool scrollable: false
-
     signal closed()
     signal searchTapped()
     signal placeTapped(var place)
     signal settingsTapped()
 
-    Rectangle { anchors.fill: parent; color: M.bg }
-
-    Item {
-        id: header
-        anchors.top: parent.top
-        anchors.topMargin: M.topInset
-        width: parent.width
-        height: 56 * M.dp
-        RoundIconButton {
-            anchors.left: parent.left
-            anchors.leftMargin: M.spacingM
-            anchors.verticalCenter: parent.verticalCenter
-            iconName: "arrow_back"
-            elevation: 0
-            onClicked: root.closed()
-        }
-        MText {
-            anchors.centerIn: parent
-            variant: "subtitle"
-            text: qsTr("Ahead")
-        }
+    Rectangle {
+        anchors.fill: parent
+        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
+        MouseArea { anchors.fill: parent }
     }
 
-    Flickable {
-        anchors.top: header.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        contentHeight: col.height
+    Silica.SilicaFlickable {
+        id: flick
+        anchors.fill: parent
         clip: true
-        interactive: root.scrollable && contentHeight > height
-        boundsBehavior: Flickable.StopAtBounds
-
+        interactive: root.scrollable
+        contentWidth: width
+        contentHeight: col.height + Silica.Theme.paddingLarge
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.DragAndOvershootBounds
+        Silica.VerticalScrollDecorator {}
+        Silica.PullDownMenu {
+            flickable: flick
+            Silica.MenuItem { text: qsTr("Settings"); onClicked: root.settingsTapped() }
+            Silica.MenuItem { text: qsTr("Add place"); onClicked: root.searchTapped() }
+        }
         Column {
             id: col
-            width: parent.width
-            spacing: M.spacingM
+            width: flick.width
+            spacing: Silica.Theme.paddingSmall
+            Item {
+                width: parent.width
+                height: heading.height
+                Silica.PageHeader { id: heading; title: qsTr("Ahead") }
+                RoundIconButton {
+                    anchors.left: parent.left
+                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "arrow_back"
+                    elevation: 0
+                    bg: "transparent"
+                    iconColor: Silica.Theme.primaryColor
+                    onClicked: root.closed()
+                }
+            }
 
-            Item { width: 1; height: M.spacingXs }
-
-            SearchPill {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: M.spacingM
-                anchors.rightMargin: M.spacingM
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Search")
                 onClicked: root.searchTapped()
             }
-
-            Row {
-                anchors.left: parent.left
-                anchors.leftMargin: M.spacingM
-                spacing: M.spacingS
-
-                Chip {
-                    iconName: "home"
-                    // A saved address turns the icon green; the label stays short.
-                    iconColor: AppSettings.home && AppSettings.home.title ? M.good : M.inkMuted
-                    label: qsTr("Home")
+            Repeater {
+                model: [{title: qsTr("Home"), place: AppSettings.home, icon: "home"},
+                        {title: qsTr("Work"), place: AppSettings.work, icon: "work"}]
+                delegate: Silica.BackgroundItem {
+                    id: shortcut
+                    width: col.width
+                    height: Math.max(Silica.Theme.itemSizeMedium, shortcutLabels.height + 2*Silica.Theme.paddingMedium)
                     onClicked: {
-                        if (AppSettings.home && AppSettings.home.title)
-                            root.placeTapped(AppSettings.home)
-                        else
-                            root.searchTapped()
+                        if (modelData.place && modelData.place.title) root.placeTapped(modelData.place)
+                        else root.searchTapped()
                     }
-                }
-                Chip {
-                    iconName: "work"
-                    iconColor: AppSettings.work && AppSettings.work.title ? M.good : M.inkMuted
-                    label: qsTr("Work")
-                    onClicked: {
-                        if (AppSettings.work && AppSettings.work.title)
-                            root.placeTapped(AppSettings.work)
-                        else
-                            root.searchTapped()
+                    Icon {
+                        id: shortcutIcon
+                        anchors.left: parent.left
+                        anchors.leftMargin: Silica.Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: modelData.icon
+                        size: Silica.Theme.iconSizeMedium
+                        color: Silica.Theme.highlightColor
                     }
-                }
-                Chip {
-                    iconName: "add_location_alt"
-                    label: qsTr("Add place")
-                    onClicked: root.searchTapped()
-                }
-            }
-
-            Divider { width: parent.width }
-
-            ListRow {
-                width: col.width
-                iconName: "settings"
-                iconBg: M.surfaceVariant
-                title: qsTr("Settings")
-                showChevron: true
-                onClicked: root.settingsTapped()
-            }
-
-            MText { visible: AppSettings.savedPlaces.length > 0; x: M.spacingM; text: qsTr("Saved places"); variant: "caption"; color: M.inkMuted }
-
-            // Places you saved ("Save place" on a place card): a row under the
-            // buttons that swipes left and right. Press and hold removes one.
-            Flickable {
-                id: savedRow
-                visible: AppSettings.savedPlaces.length > 0
-                width: col.width
-                height: visible ? 36 * M.dp : 0
-                contentWidth: savedItems.width + M.spacingM * 2
-                contentHeight: height
-                flickableDirection: Flickable.HorizontalFlick
-                boundsBehavior: Flickable.StopAtBounds
-                interactive: contentWidth > width
-                clip: true
-
-                Row {
-                    id: savedItems
-                    x: M.spacingM
-                    spacing: M.spacingS
-                    Repeater {
-                        model: AppSettings.savedPlaces
-                        delegate: Chip {
-                            iconName: "place"
-                            iconColor: M.good
-                            // First part of the address only: the full line is too long for a chip.
-                            label: (modelData.title || "").split(",")[0]
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: root.placeTapped(modelData)
-                                onPressAndHold: AppSettings.removeSavedPlace(index)
-                            }
+                    Column {
+                        id: shortcutLabels
+                        anchors.left: shortcutIcon.right
+                        anchors.leftMargin: Silica.Theme.paddingMedium
+                        anchors.right: parent.right
+                        anchors.rightMargin: Silica.Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Silica.Theme.paddingSmall
+                        Silica.Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.title }
+                        Silica.Label {
+                            width: parent.width
+                            visible: text.length > 0
+                            wrapMode: Text.Wrap
+                            font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                            color: Silica.Theme.secondaryHighlightColor
+                            text: modelData.place && modelData.place.title ? (modelData.place.address || modelData.place.title) : ""
                         }
                     }
                 }
             }
-
-            Item { width: 1; height: M.spacingXs }
-            Divider { width: parent.width; visible: AppSettings.recents.length > 0 }
-
-            MText { visible: AppSettings.recents.length > 0; x: M.spacingM; text: qsTr("Recent destinations"); variant: "caption"; color: M.inkMuted }
-
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: col.width - 2*x
+                visible: AppSettings.savedPlaces.length > 0
+                height: visible ? implicitHeight + 2*Silica.Theme.paddingSmall : 0
+                verticalAlignment: Text.AlignVCenter
+                horizontalAlignment: Text.AlignRight
+                wrapMode: Text.Wrap
+                font.pixelSize: Silica.Theme.fontSizeSmall
+                color: Silica.Theme.highlightColor
+                text: qsTr("Saved places")
+            }
             Repeater {
-                model: AppSettings.recents
-                delegate: ListRow {
+                model: AppSettings.savedPlaces
+                delegate: Silica.ListItem {
+                    id: saved
                     width: col.width
-                    iconName: "history"
-                    iconBg: M.surfaceVariant
-                    title: modelData.title
-                    subtitle: modelData.address
-                    showDivider: index < AppSettings.recents.length - 1
+                    contentHeight: Math.max(Silica.Theme.itemSizeMedium, savedLabels.height + 2*Silica.Theme.paddingMedium)
                     onClicked: root.placeTapped(modelData)
+                    menu: Silica.ContextMenu {
+                        Silica.MenuItem {
+                            text: qsTr("Remove")
+                            onClicked: {
+                                var places = AppSettings.savedPlaces
+                                for (var i=0; i<places.length; ++i) {
+                                    if (places[i].title === modelData.title && places[i].lat === modelData.lat && places[i].lng === modelData.lng) {
+                                        AppSettings.removeSavedPlace(i)
+                                        break
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Column {
+                        id: savedLabels
+                        x: Silica.Theme.horizontalPageMargin
+                        width: saved.width - 2*x
+                        y: Silica.Theme.paddingMedium
+                        spacing: Silica.Theme.paddingSmall
+                        Silica.Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.title || "" }
+                        Silica.Label {
+                            width: parent.width
+                            visible: text.length > 0
+                            wrapMode: Text.Wrap
+                            font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                            color: Silica.Theme.secondaryHighlightColor
+                            text: modelData.address === modelData.title ? "" : (modelData.address || "")
+                        }
+                    }
                 }
             }
-
-            Item { width: 1; height: M.spacingL }
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: col.width - 2*x
+                visible: AppSettings.recents.length > 0
+                height: visible ? implicitHeight + 2*Silica.Theme.paddingSmall : 0
+                verticalAlignment: Text.AlignVCenter
+                horizontalAlignment: Text.AlignRight
+                wrapMode: Text.Wrap
+                font.pixelSize: Silica.Theme.fontSizeSmall
+                color: Silica.Theme.highlightColor
+                text: qsTr("Recent destinations")
+            }
+            Repeater {
+                model: AppSettings.recents
+                delegate: Silica.BackgroundItem {
+                    width: col.width
+                    height: Math.max(Silica.Theme.itemSizeMedium, recentLabels.height + 2*Silica.Theme.paddingMedium)
+                    onClicked: root.placeTapped(modelData)
+                    Column {
+                        id: recentLabels
+                        x: Silica.Theme.horizontalPageMargin
+                        width: parent.width - 2*x
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Silica.Theme.paddingSmall
+                        Silica.Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.title || "" }
+                        Silica.Label {
+                            width: parent.width
+                            visible: text.length > 0
+                            wrapMode: Text.Wrap
+                            font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                            color: Silica.Theme.secondaryHighlightColor
+                            text: modelData.address === modelData.title ? "" : (modelData.address || "")
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -2,16 +2,10 @@ import QtQuick 2.6
 import Sailfish.Silica 1.0 as Silica
 import "../components"
 
-Item {
+Silica.Page {
     id: root
+    backNavigation: false
 
-    // This screen stays in the map-connected stack until native page-stack
-    // integration. Its surface must obscure the map beneath the consent gate.
-    Rectangle {
-        anchors.fill: parent
-        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
-        MouseArea { anchors.fill: parent }
-    }
 
     Silica.SilicaFlickable {
         id: flick

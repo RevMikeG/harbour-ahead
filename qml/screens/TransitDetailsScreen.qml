@@ -4,8 +4,12 @@ import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
 
-Item {
+Silica.Page {
     id: root
+    property real savedScroll: 0
+    property alias scrollPosition: timelineFlick.contentY
+    Component.onCompleted: if (savedScroll !== 0) restoreScroll.start()
+    Timer { id: restoreScroll; interval: 200; onTriggered: timelineFlick.contentY = Math.max(0, Math.min(root.savedScroll, timelineFlick.contentHeight - timelineFlick.height)) }
     signal closed()
     signal startNavigation()
     signal previewRequested()
@@ -26,27 +30,16 @@ Item {
         return Fmt.isLate(delay) ? M.bad : M.good
     }
 
-    Rectangle { anchors.fill: parent; color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"; MouseArea { anchors.fill: parent } }
 
     Column {
         anchors.fill: parent
 
-        Item { width: 1; height: M.topInset }
+        Silica.PageHeader { id: pageHeading; title: qsTr("Your journey") }
 
         Item {
             width: parent.width
             id: summary
             height: Math.max(108 * M.dp, summaryLabels.height + 2*Silica.Theme.paddingMedium)
-            RoundIconButton {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.margins: Silica.Theme.paddingMedium
-                iconName: "arrow_back"
-                elevation: 0
-                bg: "transparent"
-                iconColor: Silica.Theme.primaryColor
-                onClicked: root.closed()
-            }
             Column {
                 id: summaryLabels
                 width: Math.max(0, parent.width - 2*Silica.Theme.itemSizeSmall)
@@ -83,8 +76,9 @@ Item {
         Divider { width: parent.width }
 
         Silica.SilicaFlickable {
+            id: timelineFlick
             width: parent.width
-            height: Math.max(0, parent.height - summary.height - footer.height - M.topInset - 1)
+            height: Math.max(0, parent.height - summary.height - footer.height - pageHeading.height - 1)
             clip: true
             Silica.VerticalScrollDecorator {}
             contentHeight: timeline.y + timeline.height + Silica.Theme.paddingLarge

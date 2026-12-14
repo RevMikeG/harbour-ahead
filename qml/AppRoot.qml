@@ -33,10 +33,25 @@ Item {
     property bool planningActive: false
     property var planningDetails: null
     property bool routeMapPreview: false
-    function closeRouteMapPreview() { root.routeMapPreview=false }
+    property var routePreviewState: null
+    function closeRouteMapPreview(restore) {
+        var saved = root.routePreviewState
+        root.routePreviewState = null
+        root.routeMapPreview = false
+        if (restore && saved && root.planningActive && !root.navItem)
+            root.openDetails(saved)
+    }
     function openRouteMapPreview() {
         var it=TripPlanner.selected
         if (!root.planningActive || !it.coordinates || it.coordinates.length<2) return
+        var page = root.planningDetails
+        if (page && root.nativePageStack.currentPage === page) {
+            root.routePreviewState = {"savedScroll": page.scrollPosition}
+            if (TripPlanner.selectedMode === "transit")
+                root.routePreviewState.expandedMap = page.expandedMap
+            root.planningDetails = null
+            root.returnToMapPage()
+        }
         root.routeMapPreview=true
         mapView.setFollowMe(false,false)
         mapView.showRoutes([it],0)
@@ -78,10 +93,11 @@ Item {
         if (fromPending) TripPlanner.from = live
         if (toPending) TripPlanner.to = live
         // An open details page must not start an itinerary being replaced.
-        if (root.planningDetails && stack._stack[stack._stack.length - 1] === root.planningDetails) {
-            root.closeRouteMapPreview()
+        root.closeRouteMapPreview()
+        if (root.planningDetails && root.nativePageStack &&
+                root.nativePageStack.currentPage === root.planningDetails) {
             root.planningDetails = null
-            stack.pop()
+            root.returnToMapPage()
         }
         TripPlanner.plan()
     }
@@ -526,13 +542,17 @@ Item {
         }
     }
 
-    function openDetails() {
+    function openDetails(savedState) {
+        if (!root.nativePageStack || !root.planningActive) return
         var mode = TripPlanner.selectedMode
         var url = mode === "transit" ? Qt.resolvedUrl("screens/TransitDetailsScreen.qml") : Qt.resolvedUrl("screens/RouteDetailsScreen.qml")
-        var item = stack.push(url, {})
+        var item = root.nativePageStack.push(url, savedState || {})
         if (item) {
             root.planningDetails = item
-            item.closed.connect(function() { root.planningDetails = null; stack.pop() })
+            item.closed.connect(function() {
+                if (root.nativePageStack.currentPage === item) root.nativePageStack.pop()
+                root.planningDetails = null
+            })
             item.previewRequested.connect(root.openRouteMapPreview)
             item.startNavigation.connect(function() { root.startNavigation(false) })
         }
@@ -588,6 +608,7 @@ Item {
             return
         }
         root.closeRouteMapPreview()
+        root.returnToMapPage()
         root.planningActive = false
         root.planningDetails = null
         root.navItinerary = itin
@@ -1014,7 +1035,7 @@ Item {
             RoundIconButton {
                 anchors.verticalCenter:parent.verticalCenter
                 iconName:"arrow_back"
-                onClicked: { root.closeRouteMapPreview(); root.updateRoutePreview() }
+                onClicked: { root.closeRouteMapPreview(true); root.updateRoutePreview() }
             }
             MText {
                 anchors.verticalCenter:parent.verticalCenter
@@ -1291,9 +1312,23 @@ Item {
         }
     }
 
+    property var termsPage: null
+    Timer {
+        id: termsTimer
+        interval: 1
+        onTriggered: {
+            if (!AppSettings.termsAccepted && root.nativePageStack && !root.termsPage)
+                root.termsPage = root.nativePageStack.push(Qt.resolvedUrl("screens/FirstRunTerms.qml"))
+        }
+    }
     Connections {
         target: AppSettings
-        onTermsAcceptedChanged: if (AppSettings.termsAccepted && stack.depth > 0) stack.pop()
+        onTermsAcceptedChanged: {
+            if (AppSettings.termsAccepted && root.termsPage) {
+                root.termsPage = null
+                root.returnToMapPage()
+            }
+        }
     }
 
     function devSamplePlace() {
@@ -1309,7 +1344,7 @@ Item {
         AppSettings.termsAccepted = true
         if (name === "terms") {
             AppSettings.termsAccepted = false
-            stack.push(Qt.resolvedUrl("screens/FirstRunTerms.qml"), {})
+            termsTimer.restart()
         } else if (name === "search") {
             root.openSearch()
         } else if (name === "place") {
@@ -1462,7 +1497,9 @@ Item {
     // Android back key: closes the top screen like its own close button.
     // Returns false at the root, where the key should leave the app.
     function goBack() {
+        if (!AppSettings.termsAccepted) return true
         if (root.serviceMapPreview) { root.closeServiceMapPreview(true); return true }
+        if (root.routeMapPreview) { root.closeRouteMapPreview(true); root.updateRoutePreview(); return true }
         if (stack.depth === 0)
             return false
         var top = stack._stack[stack._stack.length - 1]
@@ -1477,7 +1514,7 @@ Item {
         if (AppTools.devScreen.length > 0) {
             root.applyDevScreen(AppTools.devScreen)
         } else if (!AppSettings.termsAccepted) {
-            stack.push(Qt.resolvedUrl("screens/FirstRunTerms.qml"), {})
+            termsTimer.restart()
         }
     }
 }

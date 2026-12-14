@@ -4,20 +4,18 @@ import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
 
-Item {
+Silica.Page {
     id: root
+    property real savedScroll: 0
+    property alias scrollPosition: list.contentY
+    Component.onCompleted: if (savedScroll !== 0) restoreScroll.start()
+    Timer { id: restoreScroll; interval: 200; onTriggered: list.contentY = Math.max(list.originY, Math.min(root.savedScroll, list.originY + list.contentHeight - list.height)) }
     signal closed()
     signal startNavigation()
     signal previewRequested()
     readonly property var itinerary: TripPlanner.selected
     readonly property bool provisional: TripPlanner.from.locationSource === "cached" || TripPlanner.to.locationSource === "cached"
 
-    // Keep the shared map stack intact until its preview lifecycle is migrated.
-    Rectangle {
-        anchors.fill: parent
-        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
-        MouseArea { anchors.fill: parent }
-    }
 
     Silica.SilicaListView {
         id: list
@@ -30,21 +28,7 @@ Item {
         Silica.VerticalScrollDecorator {}
         header: Column {
             width: list.width
-            Item {
-                width: parent.width
-                height: heading.height
-                Silica.PageHeader { id: heading; title: qsTr("Your journey") }
-                RoundIconButton {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "arrow_back"
-                    bg: "transparent"
-                    iconColor: Silica.Theme.primaryColor
-                    elevation: 0
-                    onClicked: root.closed()
-                }
-            }
+            Silica.PageHeader { title: qsTr("Your journey") }
             Silica.Label {
                 x: Silica.Theme.horizontalPageMargin
                 width: parent.width - 2*x

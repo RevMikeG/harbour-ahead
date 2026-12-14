@@ -742,15 +742,18 @@ Item {
     }
 
     function openSettings() {
-        var item = stack.push(Qt.resolvedUrl("screens/SettingsScreen.qml"), {})
+        if (!root.nativePageStack) return
+        var item = root.nativePageStack.push(Qt.resolvedUrl("screens/SettingsScreen.qml"))
         if (item) {
-            item.closed.connect(function() { stack.pop() })
             item.aboutRequested.connect(function() { root.openAbout() })
-            item.signDataRequested.connect(function() {
-                var packs = stack.push(Qt.resolvedUrl("screens/SignPacksScreen.qml"), {})
-                if (packs) packs.closed.connect(function() { stack.pop() })
-            })
+            item.signDataRequested.connect(function() { root.openSignPacks() })
         }
+    }
+
+    function openSignPacks() {
+        if (root.nativePageStack)
+            root.nativePageStack.push(Qt.resolvedUrl("screens/SignPacksScreen.qml"),
+                                      {"nativePageStack": root.nativePageStack})
     }
 
     function openAbout() {
@@ -1313,8 +1316,7 @@ Item {
         } else if (name === "settings") {
             root.openSettings()
         } else if (name === "signdata") {
-            var packsScreen = stack.push(Qt.resolvedUrl("screens/SignPacksScreen.qml"), {})
-            if (packsScreen) packsScreen.closed.connect(function() { stack.pop() })
+            root.openSignPacks()
         } else if (name === "about") {
             root.openAbout()
         } else if (name === "locate") {

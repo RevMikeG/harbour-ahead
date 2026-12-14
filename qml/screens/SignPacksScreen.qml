@@ -1,12 +1,14 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 
 // Choose countries for offline speed limit and speed camera data
 // (see src/SignPacks.h).
-Item {
+Silica.Page {
     id: root
-    signal closed()
+    property var nativePageStack: null
+    backNavigation: root.continent.length === 0
 
     property string filter: ""
     // The continent being browsed; "" shows the list of continents.
@@ -82,7 +84,7 @@ Item {
                     if (root.continent.length > 0)
                         root.continent = ""
                     else
-                        root.closed()
+                        if (root.nativePageStack) root.nativePageStack.pop()
                 }
             }
             MText {

@@ -3,10 +3,9 @@ import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 
-// Native Silica controls embedded in Ahead's existing screen stack.
-Item {
+// Native settings page; map and navigation retain their own stack.
+Silica.Page {
     id: root
-    signal closed()
     signal signDataRequested()
     signal aboutRequested()
     property string openSection: ""
@@ -44,7 +43,6 @@ Item {
     }
     Component.onDestruction: VoiceClips.stopRecording()
 
-    Rectangle { anchors.fill: parent; color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7" }
 
     Silica.SilicaFlickable {
         id: flick
@@ -58,19 +56,7 @@ Item {
             width: flick.width
             spacing: Silica.Theme.paddingSmall
 
-            Item {
-                width: parent.width
-                height: Silica.Theme.itemSizeLarge
-                Silica.PageHeader { title: qsTr("Settings") }
-                RoundIconButton {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Silica.Theme.paddingMedium
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "arrow_back"
-                    elevation: 0
-                    onClicked: root.closed()
-                }
-            }
+            Silica.PageHeader { title: qsTr("Settings") }
 
             SettingsSection {
                 width: parent.width

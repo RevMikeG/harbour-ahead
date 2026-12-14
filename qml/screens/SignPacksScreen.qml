@@ -64,172 +64,177 @@ Silica.Page {
         onError: root.errorText = message
     }
 
-    Rectangle { anchors.fill: parent; color: M.bg }
-
-    Column {
+    Silica.SilicaListView {
+        id: list
         anchors.fill: parent
-
-        Item { width: 1; height: M.topInset }
-
-        Item {
-            width: parent.width
-            height: 56 * M.dp
-            RoundIconButton {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: M.spacingM
-                iconName: "arrow_back"
-                elevation: 0
+        clip: true
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.DragAndOvershootBounds
+        Silica.VerticalScrollDecorator {}
+        Silica.PullDownMenu {
+            flickable: list
+            Silica.MenuItem {
+                text: qsTr("Refresh")
+                onClicked: { root.errorText = ""; SignPacks.refreshIndex() }
+            }
+            Silica.MenuItem {
+                text: qsTr("All continents")
+                visible: root.continent.length > 0 || root.filter.length > 0
                 onClicked: {
-                    if (root.continent.length > 0)
-                        root.continent = ""
-                    else
-                        if (root.nativePageStack) root.nativePageStack.pop()
+                    searchField.text = ""
+                    root.continent = ""
+                    list.positionViewAtBeginning()
                 }
             }
-            MText {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: 64 * M.dp
-                anchors.rightMargin: M.spacingS
-                elide: Text.ElideRight
-                variant: "subtitle"
-                text: root.continent.length > 0 ? root.continent : qsTr("Speed limits & camera data")
-            }
         }
-        Divider { width: parent.width }
-
-        Item {
-            width: parent.width
-            height: searchField.height + M.spacingM * 2
-            TextFieldM {
-                id: searchField
-                x: M.spacingM
-                y: M.spacingM
-                width: parent.width - M.spacingM * 2
-                label: qsTr("Country")
-                placeholder: qsTr("Search")
-                onTextChanged: root.filter = text
-            }
-        }
-
-        MText {
-            visible: SignPacks.status.length > 0 || root.errorText.length > 0
-            x: M.spacingM
-            width: parent.width - M.spacingM * 2
-            wrapMode: Text.WordWrap
-            color: M.bad
-            text: root.errorText.length > 0 ? root.errorText : SignPacks.status
-        }
-
-        ListView {
-            id: list
-            width: parent.width
-            height: Math.max(0, root.height - y - footer.height)
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            model: root.rows(SignPacks.packs, root.filter, root.continent)
-            delegate: Item {
-                id: row
-                width: list.width
-                height: 64 * M.dp
-                readonly property bool busy: !modelData.isContinent && modelData.progress >= 0
-
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: modelData.isContinent === true
-                    onClicked: root.continent = modelData.name
+        header: Column {
+            width: list.width
+            spacing: Silica.Theme.paddingSmall
+            Item {
+                width: parent.width
+                height: heading.height
+                Silica.PageHeader {
+                    id: heading
+                    title: root.continent.length > 0 ? root.continent : qsTr("Speed limits & camera data")
                 }
-
-                Column {
+                RoundIconButton {
                     anchors.left: parent.left
-                    anchors.right: actions.left
-                    anchors.leftMargin: M.spacingM
-                    anchors.rightMargin: M.spacingS
+                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
                     anchors.verticalCenter: parent.verticalCenter
-                    MText {
-                        width: parent.width
-                        variant: "subtitle"
-                        elide: Text.ElideRight
-                        text: modelData.name
-                    }
-                    MText {
-                        width: parent.width
-                        variant: "caption"
-                        color: M.inkMuted
-                        elide: Text.ElideRight
-                        text: modelData.isContinent
-                              ? (modelData.total === 1 ? qsTr("1 country") : qsTr("%1 countries").arg(modelData.total))
-                                + (modelData.installed > 0 ? ", " + qsTr("%1 downloaded").arg(modelData.installed) : "")
-                              : row.busy ? qsTr("Downloading... %1%").arg(Math.round(modelData.progress * 100))
-                              : modelData.installed
-                                ? (modelData.updateAvailable ? qsTr("Downloaded - update available") : qsTr("Downloaded"))
-                                  + " · " + root.fmtSize(modelData.bytes)
-                                : root.fmtSize(modelData.bytes) + " · " + root.fmtDate(modelData.date)
+                    visible: root.continent.length > 0
+                    iconName: "arrow_back"
+                    elevation: 0
+                    bg: "transparent"
+                    iconColor: Silica.Theme.primaryColor
+                    onClicked: {
+                        root.continent = ""
+                        searchField.text = ""
+                        list.positionViewAtBeginning()
                     }
                 }
-
-                Row {
-                    id: actions
-                    anchors.right: parent.right
-                    anchors.rightMargin: M.spacingM
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: M.spacingS
-                    Icon {
-                        visible: modelData.isContinent === true
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "chevron_right"
-                        size: 24 * M.dp
-                        color: M.inkMuted
-                    }
-                    RoundIconButton {
-                        visible: !modelData.isContinent && !row.busy && (!modelData.installed || modelData.updateAvailable)
-                        elevation: 0
-                        iconName: "download"
+            }
+            Silica.TextField {
+                id: searchField
+                width: parent.width
+                label: qsTr("Country")
+                placeholderText: qsTr("Search")
+                onTextChanged: root.filter = text
+                Silica.EnterKey.onClicked: { focus = false; Qt.inputMethod.hide() }
+            }
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                wrapMode: Text.Wrap
+                visible: SignPacks.status.length > 0 || root.errorText.length > 0
+                color: root.errorText.length > 0 ? Silica.Theme.highlightColor : Silica.Theme.secondaryColor
+                text: root.errorText.length > 0 ? root.errorText : SignPacks.status
+            }
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                wrapMode: Text.Wrap
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                color: Silica.Theme.secondaryColor
+                text: qsTr("Press and hold a country to download, update or remove its data.")
+                visible: root.continent.length > 0 || root.filter.length > 0
+            }
+        }
+        model: root.rows(SignPacks.packs, root.filter, root.continent)
+        delegate: Silica.ListItem {
+            id: row
+            width: list.width
+            contentHeight: Math.max(Silica.Theme.itemSizeMedium, labels.height + 2*Silica.Theme.paddingMedium)
+            readonly property bool busy: !modelData.isContinent && modelData.progress >= 0
+            menu: modelData.isContinent ? null : countryMenu
+            onClicked: {
+                if (modelData.isContinent) {
+                    searchField.focus = false
+                    Qt.inputMethod.hide()
+                    root.continent = modelData.name
+                    list.positionViewAtBeginning()
+                }
+            }
+            Component {
+                id: countryMenu
+                Silica.ContextMenu {
+                    Silica.MenuItem {
+                        text: modelData.installed ? qsTr("Update") : qsTr("Download")
+                        visible: !row.busy && (!modelData.installed || modelData.updateAvailable)
                         onClicked: {
+                            if (row.busy) return
                             root.errorText = ""
                             SignPacks.download(modelData.id)
                         }
                     }
-                    RoundIconButton {
-                        visible: !modelData.isContinent && !row.busy && modelData.installed === true
-                        elevation: 0
-                        iconName: "delete"
-                        onClicked: SignPacks.remove(modelData.id)
+                    Silica.MenuItem {
+                        text: qsTr("Remove")
+                        visible: !row.busy && modelData.installed === true
+                        onClicked: if (!row.busy && modelData.installed) SignPacks.remove(modelData.id)
                     }
                 }
-
-                Rectangle {
-                    visible: row.busy
-                    anchors.left: parent.left
-                    anchors.bottom: parent.bottom
-                    anchors.leftMargin: M.spacingM
-                    height: 3 * M.dp
-                    width: (parent.width - M.spacingM * 2) * Math.max(0.02, modelData.progress)
-                    color: M.primary
+            }
+            Column {
+                id: labels
+                x: Silica.Theme.horizontalPageMargin
+                y: Silica.Theme.paddingMedium
+                width: row.width - 2*x
+                spacing: Silica.Theme.paddingSmall
+                Silica.Label {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: modelData.name
                 }
-
-                Divider { anchors.bottom: parent.bottom; width: parent.width }
+                Silica.Label {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    color: Silica.Theme.secondaryHighlightColor
+                    text: modelData.isContinent
+                          ? (modelData.total === 1 ? qsTr("1 country") : qsTr("%1 countries").arg(modelData.total))
+                            + (modelData.installed > 0 ? ", " + qsTr("%1 downloaded").arg(modelData.installed) : "")
+                          : row.busy ? qsTr("Downloading... %1%").arg(Math.round(modelData.progress * 100))
+                          : (modelData.installed ? (modelData.updateAvailable ? qsTr("Downloaded - update available") : qsTr("Downloaded")) + " · " : "")
+                            + root.fmtSize(modelData.bytes) + (root.fmtDate(modelData.date).length ? " · " + root.fmtDate(modelData.date) : "")
+                }
+                Silica.ProgressBar {
+                    width: parent.width
+                    visible: row.busy
+                    minimumValue: 0
+                    maximumValue: 1
+                    value: row.busy ? Math.max(0, Math.min(1, modelData.progress)) : 0
+                }
+                Silica.Button {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: !modelData.isContinent && !row.busy && (!modelData.installed || modelData.updateAvailable)
+                    text: modelData.installed ? qsTr("Update") : qsTr("Download")
+                    onClicked: {
+                        if (row.busy) return
+                        root.errorText = ""
+                        SignPacks.download(modelData.id)
+                    }
+                }
             }
         }
-
-        Item {
-            id: footer
-            width: parent.width
-            // Dropped while the keyboard has squeezed the window.
-            visible: root.height > 480 * M.dp
-            height: visible ? credit.height + M.spacingM * 2 : 0
-            MText {
-                id: credit
-                x: M.spacingM
-                y: M.spacingM
-                width: parent.width - M.spacingM * 2
-                wrapMode: Text.WordWrap
-                variant: "caption"
-                color: M.inkMuted
+        footer: Column {
+            width: list.width
+            spacing: Silica.Theme.paddingMedium
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                visible: list.count === 0 && root.filter.length > 0
+                wrapMode: Text.Wrap
+                color: Silica.Theme.secondaryColor
+                text: qsTr("No matching countries")
+            }
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                wrapMode: Text.Wrap
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                color: Silica.Theme.secondaryColor
                 text: qsTr("Speed limit and speed camera data (c) OpenStreetMap contributors, ODbL. Downloaded packs work offline.")
             }
+            Item { width: 1; height: Silica.Theme.paddingLarge }
         }
     }
 }

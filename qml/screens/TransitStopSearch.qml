@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
@@ -33,79 +34,81 @@ Item {
         Qt.inputMethod.hide()
         TransitBoard.searchStops(submitted)
     }
-    Rectangle { anchors.fill: parent; color: M.surface; MouseArea { anchors.fill: parent } }
-    Item {
-        id: header
-        y: M.topInset
-        width: parent.width; height: 56*M.dp
-        RoundIconButton {
-            id: back
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            iconName: "arrow_back"
-            onClicked: root.closed()
-        }
-        MText {
-            anchors.left: back.right; anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            variant: "title"; text: qsTr("Public transport stops")
-        }
+    Rectangle {
+        anchors.fill: parent
+        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
+        MouseArea { anchors.fill: parent }
     }
-    Column {
-        id: controls
-        anchors.top: header.bottom
-        anchors.left: parent.left; anchors.right: parent.right
-        anchors.margins: M.spacingM
-        spacing: M.spacingS
-        Rectangle {
-            width: parent.width; height: 48*M.dp
-            radius: 6*M.dp
-            color: M.surface
-            border.color: M.outline
-            TextInput {
+    Silica.SilicaListView {
+        id: results
+        anchors.fill: parent
+        clip: true
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.DragAndOvershootBounds
+        Silica.VerticalScrollDecorator {}
+        header: Column {
+            width: results.width
+            spacing: Silica.Theme.paddingSmall
+            Item {
+                width: parent.width
+                height: heading.height
+                Silica.PageHeader { id: heading; title: qsTr("Public transport stops") }
+                RoundIconButton {
+                    anchors.left: parent.left
+                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "arrow_back"
+                    bg: "transparent"
+                    iconColor: Silica.Theme.primaryColor
+                    elevation: 0
+                    onClicked: root.closed()
+                }
+            }
+            Silica.TextField {
                 id: field
-                anchors.fill: parent; anchors.margins: M.spacingS
-                verticalAlignment: TextInput.AlignVCenter
-                font.family: M.fontFamily; font.pixelSize: M.sizeBody
-                color: M.ink; clip: true; maximumLength: 120
+                width: parent.width
+                label: qsTr("Station or stop name")
+                placeholderText: qsTr("Station or stop name")
                 inputMethodHints: Qt.ImhNoPredictiveText
-                onAccepted: root.submit()
+                maximumLength: 120
+                Silica.EnterKey.enabled: !TransitBoard.searchBusy && text.trim().length >= 2
+                Silica.EnterKey.onClicked: root.submit()
             }
-            MText {
-                anchors.left: field.left; anchors.verticalCenter: parent.verticalCenter
-                visible: !field.text.length && !field.activeFocus
-                color: M.inkMuted; text: qsTr("Station or stop name")
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Search")
+                enabled: !TransitBoard.searchBusy && field.text.trim().length >= 2
+                onClicked: root.submit()
             }
-        }
-        PrimaryButton {
-            text: qsTr("Search")
-            enabled: !TransitBoard.searchBusy && field.text.trim().length >= 2
-            onClicked: root.submit()
-        }
-        Row {
-            spacing: M.spacingS
-            Chip {
-                label: qsTr("Favourites"); filled: root.tab==="favourites"
-                onClicked: root.tab="favourites"
+            Silica.ComboBox {
+                width: parent.width
+                label: qsTr("Public transport stops")
+                currentIndex: root.tab === "favourites" ? 0 : root.tab === "search" ? 1 : 2
+                menu: Silica.ContextMenu {
+                    Silica.MenuItem { text: qsTr("Favourites"); onClicked: root.tab = "favourites" }
+                    Silica.MenuItem { text: qsTr("Search"); onClicked: root.tab = "search" }
+                    Silica.MenuItem {
+                        text: qsTr("Nearby")
+                        onClicked: {
+                            root.tab = "nearby"
+                            if (!root.nearbyRequested) root.findNearby()
+                        }
+                    }
+                }
             }
-            Chip {
-                label: qsTr("Search"); filled: root.tab==="search"
-                onClicked: root.tab="search"
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.tab === "nearby"
+                text: qsTr("Find nearby stops")
+                enabled: root.gpsAvailable && !TransitBoard.nearbyBusy
+                onClicked: root.findNearby()
             }
-            Chip {
-                label: qsTr("Nearby"); filled: root.tab==="nearby"
-                onClicked: { root.tab="nearby"; if (!root.nearbyRequested) root.findNearby() }
-            }
-        }
-        TextButton {
-            visible:root.tab==="nearby"
-            text:qsTr("Find nearby stops")
-            enabled:root.gpsAvailable && !TransitBoard.nearbyBusy
-            onClicked:root.findNearby()
-        }
-        MText {
-            width: parent.width; wrapMode: Text.WordWrap
-            color: M.inkMuted
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                wrapMode: Text.Wrap
+                color: Silica.Theme.secondaryColor
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
             text: root.tab==="nearby" ? (!root.gpsAvailable ? qsTr("Waiting for GPS. You can still search by name.") :
                 TransitBoard.nearbyBusy ? qsTr("Finding nearby stops…") :
                 TransitBoard.nearbyError.length ? TransitBoard.nearbyError :
@@ -115,21 +118,53 @@ Item {
                 !root.submitted.length ? qsTr("Find a station or stop to view its timetable.") :
                 TransitBoard.searchError.length ? TransitBoard.searchError :
                 qsTr("%1 stops found").arg(TransitBoard.searchResults.length)
+            }
+            Item { width: 1; height: Silica.Theme.paddingMedium }
         }
-    }
-    ListView {
-        anchors.top: controls.bottom; anchors.topMargin: M.spacingS
-        anchors.left: parent.left; anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        clip: true; boundsBehavior: Flickable.StopAtBounds
-        model: root.tab==='nearby' ? (root.nearbyRequested ? TransitBoard.nearbyStops : []) : root.tab==='favourites' ? TransitBoard.favouriteStops : (root.submitted.length && !TransitBoard.searchBusy ? TransitBoard.searchResults : [])
-        delegate: ListRow {
-            width: ListView.view.width
-            title: modelData.name
-            subtitle: [root.distanceLabel(modelData),modelData.locality || "", (modelData.modes || []).map(function(mode) { return Fmt.transitLabel(mode) }).join(" · ")].filter(function(s) { return s.length > 0 }).join(" · ")
-            iconName: Fmt.transitIcon((modelData.modes || [])[0] || "")
-            showChevron: true
-            onClicked: root.stopChosen(modelData)
+        model: root.tab === "nearby" ? (root.nearbyRequested ? TransitBoard.nearbyStops : []) :
+               root.tab === "favourites" ? TransitBoard.favouriteStops :
+               (root.submitted.length && !TransitBoard.searchBusy ? TransitBoard.searchResults : [])
+        delegate: Silica.BackgroundItem {
+            id: stopRow
+            width: results.width
+            height: Math.max(Silica.Theme.itemSizeMedium, labels.height + 2*Silica.Theme.paddingMedium)
+            onClicked: {
+                field.focus = false
+                Qt.inputMethod.hide()
+                root.stopChosen(modelData)
+            }
+            Icon {
+                id: modeIcon
+                anchors.left: parent.left
+                anchors.leftMargin: Silica.Theme.horizontalPageMargin
+                anchors.verticalCenter: parent.verticalCenter
+                size: Silica.Theme.iconSizeMedium
+                color: Silica.Theme.secondaryHighlightColor
+                name: Fmt.transitIcon((modelData.modes || [])[0] || "")
+            }
+            Column {
+                id: labels
+                anchors.left: modeIcon.right
+                anchors.leftMargin: Silica.Theme.paddingMedium
+                anchors.right: parent.right
+                anchors.rightMargin: Silica.Theme.horizontalPageMargin
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Silica.Theme.paddingSmall
+                Silica.Label {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: modelData.name || ""
+                    color: stopRow.highlighted ? Silica.Theme.highlightColor : Silica.Theme.primaryColor
+                }
+                Silica.Label {
+                    width: parent.width
+                    visible: text.length > 0
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    color: Silica.Theme.secondaryHighlightColor
+                    text: [root.distanceLabel(modelData), modelData.locality || "", (modelData.modes || []).map(function(mode) { return Fmt.transitLabel(mode) }).join(" · ")].filter(function(s) { return s.length > 0 }).join(" · ")
+                }
+            }
         }
     }
 }

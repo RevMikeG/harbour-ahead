@@ -38,66 +38,90 @@ Item {
         }
         root.closed()
     }
-    Rectangle { anchors.fill:parent; color:M.surface; MouseArea { anchors.fill:parent } }
-    Item {
-        id:header
-        y:M.topInset; width:parent.width; height:56*M.dp
-        RoundIconButton {
-            id:back
-            anchors.left:parent.left; anchors.verticalCenter:parent.verticalCenter
-            iconName:"arrow_back"; onClicked:root.closed()
-        }
-        MText {
-            anchors.left:back.right; anchors.right:parent.right
-            anchors.verticalCenter:parent.verticalCenter
-            variant:"title"; text:qsTr("Journey time")
-        }
+    Rectangle {
+        anchors.fill: parent
+        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
+        MouseArea { anchors.fill: parent }
     }
-    Flickable {
-        anchors.top:header.bottom; anchors.bottom:footer.top
-        anchors.left:parent.left; anchors.right:parent.right
-        contentWidth:width; contentHeight:options.height; clip:true
-        boundsBehavior:Flickable.StopAtBounds
+    Silica.SilicaFlickable {
+        id: flick
+        anchors.fill: parent
+        clip: true
+        contentHeight: options.height + Silica.Theme.paddingLarge
+        Silica.VerticalScrollDecorator {}
         Column {
-            id:options
-            width:parent.width; spacing:M.spacingS
-            Repeater {
-                model:[qsTr("Leave now"),qsTr("Depart at"),qsTr("Arrive by")]
-                delegate:ListRow {
-                    width:options.width
-                    title:modelData
-                    iconName:root.timing===index ? "check" : ""
-                    onClicked:{ root.timing=index; root.errorText="" }
+            id: options
+            width: flick.width
+            spacing: Silica.Theme.paddingSmall
+            Item {
+                width: parent.width
+                height: heading.height
+                Silica.PageHeader { id: heading; title: qsTr("Journey time") }
+                RoundIconButton {
+                    anchors.left: parent.left
+                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "arrow_back"
+                    bg: "transparent"
+                    iconColor: Silica.Theme.primaryColor
+                    elevation: 0
+                    onClicked: root.closed()
                 }
             }
-            ListRow {
-                width:parent.width; visible:root.timing!==0
-                title:qsTr("Date"); subtitle:Qt.formatDate(root.chosen,Qt.DefaultLocaleLongDate)
-                showChevron:true; onClicked:root.pickDate()
+            Silica.ComboBox {
+                width: parent.width
+                label: qsTr("Journey time")
+                currentIndex: root.timing
+                menu: Silica.ContextMenu {
+                    Silica.MenuItem { text: qsTr("Leave now"); onClicked: { root.timing = 0; root.errorText = "" } }
+                    Silica.MenuItem { text: qsTr("Depart at"); onClicked: { root.timing = 1; root.errorText = "" } }
+                    Silica.MenuItem { text: qsTr("Arrive by"); onClicked: { root.timing = 2; root.errorText = "" } }
+                }
             }
-            ListRow {
-                width:parent.width; visible:root.timing!==0
-                title:qsTr("Time"); subtitle:Qt.formatTime(root.chosen,"HH:mm")
-                showChevron:true; onClicked:root.pickTime()
+            Repeater {
+                model: [qsTr("Date"), qsTr("Time")]
+                delegate: Silica.BackgroundItem {
+                    width: options.width
+                    visible: root.timing !== 0
+                    height: visible ? Math.max(Silica.Theme.itemSizeMedium, valueLabels.height + 2*Silica.Theme.paddingMedium) : 0
+                    onClicked: if (index === 0) root.pickDate(); else root.pickTime()
+                    Column {
+                        id: valueLabels
+                        x: Silica.Theme.horizontalPageMargin
+                        width: parent.width - 2*x
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Silica.Theme.paddingSmall
+                        Silica.Label { width: parent.width; text: modelData }
+                        Silica.Label {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            color: Silica.Theme.secondaryHighlightColor
+                            text: index === 0 ? Qt.formatDate(root.chosen, Qt.DefaultLocaleLongDate) : Qt.formatTime(root.chosen, "HH:mm")
+                        }
+                    }
+                }
             }
-            MText {
-                x:M.spacingM; width:parent.width-2*M.spacingM
-                visible:root.timing!==0; color:M.inkMuted; wrapMode:Text.WordWrap
-                text:qsTr("Times are entered in your device's local time zone.")
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                visible: root.timing !== 0
+                color: Silica.Theme.secondaryColor
+                wrapMode: Text.Wrap
+                text: qsTr("Times are entered in your device's local time zone.")
             }
-            MText {
-                x:M.spacingM; width:parent.width-2*M.spacingM
-                visible:root.errorText.length>0; color:M.bad; wrapMode:Text.WordWrap
-                text:root.errorText
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                visible: root.errorText.length > 0
+                color: Silica.Theme.highlightColor
+                wrapMode: Text.Wrap
+                text: root.errorText
             }
-        }
-    }
-    Item {
-        id:footer
-        anchors.bottom:parent.bottom; width:parent.width; height:72*M.dp
-        PrimaryButton {
-            anchors.centerIn:parent; text:qsTr("Apply and recalculate")
-            onClicked:root.apply()
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Apply and recalculate")
+                onClicked: root.apply()
+            }
         }
     }
 }

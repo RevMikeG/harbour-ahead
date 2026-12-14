@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 
@@ -37,78 +38,79 @@ Item {
         TripPlanner.setTransitModes(modes)
         root.closed()
     }
-    Rectangle { anchors.fill: parent; color: M.surface; MouseArea { anchors.fill: parent } }
-    Item {
-        id: header
-        y: M.topInset; width: parent.width; height: 56*M.dp
-        RoundIconButton {
-            id: back
-            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-            iconName:"arrow_back"; onClicked:root.closed()
-        }
-        MText {
-            anchors.left: back.right; anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            variant:"title"; text:qsTr("Transport modes")
-        }
+    Rectangle {
+        anchors.fill: parent
+        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
+        MouseArea { anchors.fill: parent }
     }
-    Flickable {
-        anchors.top: header.bottom; anchors.bottom: footer.top
-        anchors.left: parent.left; anchors.right: parent.right
-        clip:true; contentWidth:width; contentHeight: options.height
-        boundsBehavior:Flickable.StopAtBounds
+    Silica.SilicaFlickable {
+        id: flick
+        anchors.fill: parent
+        contentHeight: options.height + Silica.Theme.paddingLarge
+        clip: true
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.DragAndOvershootBounds
+        Silica.VerticalScrollDecorator {}
+        Silica.PullDownMenu {
+            flickable: flick
+            Silica.MenuItem {
+                text: qsTr("Select all")
+                onClicked: root.chosen = root.groups.map(function(g,i){return i})
+            }
+        }
         Column {
             id: options
-            width: parent.width; spacing:M.spacingS
-            MText {
-                x:M.spacingM; width:parent.width-2*M.spacingM; wrapMode:Text.WordWrap
-                color:M.inkMuted; text:qsTr("Choose the transport modes to include when planning your journey. Walking connections remain available.")
-            }
-            Repeater {
-                model:root.groups
-                delegate:Item {
-                    width:options.width; height:56*M.dp
-                    Icon {
-                        id: modeIcon
-                        x:M.spacingM; anchors.verticalCenter:parent.verticalCenter
-                        name:modelData.icon; size:24*M.dp; color:M.inkMuted
-                    }
-                    MText {
-                        anchors.left:modeIcon.right; anchors.leftMargin:M.spacingM
-                        anchors.right:modeSwitch.left; anchors.rightMargin:M.spacingS
-                        anchors.verticalCenter:parent.verticalCenter
-                        wrapMode:Text.WordWrap; text:modelData.name
-                    }
-                    SwitchM {
-                        id:modeSwitch
-                        anchors.right:parent.right; anchors.rightMargin:M.spacingM
-                        anchors.verticalCenter:parent.verticalCenter
-                        checked:root.chosen.indexOf(index)>=0
-                        onToggled: { root.toggle(index); checked=Qt.binding(function(){return root.chosen.indexOf(index)>=0}) }
-                    }
-                    Divider { anchors.bottom:parent.bottom; width:parent.width }
+            width: flick.width
+            spacing: Silica.Theme.paddingSmall
+            Item {
+                width: parent.width
+                height: heading.height
+                Silica.PageHeader { id: heading; title: qsTr("Transport modes") }
+                RoundIconButton {
+                    anchors.left: parent.left
+                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "arrow_back"
+                    bg: "transparent"
+                    iconColor: Silica.Theme.primaryColor
+                    elevation: 0
+                    onClicked: root.closed()
                 }
             }
-            TextButton {
-                anchors.horizontalCenter:parent.horizontalCenter
-                text:qsTr("Select all")
-                onClicked:root.chosen=root.groups.map(function(g,i){return i})
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                wrapMode: Text.Wrap
+                color: Silica.Theme.secondaryColor
+                text: qsTr("Choose the transport modes to include when planning your journey. Walking connections remain available.")
             }
-        }
-    }
-    Column {
-        id:footer
-        anchors.bottom:parent.bottom; anchors.left:parent.left; anchors.right:parent.right
-        anchors.margins:M.spacingM; spacing:M.spacingS
-        MText {
-            width:parent.width; horizontalAlignment:Text.AlignHCenter; wrapMode:Text.WordWrap
-            visible:!root.chosen.length; color:M.inkMuted
-            text:qsTr("Select at least one transport mode.")
-        }
-        PrimaryButton {
-            anchors.horizontalCenter:parent.horizontalCenter
-            text:qsTr("Apply and recalculate"); enabled:root.chosen.length>0
-            onClicked:root.apply()
+            Repeater {
+                model: root.groups
+                delegate: Silica.TextSwitch {
+                    width: options.width
+                    text: modelData.name
+                    checked: root.chosen.indexOf(index) >= 0
+                    onClicked: {
+                        root.toggle(index)
+                        checked = Qt.binding(function() { return root.chosen.indexOf(index) >= 0 })
+                    }
+                }
+            }
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                visible: !root.chosen.length
+                color: Silica.Theme.secondaryColor
+                text: qsTr("Select at least one transport mode.")
+            }
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Apply and recalculate")
+                enabled: root.chosen.length > 0
+                onClicked: root.apply()
+            }
         }
     }
 }

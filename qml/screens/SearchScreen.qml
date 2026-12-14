@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
@@ -104,198 +105,160 @@ Item {
         return "search"
     }
 
-    Rectangle { anchors.fill: parent; color: M.bg }
-
-    // About 1 cm of breathing room above the search field.
-    readonly property real topGap: M.topInset
+    // This screen still participates in the map's selection stack. Native
+    // controls are used here without changing its selection callbacks.
+    Rectangle { anchors.fill: parent; color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"; MouseArea { anchors.fill: parent } }
 
     Column {
         anchors.fill: parent
-
-        Item { width: 1; height: root.topGap }
-
         Item {
+            id: heading
             width: parent.width
-            height: 56 * M.dp
-            SearchPill {
-                id: pill
+            height: header.height
+            Silica.PageHeader { id: header; title: qsTr("Search") }
+            RoundIconButton {
                 anchors.left: parent.left
-                anchors.right: parent.right
+                anchors.leftMargin: Silica.Theme.horizontalPageMargin
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: M.spacingM
-                anchors.rightMargin: M.spacingM
-                editable: true
-                showBack: true
-                text: SearchController.query
-                onTextChanged: SearchController.query = text
-                onSubmitted: SearchController.submit()
-                onBackClicked: root.closed()
-                onCleared: SearchController.query = ""
-                Component.onCompleted: text = SearchController.query
+                iconName: "arrow_back"
+                elevation: 0
+                onClicked: root.closed()
             }
         }
-
-        Item {
-            id: countryRow
+        Silica.TextField {
+            id: pill
             width: parent.width
-            height: 48 * M.dp
-            MText {
-                anchors.left: parent.left
-                anchors.leftMargin: M.spacingM
-                anchors.right: arrow.left
-                anchors.rightMargin: M.spacingS
-                anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("Search in: %1").arg(root.scopeLabel())
-                elide: Text.ElideRight
-                color: M.primary
-            }
-            Icon {
-                id: arrow
-                anchors.right: parent.right
-                anchors.rightMargin: M.spacingM
-                anchors.verticalCenter: parent.verticalCenter
-                name: "expand_more"
-                size: 24 * M.dp
-                color: M.primary
-            }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: { pill.focus = false; Qt.inputMethod.hide(); root.choosingCountry = true }
-            }
-        }
-
-        ListRow {
-            id: mapSelectionRow
-            width: parent.width
-            visible: root.allowMapSelection
-            height: visible ? 52 * M.dp : 0
-            iconName: "place"
-            title: qsTr("Select on map")
-            onClicked: {
-                pill.focus = false
+            label: qsTr("Search")
+            placeholderText: qsTr("Search")
+            text: SearchController.query
+            onTextChanged: if (SearchController.query !== text) SearchController.query = text
+            Silica.EnterKey.onClicked: {
+                SearchController.submit()
+                focus = false
                 Qt.inputMethod.hide()
-                root.mapSelectionRequested()
             }
         }
 
-        ListRow {
-            id: chargingRow
-            width: parent.width
-            visible: root.allowCharging
-            height: visible ? 52 * M.dp : 0
-            iconName: "place"
-            title: qsTr("EV charging stations")
-            showChevron: true
-            onClicked: {
-                pill.focus = false
-                Qt.inputMethod.hide()
-                root.chargingRequested()
-            }
-        }
-
-        MText {
-            id: errorLabel
-            visible: SearchController.query.length > 0 && SearchController.error.length > 0
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: M.spacingM
-            text: SearchController.error
-            color: M.bad
-            wrapMode: Text.WordWrap
-        }
-
-        Item {
-            id: searchStatus
-            width: parent.width
-            height: visible ? 44 * M.dp : 0
-            visible: SearchController.query.trim().length >= 3
-                     && SearchController.results.length === 0
-                     && SearchController.error.length === 0
-                     && !SearchController.busy
-                     && SearchController.countryScope !== "all"
-            TextButton {
-                anchors.centerIn: parent
-                text: qsTr("Search worldwide")
-                onClicked: {
-                    SearchController.countryScope = "all"
-                    SearchController.submit()
-                }
-            }
-        }
-
-        ListView {
+        Silica.SilicaListView {
             id: list
             width: parent.width
-            height: Math.max(0, parent.height - 56 * M.dp - countryRow.height - mapSelectionRow.height - chargingRow.height - searchStatus.height - root.topGap - (errorLabel.visible ? errorLabel.height : 0))
+            height: Math.max(0, root.height - heading.height - pill.height)
             clip: true
+            Silica.VerticalScrollDecorator {}
+            Silica.PullDownMenu {
+                Silica.MenuItem {
+                    visible: root.allowMapSelection
+                    text: qsTr("Select on map")
+                    onClicked: {
+                        pill.focus = false
+                        Qt.inputMethod.hide()
+                        root.mapSelectionRequested()
+                    }
+                }
+                Silica.MenuItem {
+                    visible: root.allowCharging
+                    text: qsTr("EV charging stations")
+                    onClicked: {
+                        pill.focus = false
+                        Qt.inputMethod.hide()
+                        root.chargingRequested()
+                    }
+                }
+            }
+            header: Column {
+                width: list.width
+                Silica.ComboBox {
+                    width: parent.width
+                    label: qsTr("Search country")
+                    value: root.scopeLabel()
+                    menu: Silica.ContextMenu {
+                        Repeater {
+                            model: [{code: "auto", name: qsTr("Automatic (current country)")},
+                                    {code: "all", name: qsTr("Worldwide")}].concat(root.countries)
+                            delegate: Silica.MenuItem {
+                                text: modelData.name
+                                onClicked: {
+                                    pill.focus = false
+                                    Qt.inputMethod.hide()
+                                    SearchController.countryScope = modelData.code
+                                }
+                            }
+                        }
+                    }
+                }
+                Silica.Label {
+                    x: Silica.Theme.horizontalPageMargin
+                    width: parent.width - 2*x
+                    visible: SearchController.query.length > 0 && SearchController.error.length > 0
+                    height: visible ? implicitHeight : 0
+                    text: SearchController.error
+                    wrapMode: Text.WordWrap
+                    color: Silica.Theme.secondaryHighlightColor
+                }
+                Silica.Button {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: SearchController.query.trim().length >= 3
+                         && SearchController.results.length === 0
+                         && SearchController.error.length === 0
+                         && !SearchController.busy
+                         && SearchController.countryScope !== "all"
+                    height: visible ? implicitHeight : 0
+                    text: qsTr("Search worldwide")
+                    onClicked: {
+                        SearchController.countryScope = "all"
+                        SearchController.submit()
+                    }
+                }
+            }
             model: SearchController.query.length === 0
                    ? root.destinationRows(AppSettings.home, AppSettings.work, AppSettings.savedPlaces, AppSettings.recents, root.showSavedPlaces)
                    : SearchController.results.map(function(p) {
                        return {place: p, title: p.title, subtitle: p.address || "",
                                icon: root.resultIcon(p.resultType), group: ""}
                    })
-            // Keep the headings inside the scrollable list, including on small screens.
             delegate: Column {
                 width: list.width
-                MText {
-                    width: parent.width - 2 * M.spacingM
-                    x: M.spacingM
-                    height: visible ? implicitHeight + M.spacingS : 0
+                Silica.SectionHeader {
+                    width: parent.width
                     visible: modelData.group.length > 0 && (index === 0 || list.model[index - 1].group !== modelData.group)
+                    height: visible ? implicitHeight : 0
                     text: modelData.group
-                    variant: "caption"
-                    color: M.inkMuted
-                    verticalAlignment: Text.AlignVCenter
                 }
-                ListRow {
+                Silica.BackgroundItem {
+                    id: row
                     width: parent.width
-                    iconName: modelData.icon
-                    iconBg: M.surfaceVariant
-                    title: modelData.title
-                    subtitle: modelData.subtitle
-                    trailingText: modelData.place.distance !== undefined && modelData.place.distance >= 0 ? Fmt.distance(modelData.place.distance, AppSettings.units) : ""
-                    onClicked: root.placeChosen(modelData.place)
-                }
-            }
-        }
-    }
-    Rectangle {
-        anchors.fill: parent
-        z: 20
-        color: M.bg
-        visible: root.choosingCountry
-        Column {
-            anchors.fill: parent
-            Item { width: 1; height: root.topGap }
-            TextButton {
-                text: qsTr("Back")
-                onClicked: root.choosingCountry = false
-            }
-            MText {
-                x: M.spacingM
-                text: qsTr("Search country")
-                variant: "subtitle"
-            }
-            ListView {
-                width: parent.width
-                height: Math.max(0, parent.height - y)
-                clip: true
-                model: [
-                    {code: "auto", name: qsTr("Automatic (current country)")},
-                    {code: "all", name: qsTr("Worldwide")}
-                ].concat(root.countries)
-                delegate: ListRow {
-                    width: parent.width
-                    title: modelData.name
-                    iconName: "place"
-                    trailingText: SearchController.countryScope === modelData.code ? "✓" : ""
+                    height: Math.max(Silica.Theme.itemSizeMedium, labels.height + 2*Silica.Theme.paddingMedium)
                     onClicked: {
-                        SearchController.countryScope = modelData.code
-                        root.choosingCountry = false
+                        pill.focus = false
+                        Qt.inputMethod.hide()
+                        root.placeChosen(modelData.place)
+                    }
+                    Column {
+                        id: labels
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.margins: Silica.Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Silica.Theme.paddingSmall
+                        Silica.Label {
+                            width: parent.width
+                            text: modelData.title
+                            wrapMode: Text.WordWrap
+                            color: row.highlighted ? Silica.Theme.highlightColor : Silica.Theme.primaryColor
+                        }
+                        Silica.Label {
+                            width: parent.width
+                            visible: text.length > 0
+                            height: visible ? implicitHeight : 0
+                            font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                            wrapMode: Text.WordWrap
+                            color: row.highlighted ? Silica.Theme.secondaryHighlightColor : Silica.Theme.secondaryColor
+                            text: modelData.subtitle + (modelData.place.distance !== undefined && modelData.place.distance >= 0
+                                  ? (modelData.subtitle.length ? " · " : "") + Fmt.distance(modelData.place.distance, AppSettings.units) : "")
+                        }
                     }
                 }
             }
         }
     }
-
 }

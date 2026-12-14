@@ -50,6 +50,9 @@ Silica.Page {
         clip: true
         contentHeight: content.height + Silica.Theme.paddingLarge
         Silica.VerticalScrollDecorator {}
+        Silica.PullDownMenu {
+            Silica.MenuItem { text: qsTr("About Ahead"); onClicked: root.aboutRequested() }
+        }
 
         Column {
             id: content
@@ -678,18 +681,6 @@ Silica.Page {
                 }
             }
 
-            SettingsSection {
-                width: parent.width
-                sectionTitle: qsTr("About Ahead")
-                iconName: "info"
-                expanded: root.openSection === "about"
-                onToggleRequested: root.toggleSection("about", sectionItem)
-                Silica.Button {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: qsTr("About Ahead")
-                    onClicked: root.aboutRequested()
-                }
-            }
         }
     }
 }

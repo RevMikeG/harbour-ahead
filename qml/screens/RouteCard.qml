@@ -5,7 +5,7 @@ import "../components"
 import "../theme/Fmt.js" as Fmt
 
 // Car / walk / bike summary card: big duration, traffic delay in orange, distance + arrival.
-Rectangle {
+Item {
     id: root
     property var itinerary: ({})
     property bool selected: false
@@ -14,17 +14,7 @@ Rectangle {
 
     width: parent ? parent.width : 320
     height: row.height + Silica.Theme.paddingMedium * 2
-    radius: 0
-    color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
 
-    Rectangle {
-        anchors.fill: parent
-        radius: root.radius
-        color: "transparent"
-        border.width: root.selected ? 2 * M.dp : 0
-        border.color: Silica.Theme.highlightColor
-        z: 5
-    }
 
     Row {
         id: row
@@ -55,6 +45,7 @@ Rectangle {
                     id: durationText
                     width: Math.min(implicitWidth, parent.width)
                     font.pixelSize: Silica.Theme.fontSizeLarge
+                    color: root.selected ? Silica.Theme.highlightColor : Silica.Theme.primaryColor
                     text: Fmt.duration(root.itinerary.duration)
                 }
                 Silica.Label {
@@ -78,19 +69,17 @@ Rectangle {
             }
         }
 
-        RoundIconButton {
+        Silica.Button {
             id: goButton
-            iconName: "navigation"
-            bg: Silica.Theme.highlightBackgroundColor
-            iconColor: Silica.Theme.primaryColor
-            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(parent.width * 0.4, implicitWidth)
+            text: qsTr("Details")
             onClicked: root.goClicked()
         }
     }
 
-    Ripple {
+    Silica.BackgroundItem {
+        anchors.fill: parent
         z: 1
-        rippleColor: Qt.rgba(0, 0, 0, 0.05)
         onClicked: root.clicked()
     }
 }

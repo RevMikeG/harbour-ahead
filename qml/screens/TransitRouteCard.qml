@@ -4,7 +4,7 @@ import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
 
-Rectangle {
+Item {
     id: root
     property var itinerary: ({})
     property bool selected: false
@@ -14,17 +14,7 @@ Rectangle {
 
     width: parent ? parent.width : 320
     height: col.height + Silica.Theme.paddingMedium * 2
-    radius: 0
-    color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
 
-    Rectangle {
-        anchors.fill: parent
-        radius: root.radius
-        color: "transparent"
-        border.width: root.selected ? 2 * M.dp : 0
-        border.color: Silica.Theme.highlightColor
-        z: 5
-    }
 
     Column {
         id: col
@@ -45,6 +35,7 @@ Rectangle {
                     wrapMode: Text.Wrap
                     elide: Text.ElideNone
                     font.pixelSize: Silica.Theme.fontSizeLarge
+                    color: root.selected ? Silica.Theme.highlightColor : Silica.Theme.primaryColor
                     text: (root.itinerary.departureText || "") + "  →  " + (root.itinerary.arrivalText || "")
                 }
                 Silica.Label {
@@ -66,11 +57,10 @@ Rectangle {
                           + (root.itinerary.walkDuration > 0 ? (" · " + Fmt.duration(root.itinerary.walkDuration) + " " + qsTr("walk")) : "")
                 }
             }
-            RoundIconButton {
+            Silica.Button {
                 id: goButton
-                iconName: "navigation"
-                bg: Silica.Theme.highlightBackgroundColor
-                iconColor: Silica.Theme.primaryColor
+                width: Math.min(parent.width * 0.4, implicitWidth)
+                text: qsTr("Details")
                 onClicked: root.goClicked()
             }
         }
@@ -106,9 +96,9 @@ Rectangle {
         }
     }
 
-    Ripple {
+    Silica.BackgroundItem {
+        anchors.fill: parent
         z: 1
-        rippleColor: Qt.rgba(0, 0, 0, 0.05)
         onClicked: root.clicked()
     }
 }

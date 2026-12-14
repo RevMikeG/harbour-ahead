@@ -38,8 +38,10 @@ Item {
         var saved = root.routePreviewState
         root.routePreviewState = null
         root.routeMapPreview = false
-        if (restore && saved && root.planningActive && !root.navItem)
-            root.openDetails(saved)
+        if (restore && root.planningActive && !root.navItem) {
+            root.showPlanner()
+            if (saved) root.openDetails(saved)
+        }
     }
     function openRouteMapPreview() {
         var it=TripPlanner.selected
@@ -51,7 +53,7 @@ Item {
                 root.routePreviewState.expandedMap = page.expandedMap
             root.planningDetails = null
             root.returnToMapPage()
-        }
+        } else if (root.plannerPage) root.returnToMapPage()
         root.routeMapPreview=true
         mapView.setFollowMe(false,false)
         mapView.showRoutes([it],0)
@@ -97,9 +99,11 @@ Item {
         if (root.planningDetails && root.nativePageStack &&
                 root.nativePageStack.currentPage === root.planningDetails) {
             root.planningDetails = null
-            root.returnToMapPage()
+            if (root.plannerPage) root.nativePageStack.pop(root.plannerPage, Silica.PageStackAction.Immediate)
+            else root.returnToMapPage()
         }
         TripPlanner.plan()
+        if (!root.plannerPage && !root.mapSelectionCallback) root.showPlanner()
     }
 
     property var mapSelectionCallback: null
@@ -210,6 +214,11 @@ Item {
     // it with the same options and query if the user cancels.
     function returnToMapPage() {
         if (!root.nativePageStack) return
+        if (root.plannerPage) {
+            root.plannerScroll=root.plannerPage.scrollPosition
+            root.plannerPage.preserveJourney=true
+            root.plannerPage=null
+        }
         if (root.nativePageStack.currentPage !== root.parent)
             root.nativePageStack.pop(root.parent, Silica.PageStackAction.Immediate)
     }
@@ -247,7 +256,7 @@ Item {
                     !(field === "via" ? Navigator.appendDrivingStop(place) : Navigator.changeDrivingDestination(place)))
                     snackbar.show(qsTr("A reliable GPS fix and passenger confirmation when moving are required to change your journey."), "", 4000)
                 else AppSettings.addRecent(place)
-            } else root.applyPlannerPlace(field, place)
+            } else { root.applyPlannerPlace(field, place); root.showPlanner() }
         }
         var allowCharging = field !== "from" && (active || TripPlanner.selectedMode === "car")
         root.openNativeSearch({"showSavedPlaces": true, "allowMapSelection": true, "allowCharging": allowCharging}, chosen,
@@ -305,10 +314,11 @@ Item {
             TransitBoard.closeBoard()
         }
         TransitBoard.clearNearby()
-        if (root.planningActive && stack.depth>0) {
+        if (root.planningActive) {
             TransitBoard.closeBoard()
-            stack.trimTo(1)
+            stack.clear()
             root.applyPlannerPlace(field,place)
+            root.showPlanner()
         } else {
             TripPlanner.selectedMode="transit"
             if (field==="from") root.openSearchFrom(place)
@@ -493,57 +503,54 @@ Item {
         return QtPositioning.coordinate(lat, lng)
     }
 
+    property var plannerPage: null
+    property real plannerScroll: 0
+    function abandonPlanning() {
+        root.planningActive=false
+        root.plannerPage=null
+        root.planningDetails=null
+        root.closeRouteMapPreview()
+        TripPlanner.clear()
+        mapView.clearRoutes()
+        mapView.clearPins()
+        if (!root.navItem) mapView.setFollowMe(true,false)
+    }
     function startPlanning(toPlace, fromPlace) {
+        root.returnToMapPage()
         root.planningActive = true
         root.planningDetails = null
+        root.plannerScroll = 0
         TripPlanner.clearVias()
         TripPlanner.from = fromPlace || root.meAsPlace()
         TripPlanner.to = toPlace
         TripPlanner.plan()
         stack.clear()
-        var item = stack.push(Qt.resolvedUrl("screens/PlannerScreen.qml"), {})
-        if (item) {
-            item.openDetails.connect(function() {
-                root.openDetails()
-            })
-            item.closed.connect(function() {
-                root.planningActive = false
-                root.planningDetails = null
-                TripPlanner.clear()
-                stack.clear()
-                mapView.clearRoutes()
-                mapView.clearPins()
-            })
-            item.inlineMap = Qt.binding(function() { return !root.wide })
-            item.previewFrame.connect(function(x, y, w, h) {
-                var coords = TripPlanner.selected.coordinates || []
-                // Wide windows have no map window inside the list: the route
-                // is framed in the big map area beside the panel instead.
-                if (root.wide)
-                    mapView.fitInRect(coords, root.mapLeftInset, 0, root.width - root.mapLeftInset, root.height)
-                else
-                    mapView.fitInRect(coords, x, y, w, h)
-            })
-            item.editField.connect(function(field) { root.chooseJourneyPlace(field, false) })
-            item.transitTimeRequested.connect(function() {
-                if (!root.nativePageStack) return
-                var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitTimeScreen.qml"))
-                if (page) page.closed.connect(function() {
-                    if (root.nativePageStack.currentPage === page) root.nativePageStack.pop()
-                })
-            })
-            item.transitPreferencesRequested.connect(function() {
-                if (!root.nativePageStack) return
-                var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitPreferencesScreen.qml"))
-                if (page) page.closed.connect(function() {
-                    if (root.nativePageStack.currentPage === page) root.nativePageStack.pop()
-                })
-            })
-        }
+        mapView.setFollowMe(false,false)
+        root.showPlanner()
+    }
+    function showPlanner() {
+        if (!root.planningActive || !root.nativePageStack) return
+        if (root.plannerPage) return
+        var item = root.nativePageStack.push(Qt.resolvedUrl("screens/PlannerScreen.qml"), {"savedScroll":root.plannerScroll})
+        if (!item) { root.abandonPlanning(); return }
+        root.plannerPage=item
+        item.dismissed.connect(function() { if (root.plannerPage === item) root.abandonPlanning() })
+        item.openDetails.connect(function(){root.openDetails()})
+        item.mapRequested.connect(function(){root.openRouteMapPreview()})
+        item.editField.connect(function(field){root.chooseJourneyPlace(field,false)})
+        item.transitTimeRequested.connect(function(){
+            var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitTimeScreen.qml"))
+            if (page) page.closed.connect(function(){if(root.nativePageStack.currentPage===page) root.nativePageStack.pop()})
+        })
+        item.transitPreferencesRequested.connect(function(){
+            var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitPreferencesScreen.qml"))
+            if (page) page.closed.connect(function(){if(root.nativePageStack.currentPage===page) root.nativePageStack.pop()})
+        })
     }
 
     function openDetails(savedState) {
         if (!root.nativePageStack || !root.planningActive) return
+        root.showPlanner()
         var mode = TripPlanner.selectedMode
         var url = mode === "transit" ? Qt.resolvedUrl("screens/TransitDetailsScreen.qml") : Qt.resolvedUrl("screens/RouteDetailsScreen.qml")
         var item = root.nativePageStack.push(url, savedState || {})
@@ -887,7 +894,7 @@ Item {
     MapView {
         id: mapView
         anchors.fill: parent
-        freeDriveAllowed: stack.depth === 0 && !root.navItem && !root.serviceMapPreview
+        freeDriveAllowed: stack.depth === 0 && !root.navItem && !root.serviceMapPreview && !root.planningActive
         chargingMapAllowed: !root.mapSelectionCallback && !root.serviceMapPreview && (stack.depth === 0 || (stack.depth === 1 && (root.planningActive || !!root.navItem)))
         transitLayerEnabled: AppSettings.transitStopLayer
         transitMapAllowed: !root.mapSelectionCallback && !root.serviceMapPreview && !root.navItem && (stack.depth === 0 || (stack.depth === 1 && root.planningActive))
@@ -928,7 +935,7 @@ Item {
     }
 
     function updateRoutePreview() {
-        if (stack.depth === 0 || !root.planningActive || root.navItem) return
+        if (!root.planningActive || root.navItem) return
         var list = TripPlanner.results[TripPlanner.selectedMode] || []
         mapView.showRoutes(list, TripPlanner.selectedIndex)
         if (list.length > 0) {
@@ -940,8 +947,8 @@ Item {
 
     Connections {
         target: TripPlanner
-        onResultsChanged: { root.closeRouteMapPreview(); root.updateRoutePreview() }
-        onSelectionChanged: { root.closeRouteMapPreview(); root.updateRoutePreview() }
+        onResultsChanged: { if (root.routeMapPreview) root.closeRouteMapPreview(true); root.updateRoutePreview() }
+        onSelectionChanged: { if (root.routeMapPreview) root.closeRouteMapPreview(true); root.updateRoutePreview() }
     }
 
     // Layer requests are independent: do not imply that the base map or
@@ -978,7 +985,7 @@ Item {
         anchors.topMargin: M.spacingM
         anchors.rightMargin: M.spacingM
         z: 20
-        visible: stack.depth === 0 && !root.navItem && !root.serviceMapPreview
+        visible: stack.depth === 0 && !root.navItem && !root.serviceMapPreview && !root.routeMapPreview && !root.planningActive
         locating: mapView.followMe
         onLayersClicked: root.openLayers()
         onLocateClicked: mapView.locateMe()
@@ -990,7 +997,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: M.spacingM
         z: 20
-        visible: stack.depth === 0 && !mapView.freeDriving && !root.navItem && !root.serviceMapPreview
+        visible: stack.depth === 0 && !mapView.freeDriving && !root.navItem && !root.serviceMapPreview && !root.routeMapPreview && !root.planningActive
 
         RoundIconButton {
             width: 56 * M.dp; height: width

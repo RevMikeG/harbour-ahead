@@ -3,21 +3,14 @@ import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 
-Item {
+Silica.Page {
     id: root
-    width: parent ? parent.width : 360
-    height: parent ? parent.height : 400
-    property bool scrollable: false
+    property bool scrollable: true
     signal closed()
     signal searchTapped()
     signal placeTapped(var place)
     signal settingsTapped()
 
-    Rectangle {
-        anchors.fill: parent
-        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
-        MouseArea { anchors.fill: parent }
-    }
 
     Silica.SilicaFlickable {
         id: flick
@@ -38,21 +31,7 @@ Item {
             id: col
             width: flick.width
             spacing: Silica.Theme.paddingSmall
-            Item {
-                width: parent.width
-                height: heading.height
-                Silica.PageHeader { id: heading; title: qsTr("Ahead") }
-                RoundIconButton {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "arrow_back"
-                    elevation: 0
-                    bg: "transparent"
-                    iconColor: Silica.Theme.primaryColor
-                    onClicked: root.closed()
-                }
-            }
+            Silica.PageHeader { title: qsTr("Ahead") }
 
             Silica.Button {
                 anchors.horizontalCenter: parent.horizontalCenter

@@ -3,7 +3,7 @@ import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 
-Item {
+Silica.Page {
     id: root
     signal closed()
     property int timing: 0
@@ -38,11 +38,6 @@ Item {
         }
         root.closed()
     }
-    Rectangle {
-        anchors.fill: parent
-        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
-        MouseArea { anchors.fill: parent }
-    }
     Silica.SilicaFlickable {
         id: flick
         anchors.fill: parent
@@ -53,21 +48,7 @@ Item {
             id: options
             width: flick.width
             spacing: Silica.Theme.paddingSmall
-            Item {
-                width: parent.width
-                height: heading.height
-                Silica.PageHeader { id: heading; title: qsTr("Journey time") }
-                RoundIconButton {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "arrow_back"
-                    bg: "transparent"
-                    iconColor: Silica.Theme.primaryColor
-                    elevation: 0
-                    onClicked: root.closed()
-                }
-            }
+            Silica.PageHeader { title: qsTr("Journey time") }
             Silica.ComboBox {
                 width: parent.width
                 label: qsTr("Journey time")

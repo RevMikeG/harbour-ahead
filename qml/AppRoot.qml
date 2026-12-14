@@ -234,8 +234,8 @@ Item {
 
     function showChargingDetails(station) {
         if (!station || !station.ocmId) return
-        var page=stack.push(Qt.resolvedUrl("screens/ChargingStationPage.qml"), {"station": station})
-        if (page) page.closed.connect(function() { stack.pop() })
+        if (!root.nativePageStack) return
+        root.nativePageStack.push(Qt.resolvedUrl("screens/ChargingStationPage.qml"), {"station": station})
     }
 
     function openTransitSearch() {
@@ -455,12 +455,18 @@ Item {
             })
             item.editField.connect(function(field) { root.chooseJourneyPlace(field, false) })
             item.transitTimeRequested.connect(function() {
-                var page=stack.push(Qt.resolvedUrl("screens/TransitTimeScreen.qml"), {})
-                if (page) page.closed.connect(function() { stack.pop() })
+                if (!root.nativePageStack) return
+                var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitTimeScreen.qml"))
+                if (page) page.closed.connect(function() {
+                    if (root.nativePageStack.currentPage === page) root.nativePageStack.pop()
+                })
             })
             item.transitPreferencesRequested.connect(function() {
-                var page=stack.push(Qt.resolvedUrl("screens/TransitPreferencesScreen.qml"), {})
-                if (page) page.closed.connect(function() { stack.pop() })
+                if (!root.nativePageStack) return
+                var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitPreferencesScreen.qml"))
+                if (page) page.closed.connect(function() {
+                    if (root.nativePageStack.currentPage === page) root.nativePageStack.pop()
+                })
             })
         }
     }
@@ -727,18 +733,28 @@ Item {
     }
 
     function openMenu() {
-        var item = stack.push(Qt.resolvedUrl("screens/HomeSheet.qml"), {"scrollable": true})
+        if (!root.nativePageStack) return
+        var item = root.nativePageStack.push(Qt.resolvedUrl("screens/HomeSheet.qml"))
         if (item) {
-            item.closed.connect(function() { stack.pop() })
-            item.searchTapped.connect(function() { root.openSearch(false) })
-            item.placeTapped.connect(function(place) { root.openPlaceCard(place) })
+            // Search and place cards still belong to the shared map stack.
+            // Return to that stack before opening them; Settings stays native.
+            item.searchTapped.connect(function() {
+                if (root.nativePageStack.currentPage !== item) return
+                root.nativePageStack.pop()
+                root.openSearch(false)
+            })
+            item.placeTapped.connect(function(place) {
+                if (root.nativePageStack.currentPage !== item) return
+                root.nativePageStack.pop()
+                root.openPlaceCard(place)
+            })
             item.settingsTapped.connect(function() { root.openSettings() })
         }
     }
 
     function openLayers() {
-        var item = stack.push(Qt.resolvedUrl("screens/LayersSheet.qml"), {})
-        if (item) item.closed.connect(function() { stack.pop() })
+        if (root.nativePageStack)
+            root.nativePageStack.push(Qt.resolvedUrl("screens/LayersSheet.qml"))
     }
 
     function openSettings() {

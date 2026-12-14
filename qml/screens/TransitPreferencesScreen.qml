@@ -3,7 +3,7 @@ import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 
-Item {
+Silica.Page {
     id: root
     signal closed()
     property var groups: [
@@ -38,11 +38,6 @@ Item {
         TripPlanner.setTransitModes(modes)
         root.closed()
     }
-    Rectangle {
-        anchors.fill: parent
-        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
-        MouseArea { anchors.fill: parent }
-    }
     Silica.SilicaFlickable {
         id: flick
         anchors.fill: parent
@@ -62,21 +57,7 @@ Item {
             id: options
             width: flick.width
             spacing: Silica.Theme.paddingSmall
-            Item {
-                width: parent.width
-                height: heading.height
-                Silica.PageHeader { id: heading; title: qsTr("Transport modes") }
-                RoundIconButton {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "arrow_back"
-                    bg: "transparent"
-                    iconColor: Silica.Theme.primaryColor
-                    elevation: 0
-                    onClicked: root.closed()
-                }
-            }
+            Silica.PageHeader { title: qsTr("Transport modes") }
             Silica.Label {
                 x: Silica.Theme.horizontalPageMargin
                 width: parent.width - 2*x

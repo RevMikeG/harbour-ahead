@@ -1302,7 +1302,6 @@ Item {
             // The navigation screen's mute button silences the voice as well.
             if (root.navItem && root.navItem.muted)
                 return
-            VoiceClips.play(kind)
             if (AppSettings.vibration)
                 alertHaptics.vibrate()
         }

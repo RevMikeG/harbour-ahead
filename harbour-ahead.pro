@@ -31,7 +31,6 @@ SOURCES += \
     src/RoadAlerts.cpp \
     src/SignPacks.cpp \
     src/SpeedLimitStore.cpp \
-    src/VoiceClips.cpp \
     src/NavigationSpeech.cpp
 
 HEADERS += \
@@ -55,7 +54,6 @@ HEADERS += \
     src/RoadAlerts.h \
     src/SignPacks.h \
     src/SpeedLimitStore.h \
-    src/VoiceClips.h \
     src/NavigationSpeech.h
 
 DISTFILES += \

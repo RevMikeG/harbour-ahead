@@ -38,7 +38,6 @@
 #include "SignPacks.h"
 #include "TripPlanner.h"
 #include "TransitBoardController.h"
-#include "VoiceClips.h"
 #include "NavigationSpeech.h"
 
 
@@ -109,7 +108,6 @@ int main(int argc, char *argv[])
     if (fixtures)
         signPacks.setFixtureDir(SailfishApp::pathTo(QStringLiteral("fixtures")).toLocalFile());
     RoadAlerts roadAlerts(&settings, &signPacks);
-    VoiceClips voiceClips(dataDir + QStringLiteral("/voice"));
 
     const qreal shortSide = qMin(view->screen()->size().width(), view->screen()->size().height());
     const qreal dp = shortSide / 360.0;
@@ -130,7 +128,6 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("AppTools"), &tools);
     ctx->setContextProperty(QStringLiteral("SignPacks"), &signPacks);
     ctx->setContextProperty(QStringLiteral("RoadAlerts"), &roadAlerts);
-    ctx->setContextProperty(QStringLiteral("VoiceClips"), &voiceClips);
     ctx->setContextProperty(QStringLiteral("devGrabPath"), devGrab);
 
     view->engine()->addImportPath(SailfishApp::pathTo(QStringLiteral("qml")).toLocalFile());

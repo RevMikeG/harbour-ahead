@@ -10,7 +10,6 @@ Silica.Page {
     signal aboutRequested()
     property string openSection: ""
     function toggleSection(key, section) {
-        if (openSection === "voice") VoiceClips.stopRecording()
         openSection = openSection === key ? "" : key
         scrollTarget = section
         settleScroll.restart()
@@ -28,7 +27,6 @@ Silica.Page {
     }
     property string keyStatus: ""
     property bool keyOk: false
-    property string voiceError: ""
     property string privateStatus: ""
     Connections { target: TrafficIncidents; onPrivateConnectionTested: root.privateStatus = message }
 
@@ -36,12 +34,6 @@ Silica.Page {
         target: SearchController
         onKeyTested: { root.keyStatus = message; root.keyOk = ok }
     }
-    Connections {
-        target: VoiceClips
-        onError: root.voiceError = message
-        onRecordingChanged: if (VoiceClips.recording.length > 0) root.voiceError = ""
-    }
-    Component.onDestruction: VoiceClips.stopRecording()
 
 
     Silica.SilicaFlickable {
@@ -609,77 +601,6 @@ Silica.Page {
                 }
             }
 
-            SettingsSection {
-                width: parent.width
-                sectionTitle: qsTr("Voice warnings")
-                iconName: "volume_up"
-                expanded: root.openSection === "voice"
-                visible: VoiceClips.available
-                onToggleRequested: root.toggleSection("voice", sectionItem)
-                Column {
-                    width: parent.width
-                    visible: VoiceClips.available
-                    spacing: Silica.Theme.paddingMedium
-                    Silica.Label {
-                        x: Silica.Theme.horizontalPageMargin
-                        width: parent.width - 2 * x
-                        wrapMode: Text.WordWrap
-                        font.pixelSize: Silica.Theme.fontSizeExtraSmall
-                        color: Silica.Theme.secondaryColor
-                        text: qsTr("Your voice: record a short phrase for each warning. It plays when the sign is ahead, and music is turned down meanwhile.")
-                    }
-                    Repeater {
-                        model: [
-                            {"kind": "camera", "label": qsTr("Speed camera")}
-                        ]
-                        delegate: Column {
-                            id: voiceRow
-                            width: content.width
-                            spacing: Silica.Theme.paddingSmall
-                            readonly property bool has: VoiceClips.revision >= 0 && VoiceClips.has(modelData.kind)
-                            readonly property bool recording: VoiceClips.recording === modelData.kind
-                            Silica.Label {
-                                x: Silica.Theme.horizontalPageMargin
-                                width: parent.width - 2 * x
-                                text: modelData.label + " — " + (voiceRow.recording ? qsTr("Recording... tap to stop") : voiceRow.has ? qsTr("Recorded") : qsTr("Not recorded"))
-                                wrapMode: Text.WordWrap
-                            }
-                            Row {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                spacing: Silica.Theme.paddingSmall
-                                Silica.Button {
-                                    width: (content.width - 2*Silica.Theme.horizontalPageMargin - 2*Silica.Theme.paddingSmall)/3
-                                    text: voiceRow.recording ? qsTr("Stop") : qsTr("Record")
-                                    onClicked: {
-                                        if (voiceRow.recording) VoiceClips.stopRecording()
-                                        else VoiceClips.startRecording(modelData.kind)
-                                    }
-                                }
-                                Silica.Button {
-                                    width: (content.width - 2*Silica.Theme.horizontalPageMargin - 2*Silica.Theme.paddingSmall)/3
-                                    enabled: voiceRow.has && !voiceRow.recording
-                                    text: qsTr("Play")
-                                    onClicked: VoiceClips.play(modelData.kind)
-                                }
-                                Silica.Button {
-                                    width: (content.width - 2*Silica.Theme.horizontalPageMargin - 2*Silica.Theme.paddingSmall)/3
-                                    enabled: voiceRow.has && !voiceRow.recording
-                                    text: qsTr("Delete")
-                                    onClicked: VoiceClips.remove(modelData.kind)
-                                }
-                            }
-                        }
-                    }
-                    Silica.Label {
-                        x: Silica.Theme.horizontalPageMargin
-                        width: parent.width - 2 * x
-                        visible: root.voiceError.length > 0
-                        wrapMode: Text.WordWrap
-                        color: M.bad
-                        text: root.voiceError
-                    }
-                }
-            }
 
         }
     }

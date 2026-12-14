@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
@@ -21,11 +22,11 @@ Item {
     }
 
     function delayColor(delay) {
-        if (delay === undefined || delay === null || delay < 0) return M.ink
+        if (delay === undefined || delay === null || delay < 0) return Silica.Theme.primaryColor
         return Fmt.isLate(delay) ? M.bad : M.good
     }
 
-    Rectangle { anchors.fill: parent; color: M.bg }
+    Rectangle { anchors.fill: parent; color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"; MouseArea { anchors.fill: parent } }
 
     Column {
         anchors.fill: parent
@@ -34,35 +35,46 @@ Item {
 
         Item {
             width: parent.width
-            height: 108 * M.dp
+            id: summary
+            height: Math.max(108 * M.dp, summaryLabels.height + 2*Silica.Theme.paddingMedium)
             RoundIconButton {
                 anchors.left: parent.left
                 anchors.top: parent.top
-                anchors.margins: M.spacingS
+                anchors.margins: Silica.Theme.paddingMedium
                 iconName: "arrow_back"
                 elevation: 0
+                bg: "transparent"
+                iconColor: Silica.Theme.primaryColor
                 onClicked: root.closed()
             }
             Column {
+                id: summaryLabels
+                width: Math.max(0, parent.width - 2*Silica.Theme.itemSizeSmall)
                 anchors.centerIn: parent
-                spacing: 2 * M.dp
-                MText {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    variant: "title"
+                spacing: Silica.Theme.paddingSmall
+                Silica.Label {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Silica.Theme.fontSizeLarge
                     text: (root.itinerary.departureText || "") + "  →  " + (root.itinerary.arrivalText || "")
                 }
-                MText {
+                Silica.Label {
                     visible: !!root.itinerary.departureDate
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    variant: "caption"; color: M.inkMuted
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor
                     text: root.itinerary.departureDate ? Qt.formatDate(new Date(root.itinerary.departureDate+"T12:00:00"),"ddd d MMM") +
                         (root.itinerary.arrivalDate && root.itinerary.arrivalDate!==root.itinerary.departureDate ?
                         " → "+Qt.formatDate(new Date(root.itinerary.arrivalDate+"T12:00:00"),"ddd d MMM") : "") : ""
                 }
-                MText {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    variant: "body"
-                    color: M.inkMuted
+                Silica.Label {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Silica.Theme.fontSizeSmall
+                    color: Silica.Theme.secondaryColor
                     text: Fmt.duration(root.itinerary.duration) + " · "
                           + (root.itinerary.transfers === 1 ? qsTr("1 transfer") : qsTr("%1 transfers").arg(root.itinerary.transfers || 0))
                 }
@@ -70,17 +82,18 @@ Item {
         }
         Divider { width: parent.width }
 
-        Flickable {
+        Silica.SilicaFlickable {
             width: parent.width
-            height: parent.height - 108 * M.dp - 112 * M.dp - M.topInset - 1
+            height: Math.max(0, parent.height - summary.height - footer.height - M.topInset - 1)
             clip: true
-            contentHeight: timeline.height + M.spacingM
+            Silica.VerticalScrollDecorator {}
+            contentHeight: timeline.y + timeline.height + Silica.Theme.paddingLarge
 
             Column {
                 id: timeline
-                x: M.spacingM
-                y: M.spacingS
-                width: parent.width - M.spacingM * 2
+                x: Silica.Theme.horizontalPageMargin
+                y: Silica.Theme.paddingMedium
+                width: parent.width - Silica.Theme.horizontalPageMargin * 2
 
                 Repeater {
                     model: root.itinerary.legs || []
@@ -89,35 +102,35 @@ Item {
                         readonly property color routeColor: root.legColors[index] || "#687783"
                         readonly property string routeHex: root.legColors[index] || "#687783"
                         width: timeline.width
-                        spacing: M.spacingXs
+                        spacing: Silica.Theme.paddingSmall
 
                         Row {
                             width: parent.width
-                            spacing: M.spacingS
+                            spacing: Silica.Theme.paddingMedium
                             Rectangle {
                                 width: 10 * M.dp; height: 10 * M.dp; radius: 5 * M.dp
                                 color: legItem.routeColor
                                 anchors.verticalCenter: parent.verticalCenter
                             }
-                            MText {
+                            Silica.Label {
                                 text: modelData.from.timeText || ""
-                                variant: "body"
+                                font.pixelSize: Silica.Theme.fontSizeSmall
                                 color: root.delayColor(modelData.from.delay)
                                 anchors.verticalCenter: parent.verticalCenter
                             }
-                            MText {
+                            Silica.Label {
                                 text: modelData.from.name || ""
-                                variant: "body"
-                                color: M.inkMuted
-                                elide: Text.ElideRight
-                                width: parent.width - 100 * M.dp
+                                font.pixelSize: Silica.Theme.fontSizeSmall
+                                color: Silica.Theme.secondaryColor
+                                wrapMode: Text.Wrap
+                                width: Math.max(0, parent.width - 100 * M.dp)
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                         }
 
                         Row {
                             width: parent.width
-                            spacing: M.spacingS
+                            spacing: Silica.Theme.paddingMedium
                             Rectangle {
                                 width: 2 * M.dp
                                 height: Math.max(32 * M.dp, segCol.height)
@@ -126,12 +139,13 @@ Item {
                             Column {
                                 id: segCol
                                 width: parent.width - 20 * M.dp
-                                spacing: M.spacingXs
+                                spacing: Silica.Theme.paddingSmall
 
-                                Item { width: 1; height: M.spacingXs }
+                                Item { width: 1; height: Silica.Theme.paddingSmall }
 
-                                Row {
-                                    spacing: M.spacingXs
+                                Flow {
+                                    width: parent.width
+                                    spacing: Silica.Theme.paddingSmall
                                     LineBadge {
                                         visible: modelData.type === "transit"
                                         label: modelData.lineName || Fmt.transitLabel(modelData.transportMode)
@@ -139,32 +153,38 @@ Item {
                                         lineColor: legItem.routeColor
                                         textColor: Fmt.contrastingText(legItem.routeHex)
                                     }
-                                    MText {
+                                    Silica.Label {
                                         visible: modelData.type === "transit" && (modelData.headsign || "").length > 0
-                                        variant: "caption"
-                                        color: M.inkMuted
+                                        font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                                        color: Silica.Theme.secondaryColor
+                                        width: Math.min(implicitWidth, segCol.width)
+                                        wrapMode: Text.Wrap
                                         text: qsTr("→ %1").arg(modelData.headsign)
                                     }
-                                    Icon { visible: modelData.type !== "transit"; name: "directions_walk"; size: 18 * M.dp; color: M.inkMuted }
-                                    MText {
+                                    Icon { visible: modelData.type !== "transit"; name: "directions_walk"; size: 18 * M.dp; color: Silica.Theme.secondaryColor }
+                                    Silica.Label {
                                         visible: modelData.type !== "transit"
-                                        variant: "body"
-                                        color: M.inkMuted
+                                        font.pixelSize: Silica.Theme.fontSizeSmall
+                                        color: Silica.Theme.secondaryColor
                                         text: qsTr("Walk %1").arg(Fmt.duration(modelData.duration))
                                     }
                                 }
 
-                                MText {
+                                Silica.Label {
                                     visible: modelData.type === "transit" && (modelData.agency || "").length > 0
-                                    variant: "caption"
-                                    color: M.inkMuted
+                                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                                    color: Silica.Theme.secondaryColor
+                                    width: parent.width
+                                    wrapMode: Text.Wrap
                                     text: modelData.agency || ""
                                 }
 
-                                MText {
+                                Silica.Label {
                                     visible: root.itinerary.provider === "transitous" && modelData.type === "transit"
-                                    variant: "caption"
-                                    color: M.inkMuted
+                                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                                    color: Silica.Theme.secondaryColor
+                                    width: parent.width
+                                    wrapMode: Text.Wrap
                                     text: (modelData.realTime ? qsTr("Real-time at search") : qsTr("Scheduled"))
                                           + (modelData.from.platform ? " · " + qsTr("Platform %1").arg(modelData.from.platform) : "")
                                 }
@@ -186,11 +206,11 @@ Item {
                                         Icon {
                                             name: root.expandedMap[index] ? "expand_less" : "expand_more"
                                             size: 16 * M.dp
-                                            color: M.primary
+                                            color: Silica.Theme.highlightColor
                                         }
-                                        MText {
-                                            variant: "caption"
-                                            color: M.primary
+                                        Silica.Label {
+                                            font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                                            color: Silica.Theme.highlightColor
                                             text: root.expandedMap[index] ? qsTr("Hide stops") : qsTr("%1 stops").arg((modelData.stops || []).length)
                                         }
                                     }
@@ -205,9 +225,10 @@ Item {
                                     Repeater {
                                         model: modelData.stops || []
                                         delegate: Row {
-                                            spacing: M.spacingXs
-                                            MText { variant: "caption"; color: M.inkMuted; text: modelData.timeText || "" }
-                                            MText { variant: "caption"; color: M.inkMuted; text: modelData.name || "" }
+                                            width: segCol.width
+                                            spacing: Silica.Theme.paddingSmall
+                                            Silica.Label { id: stopTime; font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor; text: modelData.timeText || "" }
+                                            Silica.Label { width: Math.max(0, parent.width - stopTime.width - parent.spacing); wrapMode: Text.Wrap; font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor; text: modelData.name || "" }
                                         }
                                     }
                                 }
@@ -216,40 +237,40 @@ Item {
 
                         Row {
                             width: parent.width
-                            spacing: M.spacingS
+                            spacing: Silica.Theme.paddingMedium
                             visible: index === ((root.itinerary.legs || []).length - 1)
                             Rectangle {
                                 width: 10 * M.dp; height: 10 * M.dp; radius: 5 * M.dp
                                 color: M.bad
                                 anchors.verticalCenter: parent.verticalCenter
                             }
-                            MText {
+                            Silica.Label {
                                 text: modelData.to.timeText || ""
-                                variant: "body"
+                                font.pixelSize: Silica.Theme.fontSizeSmall
                                 color: root.delayColor(modelData.to.delay)
                                 anchors.verticalCenter: parent.verticalCenter
                             }
-                            MText {
+                            Silica.Label {
                                 text: modelData.to.name || ""
-                                variant: "body"
-                                color: M.inkMuted
-                                elide: Text.ElideRight
-                                width: parent.width - 100 * M.dp
+                                font.pixelSize: Silica.Theme.fontSizeSmall
+                                color: Silica.Theme.secondaryColor
+                                wrapMode: Text.Wrap
+                                width: Math.max(0, parent.width - 100 * M.dp)
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                         }
                     }
                 }
 
-                Item { width: 1; height: M.spacingM }
+                Item { width: 1; height: Silica.Theme.horizontalPageMargin }
 
                 Repeater {
                     model: root.itinerary.attributions || []
-                    delegate: MText {
+                    delegate: Silica.Label {
                         width: timeline.width
                         wrapMode: Text.WordWrap
-                        variant: "caption"
-                        color: M.inkMuted
+                        font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                        color: Silica.Theme.secondaryColor
                         text: modelData.text || ""
                     }
                 }
@@ -258,22 +279,23 @@ Item {
 
         Item {
             width: parent.width
-            height: 112 * M.dp
+            id: footer
+            height: footerButtons.height + 2*Silica.Theme.paddingSmall
             Column {
+                id: footerButtons
                 anchors.centerIn: parent
-                spacing: M.spacingS
-                TextButton {
+                spacing: Silica.Theme.paddingMedium
+                Silica.Button {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("View on map")
                     enabled: (root.itinerary.coordinates || []).length >= 2
                     onClicked: root.previewRequested()
                 }
-                PrimaryButton {
+                Silica.Button {
                 anchors.horizontalCenter: parent.horizontalCenter
                 readonly property bool provisional: TripPlanner.from.locationSource === "cached" || TripPlanner.to.locationSource === "cached"
                 text: root.itinerary.previewOnly ? qsTr("Preview only") : provisional ? qsTr("Waiting for GPS") : qsTr("Start navigation")
                 enabled: !provisional && !root.itinerary.previewOnly
-                iconName: "navigation"
                 onClicked: root.startNavigation()
                 }
             }

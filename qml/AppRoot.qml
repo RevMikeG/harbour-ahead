@@ -1047,26 +1047,14 @@ Item {
             onClicked: root.closePlacePreview()
         }
     }
-    Card {
+    MapPreviewBanner {
         visible: root.routeMapPreview
         z: 35
         anchors.top:parent.top; anchors.left:parent.left; anchors.right:parent.right
         anchors.margins:M.spacingM
         anchors.topMargin:M.topInset+M.spacingM
-        height:64*M.dp
-        Row {
-            anchors.fill:parent; anchors.margins:M.spacingS; spacing:M.spacingS
-            RoundIconButton {
-                anchors.verticalCenter:parent.verticalCenter
-                iconName:"arrow_back"
-                onClicked: { root.closeRouteMapPreview(true); root.updateRoutePreview() }
-            }
-            MText {
-                anchors.verticalCenter:parent.verticalCenter
-                width:parent.width-64*M.dp
-                variant:"subtitle"; text:qsTr("Route preview")
-            }
-        }
+        title: qsTr("Route preview")
+        onBackRequested: { root.closeRouteMapPreview(true); root.updateRoutePreview() }
     }
     Card {
         visible:root.routeMapPreview
@@ -1082,7 +1070,7 @@ Item {
             onClicked:root.startNavigation(false)
         }
     }
-    Card {
+    MapPreviewBanner {
         visible: root.serviceMapPreview
         z: 35
         anchors.top: parent.top
@@ -1090,23 +1078,8 @@ Item {
         anchors.right: parent.right
         anchors.margins: M.spacingM
         anchors.topMargin: M.topInset+M.spacingM
-        height: 64*M.dp
-        Row {
-            anchors.fill: parent
-            anchors.margins: M.spacingS
-            spacing: M.spacingS
-            RoundIconButton {
-                anchors.verticalCenter: parent.verticalCenter
-                iconName: "arrow_back"
-                onClicked: root.closeServiceMapPreview(true)
-            }
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width-64*M.dp
-                MText { width: parent.width; variant: "subtitle"; text: qsTr("Service route") }
-                MText { width: parent.width; variant: "caption"; text: qsTr("Return to calling points"); color: M.inkMuted }
-            }
-        }
+        title: qsTr("Service route")
+        onBackRequested: root.closeServiceMapPreview(true)
     }
     Card {
         visible: root.serviceMapPreview && !!root.serviceMapStop

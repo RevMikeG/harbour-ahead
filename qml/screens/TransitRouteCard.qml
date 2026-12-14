@@ -13,7 +13,8 @@ Item {
     signal goClicked()
 
     width: parent ? parent.width : 320
-    height: col.height + Silica.Theme.paddingMedium * 2
+    implicitHeight: col.height + Silica.Theme.paddingMedium * 2
+    height: implicitHeight
 
 
     Column {
@@ -59,7 +60,7 @@ Item {
             }
             Silica.Button {
                 id: goButton
-                width: Math.min(parent.width * 0.4, implicitWidth)
+                width: parent.width * 0.36
                 text: qsTr("Details")
                 onClicked: root.goClicked()
             }
@@ -98,7 +99,8 @@ Item {
 
     Silica.BackgroundItem {
         anchors.fill: parent
-        z: 1
+        anchors.rightMargin: goButton.width + 2*Silica.Theme.paddingMedium
+        z: 3
         onClicked: root.clicked()
     }
 }

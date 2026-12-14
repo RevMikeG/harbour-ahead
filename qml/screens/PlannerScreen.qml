@@ -87,16 +87,45 @@ Silica.Page {
                 visible: TripPlanner.from.locationSource === "cached" || TripPlanner.to.locationSource === "cached"
                 text: qsTr("Provisional route from saved location. Updating when GPS is ready.")
             }
-            Silica.ComboBox {
-                width: parent.width
-                label: qsTr("Travel mode")
-                currentIndex: ["car","transit","pedestrian","bicycle"].indexOf(TripPlanner.selectedMode)
-                menu: Silica.ContextMenu {
-                    Repeater {
-                        model: ["car","transit","pedestrian","bicycle"]
-                        delegate: Silica.MenuItem {
-                            text: Fmt.modeLabel(modelData) + ((TripPlanner.results[modelData] || []).length ? " · " + Fmt.duration(TripPlanner.results[modelData][0].duration) : "")
-                            onClicked: TripPlanner.selectedMode = modelData
+            Row {
+                id: modeRow
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                spacing: Silica.Theme.paddingSmall
+                Repeater {
+                    model: ["car","transit","pedestrian","bicycle"]
+                    delegate: Silica.BackgroundItem {
+                        id: modeButton
+                        width: (modeRow.width - 3*modeRow.spacing)/4
+                        height: Math.max(Silica.Theme.itemSizeLarge, modeContent.height + 2*Silica.Theme.paddingSmall)
+                        property bool selected: TripPlanner.selectedMode === modelData
+                        onClicked: TripPlanner.selectedMode = modelData
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Silica.Theme.paddingSmall
+                            color: Silica.Theme.highlightBackgroundColor
+                            opacity: modeButton.selected ? 0.28 : 0
+                        }
+                        Column {
+                            id: modeContent
+                            anchors.centerIn: parent
+                            width: parent.width
+                            spacing: Silica.Theme.paddingSmall
+                            Icon {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                name: Fmt.modeIcon(modelData)
+                                size: Silica.Theme.iconSizeMedium
+                                color: modeButton.selected || modeButton.highlighted ? Silica.Theme.highlightColor : Silica.Theme.primaryColor
+                            }
+                            Silica.Label {
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                                color: modeButton.selected || modeButton.highlighted ? Silica.Theme.highlightColor : Silica.Theme.secondaryColor
+                                text: TripPlanner.status[modelData] === "loading" ? qsTr("…") :
+                                      (TripPlanner.results[modelData] || []).length ? Fmt.duration(TripPlanner.results[modelData][0].duration) : Fmt.modeLabel(modelData)
+                            }
                         }
                     }
                 }
@@ -154,15 +183,25 @@ Silica.Page {
                     id: result
                     width: body.width
                     property int routeIndex: index
+                    property var routeData: modelData
                     Loader {
+                        id: routeLoader
                         width: parent.width
+                        height: item ? item.implicitHeight : 0
                         sourceComponent: TripPlanner.selectedMode === "transit" ? transitCard : roadCard
-                        onLoaded: { item.itinerary = modelData; item.selected = Qt.binding(function(){return result.routeIndex === TripPlanner.selectedIndex}) }
-                        Connections {
-                            target: parent.item
-                            ignoreUnknownSignals: true
-                            onClicked: { TripPlanner.selectedIndex = result.routeIndex; root.mapRequested() }
-                            onGoClicked: { TripPlanner.selectedIndex = result.routeIndex; root.openDetails() }
+                    }
+                    Binding { target: routeLoader.item; property: "itinerary"; value: result.routeData; when: routeLoader.status === Loader.Ready }
+                    Binding { target: routeLoader.item; property: "selected"; value: result.routeIndex === TripPlanner.selectedIndex; when: routeLoader.status === Loader.Ready }
+                    Connections {
+                        target: routeLoader.item
+                        ignoreUnknownSignals: true
+                        onClicked: {
+                            TripPlanner.selectedIndex = result.routeIndex
+                            root.mapRequested()
+                        }
+                        onGoClicked: {
+                            TripPlanner.selectedIndex = result.routeIndex
+                            root.openDetails()
                         }
                     }
                 }

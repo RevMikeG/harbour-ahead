@@ -1,8 +1,8 @@
 Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
-Version:    1.2.1
-Release:    27
+Version:    1.2.2
+Release:    1
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -54,6 +54,18 @@ via the --fixtures command-line flag. Not needed for normal use.
 # Reject stale application version metadata before compiling.
 grep -Fx '#define APP_VERSION "%{version}-%{release}"' src/AppVersion.h
 grep -Fx 'VERSION = %{version}' harbour-ahead.pro
+
+# Prevent reintroduction of removed platform backends or obsolete screens.
+for obsolete in src/VoiceClips.cpp src/VoiceClips.h src/AppTools.cpp qml/screens/ManageStopsScreen.qml qml/components/ModeTabs.qml; do
+    if [ -e "$obsolete" ]; then
+        echo "ERROR: obsolete source present: $obsolete"
+        exit 1
+    fi
+done
+if grep -Eq '^ModeTabs[[:space:]]' qml/components/qmldir; then
+    echo "ERROR: obsolete QML registration"
+    exit 1
+fi
 
 %qmake5
 
@@ -187,6 +199,13 @@ echo "PASS: application resource permissions"
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Mon Dec 14 2026 RevMikeG - 1.2.2-1
+- Prepare the next public release with native Silica pages and active cover.
+- Add multimodal planning, public transport boards and service details.
+- Retain multiple driving stops, passenger safeguards, charging and route previews.
+- Remove dormant Android recording and platform backends and obsolete QML components.
+- Preserve private mapping renderer packaging and upstream licence notices.
+
 * Sun Dec 13 2026 RevMikeG - 1.1.0-8
 - Stable 1.1.0: multiple stops, active journey editing, EV charging and collapsible Settings.
 - Preserve upstream credits in legal notices and clarify Ahead identity.

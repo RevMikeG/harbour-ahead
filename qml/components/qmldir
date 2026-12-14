@@ -6,7 +6,6 @@ RoundIconButton 1.0 RoundIconButton.qml
 Chip 1.0 Chip.qml
 SearchPill 1.0 SearchPill.qml
 BottomSheet 1.0 BottomSheet.qml
-ModeTabs 1.0 ModeTabs.qml
 ListRow 1.0 ListRow.qml
 PrimaryButton 1.0 PrimaryButton.qml
 TextButton 1.0 TextButton.qml

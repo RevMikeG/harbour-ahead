@@ -14,6 +14,7 @@ ApplicationWindow {
 
             AppRoot {
                 anchors.fill: parent
+                nativePageStack: appWindow.pageStack
             }
         }
     }

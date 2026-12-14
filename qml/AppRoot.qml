@@ -12,6 +12,7 @@ import "screens"
 Item {
     id: root
     anchors.fill: parent
+    property var nativePageStack: null
 
     // Wide windows (a tablet in landscape) lay the screens out as a left
     // panel beside the map; narrow ones (phone, or half of a split screen)
@@ -732,7 +733,6 @@ Item {
             item.searchTapped.connect(function() { root.openSearch(false) })
             item.placeTapped.connect(function(place) { root.openPlaceCard(place) })
             item.settingsTapped.connect(function() { root.openSettings() })
-            item.aboutTapped.connect(function() { root.openAbout() })
         }
     }
 
@@ -754,8 +754,8 @@ Item {
     }
 
     function openAbout() {
-        var item = stack.push(Qt.resolvedUrl("screens/AboutScreen.qml"), {})
-        if (item) item.closed.connect(function() { stack.pop() })
+        if (root.nativePageStack)
+            root.nativePageStack.push(Qt.resolvedUrl("screens/AboutScreen.qml"))
     }
 
     readonly property bool roadLookupActive: AppSettings.currentRoadPanel

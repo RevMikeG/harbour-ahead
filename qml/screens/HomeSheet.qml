@@ -15,7 +15,6 @@ Item {
     signal searchTapped()
     signal placeTapped(var place)
     signal settingsTapped()
-    signal aboutTapped()
 
     Rectangle { anchors.fill: parent; color: M.bg }
 
@@ -109,15 +108,6 @@ Item {
                 title: qsTr("Settings")
                 showChevron: true
                 onClicked: root.settingsTapped()
-            }
-            ListRow {
-                width: col.width
-                iconName: "info"
-                iconBg: M.surfaceVariant
-                title: qsTr("About Ahead")
-                showChevron: true
-                showDivider: false
-                onClicked: root.aboutTapped()
             }
 
             MText { visible: AppSettings.savedPlaces.length > 0; x: M.spacingM; text: qsTr("Saved places"); variant: "caption"; color: M.inkMuted }

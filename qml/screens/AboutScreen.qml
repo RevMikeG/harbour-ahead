@@ -1,170 +1,156 @@
 import QtQuick 2.6
-import "../theme"
-import "../components"
+import Sailfish.Silica 1.0
 
-Item {
+Page {
     id: root
-    signal closed()
+    allowedOrientations: Orientation.Portrait
 
-    Rectangle { anchors.fill: parent; color: M.bg }
-
-    Column {
+    SilicaFlickable {
         anchors.fill: parent
+        contentHeight: body.y + body.height + Theme.paddingLarge
+        VerticalScrollDecorator {}
 
-        Item { width: 1; height: M.topInset }
+        Column {
+            id: body
+            width: parent.width - 2 * Theme.horizontalPageMargin
+            x: Theme.horizontalPageMargin
+            spacing: Theme.paddingLarge
 
-        Item {
-            width: parent.width
-            height: 56 * M.dp
-            RoundIconButton {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: M.spacingM
-                iconName: "arrow_back"
-                elevation: 0
-                onClicked: root.closed()
+            PageHeader {
+                // Header aligns with the full page, not the inset body.
+                x: -Theme.horizontalPageMargin
+                width: root.width
+                title: qsTr("About Ahead")
             }
-            MText {
-                anchors.centerIn: parent
-                variant: "subtitle"
-                text: qsTr("About Ahead")
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+
+                font.pixelSize: Theme.fontSizeMedium
+                color: Theme.highlightColor
+                text: AppTools.appVersion
             }
-        }
-        Divider { width: parent.width }
 
-        Flickable {
-            width: parent.width
-            height: parent.height - 56 * M.dp - M.topInset
-            clip: true
-            contentHeight: body.y + body.height + M.spacingM
-
-            Column {
-                id: body
-                x: M.spacingM
-                y: M.spacingM
-                width: parent.width - M.spacingM * 2
-                spacing: M.spacingM
-
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    variant: "subtitle"
-                    text: AppTools.appVersion.split("-")[0]
-                }
-
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    text: qsTr("Open mapping. Flexible routing. Clear guidance.")
-                }
-
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    text: qsTr("Ahead is an independent, native navigation and multimodal journey planner for Sailfish OS, developed by RevMikeG. Always follow road signs and traffic regulations.")
-                }
-
-                MText { variant: "subtitle"; text: qsTr("Data & maps") }
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: M.inkMuted
-                    text: qsTr("HERE routing, transit, search and optional map and traffic tiles © HERE, subject to HERE's terms and privacy policy. Optional TomTom driving routing and lane guidance © TomTom, subject to TomTom's terms.")
-                }
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: M.inkMuted
-                    text: qsTr("OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors.")
-                }
-
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: M.inkMuted
-                    text: qsTr("Downloaded speed-limit and speed camera data use OpenStreetMap data © OpenStreetMap contributors, available under the Open Database License (ODbL).")
-                }
-
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: M.inkMuted
-                    text: qsTr("Charging information is supplied by Open Charge Map and its data contributors. Reported status may not reflect live availability. Check access and compatibility before travelling.")
-                }
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: M.primary
-                    font.underline: true
-                    text: "openchargemap.org"
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: Qt.openUrlExternally("https://openchargemap.org/about/terms")
-                    }
-                }
-
-                MText { variant: "subtitle"; text: qsTr("Fonts & icons") }
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: M.inkMuted
-                    text: qsTr("Navigation signage uses Fira Sans (SIL Open Font License 1.1) by Mozilla / Telefonica. Other text uses Sailfish system typography. Specialist icons use Material Icons (Apache License 2.0) by Google.")
-                }
-
-                MText { variant: "subtitle"; text: qsTr("Offline speech & rendering") }
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: M.inkMuted
-                    text: qsTr("Offline voice guidance uses PicoTTS (Apache License 2.0). Map rendering uses Mapbox GL QML 3.2.1 (LGPLv3) and QMapLibre 3.0.0+git2 (BSD-2-Clause), with additional third-party licences. The ARM64 package includes the mapping engine and its licence notices. Corresponding mapping source is available with the GitHub release.")
-                }
-
-                MText { variant: "subtitle"; text: qsTr("Credits and licences") }
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: M.inkMuted
-                    text: qsTr("Original Driver: defecador and contributors. Ahead modifications: RevMikeG and contributors. Licensed under GNU GPL v3.0 or later, without warranty.")
-                }
-
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: M.primary
-                    font.underline: true
-                    text: "github.com/RevMikeG/harbour-ahead"
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/harbour-ahead")
-                    }
-                }
-
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: M.primary
-                    font.underline: true
-                    text: qsTr("Downloads, release notes and corresponding source")
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/harbour-ahead/releases")
-                    }
-                }
-
-                MText {
-                    width: parent.width
-                    wrapMode: Text.WordWrap
-                    color: M.primary
-                    font.underline: true
-                    text: qsTr("Report a bug or suggest an improvement")
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/harbour-ahead/issues")
-                    }
-                }
-
-                Item { width: 1; height: M.spacingM }
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: qsTr("Open mapping. Flexible routing. Clear guidance.")
             }
+
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: qsTr("Ahead is an independent, native navigation and multimodal journey planner for Sailfish OS, developed by RevMikeG. Always follow road signs and traffic regulations.")
+            }
+
+            Label { font.pixelSize: Theme.fontSizeMedium; color: Theme.highlightColor; text: qsTr("Data & maps") }
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryHighlightColor
+                text: qsTr("HERE routing, transit, search and optional map and traffic tiles © HERE, subject to HERE's terms and privacy policy. Optional TomTom driving routing and lane guidance © TomTom, subject to TomTom's terms.")
+            }
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryHighlightColor
+                text: qsTr("OpenFreeMap vector mapping uses OpenMapTiles and © OpenStreetMap contributors.")
+            }
+
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryHighlightColor
+                text: qsTr("Downloaded speed-limit and speed camera data use OpenStreetMap data © OpenStreetMap contributors, available under the Open Database License (ODbL).")
+            }
+
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryHighlightColor
+                text: qsTr("Charging information is supplied by Open Charge Map and its data contributors. Reported status may not reflect live availability. Check access and compatibility before travelling.")
+            }
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.primaryColor
+                font.underline: true
+                height: Math.max(implicitHeight, Theme.itemSizeSmall)
+                verticalAlignment: Text.AlignVCenter
+                text: "openchargemap.org"
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: Qt.openUrlExternally("https://openchargemap.org/about/terms")
+                }
+            }
+
+            Label { font.pixelSize: Theme.fontSizeMedium; color: Theme.highlightColor; text: qsTr("Fonts & icons") }
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryHighlightColor
+                text: qsTr("Navigation signage uses Fira Sans (SIL Open Font License 1.1) by Mozilla / Telefonica. Other text uses Sailfish system typography. Specialist icons use Material Icons (Apache License 2.0) by Google.")
+            }
+
+            Label { font.pixelSize: Theme.fontSizeMedium; color: Theme.highlightColor; text: qsTr("Offline speech & rendering") }
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryHighlightColor
+                text: qsTr("Offline voice guidance uses PicoTTS (Apache License 2.0). Map rendering uses Mapbox GL QML 3.2.1 (LGPLv3) and QMapLibre 3.0.0+git2 (BSD-2-Clause), with additional third-party licences. The ARM64 package includes the mapping engine and its licence notices. Corresponding mapping source is available with the GitHub release.")
+            }
+
+            Label { font.pixelSize: Theme.fontSizeMedium; color: Theme.highlightColor; text: qsTr("Credits and licences") }
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryHighlightColor
+                text: qsTr("Original Driver: defecador and contributors. Ahead modifications: RevMikeG and contributors. Licensed under GNU GPL v3.0 or later, without warranty.")
+            }
+
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.primaryColor
+                font.underline: true
+                height: Math.max(implicitHeight, Theme.itemSizeSmall)
+                verticalAlignment: Text.AlignVCenter
+                text: "github.com/RevMikeG/harbour-ahead"
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/harbour-ahead")
+                }
+            }
+
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.primaryColor
+                font.underline: true
+                height: Math.max(implicitHeight, Theme.itemSizeSmall)
+                verticalAlignment: Text.AlignVCenter
+                text: qsTr("Downloads, release notes and corresponding source")
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/harbour-ahead/releases")
+                }
+            }
+
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                color: Theme.primaryColor
+                font.underline: true
+                height: Math.max(implicitHeight, Theme.itemSizeSmall)
+                verticalAlignment: Text.AlignVCenter
+                text: qsTr("Report a bug or suggest an improvement")
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/harbour-ahead/issues")
+                }
+            }
+
+
         }
     }
 }

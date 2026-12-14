@@ -1,27 +1,46 @@
-# Ahead 1.2.2 — release preparation
+# Ahead 1.2.2
 
-Status: candidate 1.2.2-3; not yet approved for publication. Supersedes the cancelled 1.1.0 publication.
+*Plan your journey. Explore your route. Find your way.*
 
-## Changes
+Ahead 1.2.2 brings an expanded public transport experience, flexible driving journeys and a redesigned native Sailfish interface together in one navigation application.
 
-- Native Sailfish page stack, ambience, swipe-back navigation, pulley and context menus, active cover.
-- Multimodal planning with four accessible travel mode choices, road and transit route details, map previews, public transport departures/arrivals and service details.
-- Multiple driving stops, passenger and GPS safeguards, EV charging search and detour support.
-- Retain existing HERE and TomTom routing, traffic options and PicoTTS offline navigation speech.
-- Remove unused Android-only recording/platform backends and obsolete QML screens.
+## Native Sailfish experience
 
-## Validation
+- Ambience-aware pages, native swipe-back navigation, pulley menus and context menus.
+- Redesigned journey planner, place details, charging search, route details and settings.
+- Active cover for convenient journey information.
+- Interactive route previews with a glowing swipe-back indicator on the banner, leaving the map free to pan and zoom.
 
-1.2.1-27: maintainer reported 17/17 targeted checks and successful Harbour validation. Legacy reference search returned no Android backend matches. All required icon sizes found; visual launcher icon geometry not independently checked.
+## Public transport
 
-1.2.2-3: fresh SDK build, embedded C++ test suite, Harbour check and full device regression required. Review long translations, ambiences, first-run terms and fresh install, upgrades, journey safety, map previews, traffic and provider configuration.
+- Plan journeys by departure or arrival time and select preferred transport modes.
+- Explore earlier and later journeys and walking connections.
+- Search for stops, save favourites and view departure and arrival boards.
+- Open service details, calling points, accessibility information and route maps.
+- Follow public transport journeys with guidance and approaching-stop notifications.
+- Live information where supplied by transport data providers; scheduled information otherwise.
 
-## Packaging review
+## Driving and EV charging
 
-Previous rpmlint reported seven errors and 21 warnings, with errors treated as warnings by its configuration. Harbour validation succeeded separately. Corrected stale changelog. Keep GPL-3.0-or-later SPDX metadata, upstream licence text, private library location and relative RPATH as validated; do not suppress actual runtime dependencies. Deprecated OpenSSL 1.1 is a known mapping plugin dependency, requiring a separately validated renderer rebuild to change. Duplicate/hidden upstream licence files and historical FSF address are retained pending evidence-based licence inventory review. No claim of lint-clean packaging or Store approval.
+- Plan driving routes with up to five intermediate stops.
+- Add, skip, reorder or remove stops and change destinations during guidance, with passenger confirmation and GPS safeguards.
+- Search for EV charging stations nearby, at the destination or along a route.
+- Filter charging stations by network, connector and minimum power and preview driving detours.
+- HERE and TomTom routing and traffic, automatic recalculation, offline spoken guidance and road alerts.
+- Optional custom traffic server support, including authorised private National Highways information where configured.
 
-Before publication update customer-facing README/screenshots, confirm distribution architectures, prepare matching application/source/mapping-source archives and SHA256 checksums, and obtain maintainer approval. No publication schedule is set by this change.
+## Installation and configuration
 
-Map preview gesture: rightward swipe starting in the route/service banner returns via the existing native page restoration callbacks. It is a local gesture, not a PageStack-wide swipe recognizer. Test panning, pinch zoom, short/reversed/vertical gestures and state restoration; place preview retains its explicit return button.
+This release is packaged for aarch64 Sailfish OS devices using the Sailfish OS 5.1.0.11 SDK target. Install the main `harbour-ahead-1.2.2-3.aarch64.rpm` package. Existing installations can be upgraded directly.
 
-1.2.2-3 replaces the swipe instruction with a native-looking white glowing spot on the route and service preview banners. Existing banner gesture thresholds and restoration callbacks are unchanged. Verify visibility in both map palettes and on-device performance; the effect is custom, not the internal Silica indicator.
+Configure the appropriate service API keys in Settings. The default vector maps and Transitous public transport services do not require personal API keys. HERE, TomTom and Open Charge Map services require the corresponding credentials when used.
+
+Ahead is primarily an online navigation application. Offline speech and downloaded road-alert data remain available without connectivity. Transport information, traffic and charging availability depend on provider coverage and data freshness.
+
+## Downloads and documentation
+
+The release includes the application RPM, matching application source, corresponding mapping renderer source and SHA256 checksums.
+
+See the [README](../README.md) for features and configuration, [build instructions](BUILDING.md) for compiling from source, and [licence information](../COPYRIGHT) for legal notices.
+
+Ahead is licensed under GPL-3.0-or-later. Third-party services and datasets remain subject to their respective licences and terms.

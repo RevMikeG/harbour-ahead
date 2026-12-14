@@ -1,51 +1,65 @@
 import QtQuick 2.6
-import "../theme"
+import Sailfish.Silica 1.0 as Silica
 import "../components"
 
 Item {
     id: root
 
-    Rectangle { anchors.fill: parent; color: M.bg }
+    // This screen stays in the map-connected stack until native page-stack
+    // integration. Its surface must obscure the map beneath the consent gate.
+    Rectangle {
+        anchors.fill: parent
+        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
+        MouseArea { anchors.fill: parent }
+    }
 
-    Column {
-        anchors.centerIn: parent
-        width: parent.width - M.spacingL * 2
-        spacing: M.spacingM
+    Silica.SilicaFlickable {
+        id: flick
+        anchors.fill: parent
+        clip: true
+        contentWidth: width
+        contentHeight: Math.max(height, body.height + Silica.Theme.paddingLarge)
+        flickableDirection: Flickable.VerticalFlick
+        Silica.VerticalScrollDecorator {}
 
-        Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "directions"; size: 44 * M.dp; color: M.primary }
+        Column {
+            id: body
+            width: flick.width
+            spacing: Silica.Theme.paddingLarge
 
-        MText {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            variant: "title"
-            text: qsTr("Welcome to Ahead")
-        }
+            Silica.PageHeader { title: qsTr("Welcome to Ahead") }
+            Icon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                name: "directions"
+                size: Silica.Theme.iconSizeExtraLarge
+                color: Silica.Theme.highlightColor
+            }
 
-        MText {
-            width: parent.width
-            wrapMode: Text.WordWrap
-            horizontalAlignment: Text.AlignHCenter
-            color: M.inkMuted
-            text: qsTr("Ahead uses OpenFreeMap and optional HERE and TomTom services. HERE's terms and privacy policy apply when using your HERE key; TomTom's terms apply when using your TomTom key.")
-        }
+            Silica.Label {
+                x: Silica.Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                wrapMode: Text.Wrap
+                text: qsTr("Ahead uses OpenFreeMap and optional HERE and TomTom services. HERE's terms and privacy policy apply when using your HERE key; TomTom's terms apply when using your TomTom key.")
+            }
 
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: M.spacingM
-            TextButton {
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width - 2*Silica.Theme.horizontalPageMargin
                 text: qsTr("HERE Terms")
                 onClicked: Qt.openUrlExternally("https://legal.here.com/en-gb/terms")
             }
-            TextButton {
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width - 2*Silica.Theme.horizontalPageMargin
                 text: qsTr("Privacy Policy")
                 onClicked: Qt.openUrlExternally("https://legal.here.com/en-gb/privacy")
             }
-        }
 
-        PrimaryButton {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: qsTr("Continue")
-            onClicked: AppSettings.termsAccepted = true
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Continue")
+                onClicked: AppSettings.termsAccepted = true
+            }
         }
     }
 }

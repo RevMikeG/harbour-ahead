@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
@@ -25,13 +26,23 @@ Item {
         onClicked: root.closed()
     }
 
-    Card {
+    Rectangle {
+        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
+        radius: M.radiusCard
+        MouseArea { anchors.fill: parent }
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: M.spacingM
-        height: content.height + M.spacingM * 2
-
+        height: Math.min(content.height + M.spacingM * 2, Math.max(0, root.height - Silica.Theme.itemSizeMedium - 2*Silica.Theme.paddingLarge))
+        Silica.SilicaFlickable {
+            anchors.fill: parent
+            clip: true
+            contentWidth: width
+            contentHeight: content.height + M.spacingM * 2
+            flickableDirection: Flickable.VerticalFlick
+            boundsBehavior: Flickable.StopAtBounds
+            Silica.VerticalScrollDecorator {}
         Column {
             id: content
             width: parent.width - M.spacingM * 2
@@ -39,24 +50,24 @@ Item {
             y: M.spacingM
             spacing: M.spacingS
 
-            MText {
+            Silica.Label {
                 width: parent.width
-                variant: "title"
+                font.pixelSize: Silica.Theme.fontSizeLarge
                 text: root.place.title || ""
                 wrapMode: Text.WordWrap
             }
-            MText {
+            Silica.Label {
                 width: parent.width
                 visible: (root.place.address || "").length > 0
-                variant: "body"
-                color: M.inkMuted
+                font.pixelSize: Silica.Theme.fontSizeSmall
+                color: Silica.Theme.secondaryColor
                 text: root.place.address || ""
                 wrapMode: Text.WordWrap
             }
-            MText {
+            Silica.Label {
                 visible: root.place.distance !== undefined && root.place.distance >= 0
-                variant: "caption"
-                color: M.inkMuted
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                color: Silica.Theme.secondaryColor
                 text: Fmt.distance(root.place.distance || 0, AppSettings.units)
             }
 
@@ -99,9 +110,9 @@ Item {
                 title: qsTr("Add via point")
                 onClicked: root.journeyPointChosen("via",root.place)
             }
-            PrimaryButton {
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
                 text: root.journeyActions ? qsTr("Set as destination") : qsTr("Directions")
-                iconName: "directions"
                 onClicked: root.directionsClicked(root.place)
             }
 
@@ -116,12 +127,12 @@ Item {
                         width: (actions.width - 2 * actions.spacing) / 3
                         height: 48 * M.dp
 
-                        MText {
+                        Silica.Label {
                             anchors.fill: parent
                             anchors.margins: M.spacingXs
                             text: modelData
-                            variant: "button"
-                            color: M.primary
+                            font.pixelSize: Silica.Theme.fontSizeSmall
+                            color: Silica.Theme.highlightColor
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                             wrapMode: Text.WordWrap
@@ -144,6 +155,7 @@ Item {
                     }
                 }
             }
+        }
         }
     }
 }

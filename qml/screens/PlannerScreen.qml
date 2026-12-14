@@ -64,7 +64,13 @@ Item {
         contentWidth: width
         contentHeight: contentColumn.height + filler.height
         flickableDirection: Flickable.VerticalFlick
-        boundsBehavior: Flickable.StopAtBounds
+        boundsBehavior: Flickable.DragAndOvershootBounds
+        Silica.PullDownMenu {
+            flickable: routeList
+            Silica.MenuItem { text: qsTr("Swap start and destination"); onClicked: TripPlanner.swap() }
+            Silica.MenuItem { text: qsTr("Travel time"); visible: TripPlanner.selectedMode === "transit"; onClicked: root.transitTimeRequested() }
+            Silica.MenuItem { text: qsTr("Transport preferences"); visible: TripPlanner.selectedMode === "transit"; onClicked: root.transitPreferencesRequested() }
+        }
         Silica.VerticalScrollDecorator {}
         onMovementEnded: root.emitFrame()
         onContentYChanged: frameTimer.restart()

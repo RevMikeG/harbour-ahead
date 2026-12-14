@@ -4,14 +4,20 @@ import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
 
-Item {
+Silica.Page {
     id: root
+    property bool preserveForMap: false
     signal closed()
     signal journeyRequested(var stop, string field)
     signal mapRequested(var segments, var stops, string selectedId)
     readonly property var service: TransitBoard.service
     readonly property var trip: TransitBoard.serviceDetails
     property bool showTravelInfo: false
+    property real savedScroll: 0
+    property alias scrollPosition: stops.contentY
+    Component.onCompleted: if (savedScroll !== 0) restoreScroll.start()
+    Timer { id: restoreScroll; interval: 200; onTriggered: stops.contentY = Math.max(stops.originY, Math.min(root.savedScroll, stops.originY + stops.contentHeight - stops.height)) }
+    Component.onDestruction: if (!root.preserveForMap) TransitBoard.closeService()
     function travelInfo(key) {
         switch (key) {
         case "accessible": return qsTr("Wheelchair access: reported accessible")
@@ -24,8 +30,6 @@ Item {
         default: return ""
         }
     }
-    readonly property color pageSurface: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
-    Rectangle { anchors.fill: parent; color: root.pageSurface; MouseArea { anchors.fill: parent } }
     Silica.SilicaListView {
         id: stops
         anchors.top: parent.top
@@ -47,21 +51,7 @@ Item {
         header: Column {
             width: stops.width
             spacing: Silica.Theme.paddingSmall
-            Item {
-                width: parent.width
-                height: pageHeading.height
-                Silica.PageHeader { id: pageHeading; title: qsTr("Service details") }
-                RoundIconButton {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "arrow_back"
-                    bg: "transparent"
-                    iconColor: Silica.Theme.primaryColor
-                    elevation: 0
-                    onClicked: root.closed()
-                }
-            }
+            Silica.PageHeader { title: qsTr("Service details") }
             Column {
                 id: info
                 x: Silica.Theme.horizontalPageMargin
@@ -166,7 +156,7 @@ Item {
             Rectangle {
                 x: Silica.Theme.horizontalPageMargin; y: Silica.Theme.horizontalPageMargin
                 width: 14*M.dp; height: width; radius: width/2
-                color: point.selected ? Silica.Theme.highlightColor : root.pageSurface
+                color: point.selected ? Silica.Theme.highlightColor : Silica.Theme.secondaryColor
                 border.color: Fmt.transitServiceColor(root.service)
                 border.width: 2*M.dp
             }

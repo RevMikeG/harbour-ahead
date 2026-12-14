@@ -4,12 +4,13 @@ import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
 
-Item {
+Silica.Page {
     id: root
+    property bool preserveForMap: false
     signal closed()
     signal serviceChosen(var service)
     signal journeyRequested(var stop, string field)
-    property bool foreground: false
+    property bool foreground: root.status === Silica.PageStatus.Active && Qt.application.state === Qt.ApplicationActive
     property bool closing: false
     onForegroundChanged: {
         TransitBoard.setBoardForeground(foreground && !closing)
@@ -31,8 +32,6 @@ Item {
         default: return qsTr("Scheduled")
         }
     }
-    readonly property color pageSurface: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
-    Rectangle { anchors.fill: parent; color: root.pageSurface; MouseArea { anchors.fill: parent } }
     Silica.SilicaListView {
         id: services
         anchors.top: parent.top
@@ -69,21 +68,7 @@ Item {
         header: Column {
             width: services.width
             spacing: Silica.Theme.paddingSmall
-            Item {
-                width: parent.width
-                height: pageHeading.height
-                Silica.PageHeader { id: pageHeading; title: qsTr("Public transport") }
-                RoundIconButton {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "arrow_back"
-                    bg: "transparent"
-                    iconColor: Silica.Theme.primaryColor
-                    elevation: 0
-                    onClicked: { root.closing = true; TransitBoard.setBoardForeground(false); root.closed() }
-                }
-            }
+            Silica.PageHeader { title: qsTr("Public transport") }
             Column {
                 x: Silica.Theme.horizontalPageMargin
                 width: Math.max(0, parent.width - 2*x)
@@ -262,5 +247,5 @@ Item {
         font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor; wrapMode: Text.Wrap
         text: qsTr("Transitous · Real-time information where available")
     }
-    Component.onDestruction: { if (!root.closing) TransitBoard.closeBoard() }
+    Component.onDestruction: if (!root.preserveForMap) TransitBoard.closeBoard()
 }

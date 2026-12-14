@@ -259,19 +259,14 @@ Item {
     }
 
     function openTransitSearch(savedState) {
-        if (!root.nativePageStack) return
+        if (!root.nativePageStack) return null
         var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitStopSearch.qml"), savedState || {})
-        if (!page) return
+        if (!page) return null
         page.gpsAvailable=Qt.binding(function() { return mapView.hasFix && mapView.fixAccuracy>=0 && mapView.fixAccuracy<=mapView.maxFixAccuracy })
         page.gpsLat=Qt.binding(function() { return mapView.myLat })
         page.gpsLng=Qt.binding(function() { return mapView.myLng })
-        page.stopChosen.connect(function(stop) {
-            var saved = {"tab": page.tab, "submitted": page.submitted,
-                         "searchText": page.searchText, "nearbyRequested": page.nearbyRequested}
-            page.preserveNearby = true
-            root.returnToMapPage()
-            root.openTransitBoard(stop, false, function() { root.openTransitSearch(saved) })
-        })
+        page.stopChosen.connect(function(stop) { root.openTransitBoard(stop, false, page) })
+        return page
     }
 
     function planFromTransitStop(stop, field) {
@@ -286,7 +281,13 @@ Item {
         place.navLng=stop.lng
         place.provider="transitous"
         place.category="transitStop"
-        root.closeServiceMapPreview()
+        var wasPreview = root.serviceMapPreview
+        root.closeServiceMapPreview(false)
+        root.returnToMapPage()
+        if (wasPreview) {
+            TransitBoard.closeService()
+            TransitBoard.closeBoard()
+        }
         TransitBoard.clearNearby()
         if (root.planningActive && stack.depth>0) {
             TransitBoard.closeBoard()
@@ -299,43 +300,70 @@ Item {
         }
     }
 
-    function openTransitBoard(stop, arrivals, returnToSearch) {
+    function openTransitBoard(stop, arrivals, searchPage) {
+        if (!root.nativePageStack) return
         TransitBoard.openBoard(stop, arrivals)
-        var page=stack.push(Qt.resolvedUrl("screens/TransitBoardScreen.qml"), {})
-        if (page) {
-            page.foreground = Qt.binding(function() { return stack.currentItem === page && stack.visible && Qt.application.state === Qt.ApplicationActive })
-            page.closed.connect(function() {
-                TransitBoard.closeBoard()
-                stack.pop()
-                if (typeof returnToSearch === "function") returnToSearch()
-            })
-            page.serviceChosen.connect(root.openTransitService)
-            page.journeyRequested.connect(root.planFromTransitStop)
-        } else {
-            TransitBoard.closeBoard()
-            if (typeof returnToSearch === "function") returnToSearch()
-        }
+        if (!root.pushTransitBoard(searchPage || null)) TransitBoard.closeBoard()
+    }
+    function pushTransitBoard(searchPage) {
+        var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitBoardScreen.qml"))
+        if (!page) return null
+        page.serviceChosen.connect(function(service) { root.openTransitService(service, page, searchPage) })
+        page.journeyRequested.connect(root.planFromTransitStop)
+        return page
     }
 
     property bool serviceMapPreview: false
     property var serviceMapStop: null
-    function closeServiceMapPreview() {
+    property var servicePreviewReturn: null
+    property bool servicePreviewWasFollowing: false
+    function closeServiceMapPreview(restorePages) {
+        var restore = root.servicePreviewReturn
+        var wasPreview = root.serviceMapPreview
+        root.servicePreviewReturn=null
         mapView.clearServiceRoute()
         root.serviceMapStop=null
         root.serviceMapPreview=false
+        if (wasPreview && root.servicePreviewWasFollowing && !root.planningActive && !root.navItem)
+            mapView.setFollowMe(true, false)
+        root.servicePreviewWasFollowing=false
+        if (restorePages && restore) restore()
     }
-    function openTransitService(service) {
+    function openTransitService(service, boardPage, searchPage) {
         if (!service || !service.tripId) return
         TransitBoard.openService(service)
-        var page=stack.push(Qt.resolvedUrl("screens/TransitServiceScreen.qml"), {})
-        if (page) {
-            page.closed.connect(function() { root.closeServiceMapPreview(); TransitBoard.closeService(); stack.pop() })
-            page.journeyRequested.connect(root.planFromTransitStop)
-            page.mapRequested.connect(function(segments,stops,selectedId) {
-                if (root.navItem || root.mapSelectionCallback) return
-                if (mapView.showServiceRoute(segments,stops,selectedId)) root.serviceMapPreview=true
-            })
-        } else TransitBoard.closeService()
+        if (!root.pushTransitService(boardPage, searchPage, {})) TransitBoard.closeService()
+    }
+    function pushTransitService(boardPage, searchPage, savedState) {
+        var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitServiceScreen.qml"), savedState || {})
+        if (!page) return null
+        page.journeyRequested.connect(root.planFromTransitStop)
+        page.mapRequested.connect(function(segments,stops,selectedId) {
+            if (root.navItem || root.mapSelectionCallback || root.nativePageStack.currentPage !== page) return
+            if (!mapView.showServiceRoute(segments,stops,selectedId)) return
+            var searchState = searchPage ? {"tab":searchPage.tab,"submitted":searchPage.submitted,
+                "searchText":searchPage.searchText,"nearbyRequested":searchPage.nearbyRequested} : null
+            var serviceState = {"showTravelInfo":page.showTravelInfo,"savedScroll":page.scrollPosition}
+            if (searchPage) searchPage.preserveNearby=true
+            boardPage.preserveForMap=true
+            page.preserveForMap=true
+            TransitBoard.setBoardForeground(false)
+            root.servicePreviewReturn=function() {
+                var restoredSearch=searchState ? root.openTransitSearch(searchState) : null
+                var restoredBoard=root.pushTransitBoard(restoredSearch)
+                if (restoredBoard) {
+                    if (!root.pushTransitService(restoredBoard,restoredSearch,serviceState)) TransitBoard.closeService()
+                } else {
+                    TransitBoard.closeService()
+                    TransitBoard.closeBoard()
+                }
+            }
+            root.servicePreviewWasFollowing=mapView.followMe
+            mapView.setFollowMe(false,false)
+            root.serviceMapPreview=true
+            root.returnToMapPage()
+        })
+        return page
     }
 
     function openTransitMarker(stop) {
@@ -838,10 +866,10 @@ Item {
     MapView {
         id: mapView
         anchors.fill: parent
-        freeDriveAllowed: stack.depth === 0 && !root.navItem
-        chargingMapAllowed: !root.mapSelectionCallback && (stack.depth === 0 || (stack.depth === 1 && (root.planningActive || !!root.navItem)))
+        freeDriveAllowed: stack.depth === 0 && !root.navItem && !root.serviceMapPreview
+        chargingMapAllowed: !root.mapSelectionCallback && !root.serviceMapPreview && (stack.depth === 0 || (stack.depth === 1 && (root.planningActive || !!root.navItem)))
         transitLayerEnabled: AppSettings.transitStopLayer
-        transitMapAllowed: !root.mapSelectionCallback && !root.navItem && (stack.depth === 0 || (stack.depth === 1 && root.planningActive))
+        transitMapAllowed: !root.mapSelectionCallback && !root.serviceMapPreview && !root.navItem && (stack.depth === 0 || (stack.depth === 1 && root.planningActive))
         onServiceStopClicked: if (root.serviceMapPreview) root.serviceMapStop=stop
         onTransitStopClicked: root.openTransitMarker(stop)
         onChargingStationClicked: root.openChargingMarker(station)
@@ -929,7 +957,7 @@ Item {
         anchors.topMargin: M.spacingM
         anchors.rightMargin: M.spacingM
         z: 20
-        visible: stack.depth === 0 && !root.navItem
+        visible: stack.depth === 0 && !root.navItem && !root.serviceMapPreview
         locating: mapView.followMe
         onLayersClicked: root.openLayers()
         onLocateClicked: mapView.locateMe()
@@ -941,7 +969,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: M.spacingM
         z: 20
-        visible: stack.depth === 0 && !mapView.freeDriving && !root.navItem
+        visible: stack.depth === 0 && !mapView.freeDriving && !root.navItem && !root.serviceMapPreview
 
         RoundIconButton {
             width: 56 * M.dp; height: width
@@ -1025,7 +1053,7 @@ Item {
             RoundIconButton {
                 anchors.verticalCenter: parent.verticalCenter
                 iconName: "arrow_back"
-                onClicked: root.closeServiceMapPreview()
+                onClicked: root.closeServiceMapPreview(true)
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
@@ -1434,6 +1462,7 @@ Item {
     // Android back key: closes the top screen like its own close button.
     // Returns false at the root, where the key should leave the app.
     function goBack() {
+        if (root.serviceMapPreview) { root.closeServiceMapPreview(true); return true }
         if (stack.depth === 0)
             return false
         var top = stack._stack[stack._stack.length - 1]

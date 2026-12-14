@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import QtGraphicalEffects 1.0
 import "../theme"
 
 // The shared map lives on the initial Page, whose normal PageStack back
@@ -10,27 +11,53 @@ Card {
     signal backRequested()
     height: Math.max(64*M.dp, labels.height + 2*M.spacingS)
 
-    Column {
-        id: labels
-        x: M.spacingM + Math.min(12*M.dp, swipe.progress * 12*M.dp)
-        width: parent.width - 2*M.spacingM - 12*M.dp
+    // Small Sailfish-style illuminated back indicator. Keep it static
+    // at rest; brighten and move slightly with a deliberate return swipe.
+    Item {
+        id: backSpot
+        width: 36*M.dp
+        height: width
+        x: M.spacingS + swipe.progress * 10*M.dp
         anchors.verticalCenter: parent.verticalCenter
-        spacing: M.spacingXs
-        MText {
-            width: parent.width
-            variant: "subtitle"
-            text: root.title
-            wrapMode: Text.WordWrap
-            elide: Text.ElideNone
+
+        // Dark translucent surround keeps the white cue legible on a
+        // light map card as well as in the dark driving palette.
+        Rectangle {
+            anchors.centerIn: parent
+            width: 26*M.dp; height: width; radius: width/2
+            color: "#50000000"
+            opacity: M.dark ? 0.35 : 0.85
         }
-        MText {
-            width: parent.width
-            variant: "caption"
-            color: swipe.progress >= 1 ? M.ink : M.inkMuted
-            text: qsTr("Swipe right to go back")
-            wrapMode: Text.WordWrap
-            elide: Text.ElideNone
+        Glow {
+            anchors.fill: core
+            source: core
+            radius: 6*M.dp
+            samples: 17
+            color: "#e6ffffff"
+            opacity: 0.75 + 0.25*swipe.progress
+            spread: 0.22
+            transparentBorder: true
         }
+        Rectangle {
+            id: core
+            anchors.centerIn: parent
+            width: 7*M.dp; height: width; radius: width/2
+            color: "white"
+            opacity: 0.92 + 0.08*swipe.progress
+        }
+    }
+
+    MText {
+        id: labels
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right
+        anchors.rightMargin: M.spacingM
+        anchors.left: backSpot.right
+        anchors.leftMargin: M.spacingS
+        variant: "subtitle"
+        text: root.title
+        wrapMode: Text.WordWrap
+        elide: Text.ElideNone
     }
 
     MouseArea {

@@ -4,8 +4,9 @@ import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
 
-Item {
+Silica.Page {
     id: root
+    backNavigation: !root.selected && !root.choosingNetwork
     property bool viaPreview: false
     property bool activeJourney: false
     property var currentOrigin: null
@@ -83,14 +84,15 @@ Item {
             AppSettings.chargingMinPower, 0)
     }
     Component.onCompleted: refresh()
-    Rectangle { anchors.fill: parent; color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"; MouseArea { anchors.fill: parent } }
     Column {
         anchors.fill: parent
-        Item { width: 1; height: M.topInset }
         Item {
-            width: parent.width; height: 56*M.dp
+            id: header
+            width: parent.width; height: heading.height
+            Silica.PageHeader { id: heading; title: qsTr("EV charging") }
             RoundIconButton {
                 id: back
+                visible: !!root.selected || root.choosingNetwork
                 elevation: 0
                 bg: "transparent"
                 iconColor: Silica.Theme.primaryColor
@@ -98,11 +100,6 @@ Item {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 onClicked: { if(root.choosingNetwork) root.choosingNetwork=false; else if(root.selected) root.selected=null; else root.finish(null) }
-            }
-            Silica.Label {
-                anchors.left: back.right; anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                font.pixelSize: Silica.Theme.fontSizeLarge; text: qsTr("EV charging")
             }
         }
         Silica.ComboBox {
@@ -173,7 +170,7 @@ Item {
         Silica.SilicaListView {
             Silica.VerticalScrollDecorator {}
             width: parent.width
-            height: Math.max(0,parent.height-M.topInset-56*M.dp-(scopes.visible?scopes.height:0)-(radii.visible?radii.height:0)-networkRow.height-(status.visible?status.height:0)-attribution.height)
+            height: Math.max(0,parent.height-header.height-(scopes.visible?scopes.height:0)-(radii.visible?radii.height:0)-networkRow.height-(status.visible?status.height:0)-attribution.height)
             visible: !root.selected && !root.choosingNetwork
             clip: true
             model: root.filteredStations
@@ -201,7 +198,7 @@ Item {
         Silica.SilicaListView {
             Silica.VerticalScrollDecorator {}
             width: parent.width
-            height: Math.max(0,parent.height-M.topInset-56*M.dp-attribution.height)
+            height: Math.max(0,parent.height-header.height-attribution.height)
             visible: root.choosingNetwork
             clip: true
             model: root.networks
@@ -223,7 +220,7 @@ Item {
         Silica.SilicaFlickable {
             Silica.VerticalScrollDecorator {}
             width: parent.width
-            height: Math.max(0,parent.height-M.topInset-56*M.dp-attribution.height)
+            height: Math.max(0,parent.height-header.height-attribution.height)
             visible: !!root.selected
             contentWidth: width; contentHeight: details.height+2*Silica.Theme.horizontalPageMargin
             clip: true

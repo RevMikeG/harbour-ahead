@@ -4,10 +4,12 @@ import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
 
-Item {
+Silica.Page {
     id: root
     signal closed()
     signal stopChosen(var stop)
+    property alias searchText: field.text
+    property bool preserveNearby: false
     property string submitted: ""
     property string tab: "favourites"
     property bool gpsAvailable: false
@@ -19,7 +21,7 @@ Item {
         nearbyRequested=true
         TransitBoard.findNearby(gpsLat,gpsLng)
     }
-    Component.onDestruction: TransitBoard.clearNearby()
+    Component.onDestruction: if (!root.preserveNearby) TransitBoard.clearNearby()
     function distanceLabel(stop) {
         if (tab!=="nearby" || stop.distanceMeters===undefined) return ""
         var m=stop.distanceMeters
@@ -34,11 +36,6 @@ Item {
         Qt.inputMethod.hide()
         TransitBoard.searchStops(submitted)
     }
-    Rectangle {
-        anchors.fill: parent
-        color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
-        MouseArea { anchors.fill: parent }
-    }
     Silica.SilicaListView {
         id: results
         anchors.fill: parent
@@ -49,21 +46,7 @@ Item {
         header: Column {
             width: results.width
             spacing: Silica.Theme.paddingSmall
-            Item {
-                width: parent.width
-                height: heading.height
-                Silica.PageHeader { id: heading; title: qsTr("Public transport stops") }
-                RoundIconButton {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    iconName: "arrow_back"
-                    bg: "transparent"
-                    iconColor: Silica.Theme.primaryColor
-                    elevation: 0
-                    onClicked: root.closed()
-                }
-            }
+            Silica.PageHeader { title: qsTr("Public transport stops") }
             Silica.TextField {
                 id: field
                 width: parent.width

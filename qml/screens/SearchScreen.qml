@@ -4,7 +4,7 @@ import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
 
-Item {
+Silica.Page {
     id: root
     signal placeChosen(var place)
     signal closed()
@@ -70,7 +70,7 @@ Item {
     Timer {
         interval: 30000
         repeat: true
-        running: root.visible && Qt.application.active
+        running: root.status === Silica.PageStatus.Active && Qt.application.active
         onTriggered: SearchController.refreshSearchCountry()
     }
 
@@ -105,26 +105,10 @@ Item {
         return "search"
     }
 
-    // This screen still participates in the map's selection stack. Native
-    // controls are used here without changing its selection callbacks.
-    Rectangle { anchors.fill: parent; color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"; MouseArea { anchors.fill: parent } }
 
     Column {
         anchors.fill: parent
-        Item {
-            id: heading
-            width: parent.width
-            height: header.height
-            Silica.PageHeader { id: header; title: qsTr("Search") }
-            RoundIconButton {
-                anchors.left: parent.left
-                anchors.leftMargin: Silica.Theme.horizontalPageMargin
-                anchors.verticalCenter: parent.verticalCenter
-                iconName: "arrow_back"
-                elevation: 0
-                onClicked: root.closed()
-            }
-        }
+        Silica.PageHeader { id: heading; title: qsTr("Search") }
         Silica.TextField {
             id: pill
             width: parent.width
@@ -145,7 +129,10 @@ Item {
             height: Math.max(0, root.height - heading.height - pill.height)
             clip: true
             Silica.VerticalScrollDecorator {}
+            flickableDirection: Flickable.VerticalFlick
+            boundsBehavior: Flickable.DragAndOvershootBounds
             Silica.PullDownMenu {
+                flickable: list
                 Silica.MenuItem {
                     visible: root.allowMapSelection
                     text: qsTr("Select on map")

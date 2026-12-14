@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import QtMultimedia 5.6
 import QtPositioning 5.4
 import "theme"
@@ -86,6 +87,7 @@ Item {
     }
 
     property var mapSelectionCallback: null
+    property var mapSelectionCancelled: null
     property int mapLabelRequest: 0
     property var mapLabelCallback: null
     property var mapLabelPlace: null
@@ -120,7 +122,8 @@ Item {
     }
     property string mapSelectionTitle: ""
     property bool mapSelectionWasFollowing: false
-    function beginMapSelection(label, callback) {
+    function beginMapSelection(label, callback, cancelled) {
+        root.mapSelectionCancelled = cancelled || null
         root.mapSelectionTitle = label
         root.mapSelectionWasFollowing = root.navItem ? root.navItem.following : mapView.followMe
         if (root.navItem) {
@@ -129,11 +132,13 @@ Item {
         } else mapView.setFollowMe(false, false)
         root.mapSelectionCallback = callback
     }
-    function finishMapSelection(accept) {
+    function finishMapSelection(accept, userCancelled) {
         var cb = root.mapSelectionCallback
+        var cancel = root.mapSelectionCancelled
         var c = mapView.selectionCenter()
         if (accept && (!c || !c.isValid)) return
         root.mapSelectionCallback = null
+        root.mapSelectionCancelled = null
         if (root.navItem && root.mapSelectionWasFollowing) {
             root.navItem.following = true
             mapView.setFollowActive(true, root.navTilt)
@@ -145,6 +150,8 @@ Item {
                      "navLat": c.latitude, "navLng": c.longitude}
             // Label lookup is optional; no network dependency for selection.
             root.lookupMapLabel(p,cb)
+        } else if (!accept && userCancelled && cancel) {
+            cancel()
         }
     }
     function applyPlannerPlace(field, place) {
@@ -163,18 +170,54 @@ Item {
             var c = mapView.selectionCenter()
             if (c && c.isValid) near = {"lat": c.latitude, "lng": c.longitude, "title": qsTr("Map centre")}
         }
-        var page = stack.push(Qt.resolvedUrl("screens/ChargingSearch.qml"),
+        if (!root.nativePageStack) return
+        var page = root.nativePageStack.push(Qt.resolvedUrl("screens/ChargingSearch.qml"),
                               {"nearPlace": near, "destination": destination || null,
                                "viaPreview": field === "via", "activeJourney": active,
                                "currentOrigin": function() { return mapView.hasFreshFix() && !mapView.gpsStale ? root.meAsPlace() : null },
                                "routeCoordinates": active ? Navigator.remainingRouteCoordinates() :
                                   (root.planningActive && TripPlanner.selectedMode === "car" ? (TripPlanner.selected.coordinates || []) : [])})
         if (!page) return
-        page.closed.connect(function() { ChargingStations.clear(); stack.pop() })
+        page.closed.connect(function() {
+            ChargingStations.clear()
+            if (root.nativePageStack.currentPage === page) root.nativePageStack.pop()
+        })
         page.placeChosen.connect(function(place) {
             ChargingStations.clear()
-            stack.pop()
+            // The search callback returns to the shared map in one operation.
             callback(place)
+        })
+    }
+
+    // All native searches return to the original map page before applying a
+    // result. Map selection temporarily leaves the native search and restores
+    // it with the same options and query if the user cancels.
+    function returnToMapPage() {
+        if (!root.nativePageStack) return
+        if (root.nativePageStack.currentPage !== root.parent)
+            root.nativePageStack.pop(root.parent, Silica.PageStackAction.Immediate)
+    }
+
+    function openNativeSearch(options, chosen, charging, mapLabel) {
+        if (!root.nativePageStack) return
+        var page = root.nativePageStack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), options)
+        if (!page) return
+        var commit = function(place) {
+            root.returnToMapPage()
+            chosen(place)
+        }
+        page.placeChosen.connect(commit)
+        page.closed.connect(function() {
+            if (root.nativePageStack.currentPage === page) root.nativePageStack.pop()
+        })
+        if (charging) page.chargingRequested.connect(function() { charging(commit) })
+        if (mapLabel) page.mapSelectionRequested.connect(function() {
+            var query = SearchController.query
+            root.returnToMapPage()
+            root.beginMapSelection(mapLabel, chosen, function() {
+                SearchController.query = query
+                root.openNativeSearch(options, chosen, charging, mapLabel)
+            })
         })
     }
 
@@ -182,12 +225,7 @@ Item {
         SearchController.query = ""
         var label = field === "from" ? qsTr("Select starting point") :
                     field === "via" ? qsTr("Select via point") : qsTr("Select destination")
-        var search = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"),
-                               {"showSavedPlaces": true, "allowMapSelection": true,
-                                "allowCharging": field !== "from" && (active || TripPlanner.selectedMode === "car")})
-        if (!search) return
         var chosen = function(place) {
-            stack.pop()
             if (active) {
                 if (!mapView.hasFreshFix() || mapView.gpsStale ||
                     !(field === "via" ? Navigator.appendDrivingStop(place) : Navigator.changeDrivingDestination(place)))
@@ -195,41 +233,23 @@ Item {
                 else AppSettings.addRecent(place)
             } else root.applyPlannerPlace(field, place)
         }
-        search.placeChosen.connect(chosen)
-        search.chargingRequested.connect(function() {
-            root.openChargingSearch(chosen, active, active ? Navigator.destination : TripPlanner.to, field)
-        })
-        search.mapSelectionRequested.connect(function() { root.beginMapSelection(label, chosen) })
-        search.closed.connect(function() { stack.pop() })
+        var allowCharging = field !== "from" && (active || TripPlanner.selectedMode === "car")
+        root.openNativeSearch({"showSavedPlaces": true, "allowMapSelection": true, "allowCharging": allowCharging}, chosen,
+            allowCharging ? function(commit) {
+                root.openChargingSearch(commit, active, active ? Navigator.destination : TripPlanner.to, field)
+            } : null, label)
     }
 
     function openSearch(planDirectly) {
         if (planDirectly === true) SearchController.query = ""
-        var item = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), {"showSavedPlaces": planDirectly === true, "allowMapSelection": planDirectly === true, "allowCharging": true})
-        if (item) {
-            item.placeChosen.connect(function(place) {
-                stack.pop()
-                AppSettings.addRecent(place)
-                if (planDirectly === true) root.startPlanning(place)
-                else root.openPlaceCard(place)
-            })
-            item.chargingRequested.connect(function() {
-                root.openChargingSearch(function(place) {
-                    stack.pop()
-                    AppSettings.addRecent(place)
-                    if (planDirectly === true) root.startPlanning(place)
-                    else root.openPlaceCard(place)
-                }, false, null)
-            })
-            item.mapSelectionRequested.connect(function() {
-                root.beginMapSelection(qsTr("Select destination"), function(place) {
-                    stack.pop()
-                    AppSettings.addRecent(place)
-                    root.startPlanning(place)
-                })
-            })
-            item.closed.connect(function() { stack.pop() })
+        var chosen = function(place) {
+            AppSettings.addRecent(place)
+            if (planDirectly === true) root.startPlanning(place)
+            else root.openPlaceCard(place)
         }
+        root.openNativeSearch({"showSavedPlaces": planDirectly === true, "allowMapSelection": planDirectly === true, "allowCharging": true},
+            chosen, function(commit) { root.openChargingSearch(commit, false, null) },
+            planDirectly === true ? qsTr("Select destination") : "")
     }
 
     function showChargingDetails(station) {
@@ -238,14 +258,20 @@ Item {
         root.nativePageStack.push(Qt.resolvedUrl("screens/ChargingStationPage.qml"), {"station": station})
     }
 
-    function openTransitSearch() {
-        var page=stack.push(Qt.resolvedUrl("screens/TransitStopSearch.qml"), {})
+    function openTransitSearch(savedState) {
+        if (!root.nativePageStack) return
+        var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitStopSearch.qml"), savedState || {})
         if (!page) return
-        page.closed.connect(function() { stack.pop() })
         page.gpsAvailable=Qt.binding(function() { return mapView.hasFix && mapView.fixAccuracy>=0 && mapView.fixAccuracy<=mapView.maxFixAccuracy })
         page.gpsLat=Qt.binding(function() { return mapView.myLat })
         page.gpsLng=Qt.binding(function() { return mapView.myLng })
-        page.stopChosen.connect(function(stop) { root.openTransitBoard(stop,false) })
+        page.stopChosen.connect(function(stop) {
+            var saved = {"tab": page.tab, "submitted": page.submitted,
+                         "searchText": page.searchText, "nearbyRequested": page.nearbyRequested}
+            page.preserveNearby = true
+            root.returnToMapPage()
+            root.openTransitBoard(stop, false, function() { root.openTransitSearch(saved) })
+        })
     }
 
     function planFromTransitStop(stop, field) {
@@ -261,6 +287,7 @@ Item {
         place.provider="transitous"
         place.category="transitStop"
         root.closeServiceMapPreview()
+        TransitBoard.clearNearby()
         if (root.planningActive && stack.depth>0) {
             TransitBoard.closeBoard()
             stack.trimTo(1)
@@ -272,15 +299,22 @@ Item {
         }
     }
 
-    function openTransitBoard(stop, arrivals) {
+    function openTransitBoard(stop, arrivals, returnToSearch) {
         TransitBoard.openBoard(stop, arrivals)
         var page=stack.push(Qt.resolvedUrl("screens/TransitBoardScreen.qml"), {})
         if (page) {
             page.foreground = Qt.binding(function() { return stack.currentItem === page && stack.visible && Qt.application.state === Qt.ApplicationActive })
-            page.closed.connect(function() { TransitBoard.closeBoard(); stack.pop() })
+            page.closed.connect(function() {
+                TransitBoard.closeBoard()
+                stack.pop()
+                if (typeof returnToSearch === "function") returnToSearch()
+            })
             page.serviceChosen.connect(root.openTransitService)
             page.journeyRequested.connect(root.planFromTransitStop)
-        } else TransitBoard.closeBoard()
+        } else {
+            TransitBoard.closeBoard()
+            if (typeof returnToSearch === "function") returnToSearch()
+        }
     }
 
     property bool serviceMapPreview: false
@@ -388,15 +422,8 @@ Item {
     }
     function openSearchFrom(fromPlace) {
         SearchController.query = ""
-        var item = stack.push(Qt.resolvedUrl("screens/SearchScreen.qml"),
-                              {"showSavedPlaces": true,"allowMapSelection": true})
-        if (!item) return
-        var chosen = function(p) {
-            root.startPlanning(p,fromPlace)
-        }
-        item.placeChosen.connect(chosen)
-        item.mapSelectionRequested.connect(function() { root.beginMapSelection(qsTr("Select destination"),chosen) })
-        item.closed.connect(function() { stack.pop() })
+        root.openNativeSearch({"showSavedPlaces": true, "allowMapSelection": true},
+            function(place) { root.startPlanning(place, fromPlace) }, null, qsTr("Select destination"))
     }
 
     function openPlaceCard(place, kind) {
@@ -669,6 +696,7 @@ Item {
         root.stopPinCount = 0
         root.navItinerary = null
         root.mapSelectionCallback = null
+        root.mapSelectionCancelled = null
         root.mapLabelCallback = null
         mapLabelTimeout.stop()
         Navigator.stop()
@@ -740,7 +768,6 @@ Item {
             // Return to that stack before opening them; Settings stays native.
             item.searchTapped.connect(function() {
                 if (root.nativePageStack.currentPage !== item) return
-                root.nativePageStack.pop()
                 root.openSearch(false)
             })
             item.placeTapped.connect(function(place) {
@@ -1095,7 +1122,7 @@ Item {
             Row {
                 anchors.centerIn: parent
                 spacing: M.spacingS
-                TextButton { text: qsTr("Cancel"); onClicked: root.finishMapSelection(false) }
+                TextButton { text: qsTr("Cancel"); onClicked: root.finishMapSelection(false, true) }
                 PrimaryButton { text: qsTr("Use this location"); onClicked: root.finishMapSelection(true) }
             }
         }

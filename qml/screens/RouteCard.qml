@@ -1,10 +1,11 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
 
 // Car / walk / bike summary card: big duration, traffic delay in orange, distance + arrival.
-Card {
+Rectangle {
     id: root
     property var itinerary: ({})
     property bool selected: false
@@ -12,25 +13,25 @@ Card {
     signal goClicked()
 
     width: parent ? parent.width : 320
-    height: row.height + M.spacingM * 2
-    elevation: selected ? 2 : 1
-    radius: M.radiusCard
+    height: row.height + Silica.Theme.paddingMedium * 2
+    radius: 0
+    color: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
 
     Rectangle {
         anchors.fill: parent
         radius: root.radius
         color: "transparent"
         border.width: root.selected ? 2 * M.dp : 0
-        border.color: M.primary
+        border.color: Silica.Theme.highlightColor
         z: 5
     }
 
     Row {
         id: row
-        x: M.spacingM
-        y: M.spacingM
-        width: parent.width - M.spacingM * 2
-        spacing: M.spacingM
+        x: Silica.Theme.paddingMedium
+        y: Silica.Theme.paddingMedium
+        width: parent.width - Silica.Theme.paddingMedium * 2
+        spacing: Silica.Theme.paddingMedium
         z: 2
 
         Column {
@@ -38,41 +39,41 @@ Card {
             spacing: 2 * M.dp
 
             // Label the cycling route variant.
-            MText {
+            Silica.Label {
                 visible: root.itinerary.variant === "short" || root.itinerary.variant === "fast"
                 width: parent.width
-                variant: "caption"
-                color: M.primary
+                font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                color: Silica.Theme.highlightColor
                 text: root.itinerary.variant === "short" ? qsTr("Shortest")
                       : root.itinerary.variant === "fast" ? qsTr("Fastest") : ""
             }
 
             Flow {
                 width: parent.width
-                spacing: M.spacingXs
-                MText {
+                spacing: Silica.Theme.paddingSmall
+                Silica.Label {
                     id: durationText
                     width: Math.min(implicitWidth, parent.width)
-                    variant: "title"
+                    font.pixelSize: Silica.Theme.fontSizeLarge
                     text: Fmt.duration(root.itinerary.duration)
                 }
-                MText {
+                Silica.Label {
                     visible: (root.itinerary.trafficDelay || 0) >= 60
-                    variant: "body"
+                    font.pixelSize: Silica.Theme.fontSizeSmall
                     color: M.traffic
                     width: Math.min(implicitWidth, parent.width)
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.Wrap
                     elide: Text.ElideNone
                     text: qsTr("+%1 min traffic").arg(Math.round((root.itinerary.trafficDelay || 0) / 60))
                 }
             }
 
-            MText {
+            Silica.Label {
                 width: parent.width
-                wrapMode: Text.WordWrap
+                wrapMode: Text.Wrap
                 elide: Text.ElideNone
-                variant: "body"
-                color: M.inkMuted
+                font.pixelSize: Silica.Theme.fontSizeSmall
+                color: Silica.Theme.secondaryColor
                 text: Fmt.distance(root.itinerary.length || 0, AppSettings.units) + " · " + qsTr("arrive ") + (root.itinerary.arrivalText || "")
             }
         }
@@ -80,8 +81,8 @@ Card {
         RoundIconButton {
             id: goButton
             iconName: "navigation"
-            bg: M.buttonFill
-            iconColor: M.buttonInk
+            bg: Silica.Theme.highlightBackgroundColor
+            iconColor: Silica.Theme.primaryColor
             anchors.verticalCenter: parent.verticalCenter
             onClicked: root.goClicked()
         }

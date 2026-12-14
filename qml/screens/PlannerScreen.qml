@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
@@ -20,6 +21,8 @@ Item {
     // False in wide windows: the route is then shown on the big map beside
     // the list instead of in a map window inside the card.
     property bool inlineMap: true
+    // Opaque surfaces are necessary around the shared map preview hole.
+    readonly property color pageSurface: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
 
     function emitFrame() {
         if (previewIndex < 0)
@@ -52,7 +55,7 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         height: header.height
-        color: M.bg
+        color: root.pageSurface
     }
 
     Column {
@@ -67,65 +70,67 @@ Item {
         // so the route results remain accessible with five stops or in landscape.
         Item {
             width: parent.width
-            height: Math.min(journeyCard.height + M.spacingS * 2,
+            height: Math.min(journeyCard.height + Silica.Theme.paddingSmall * 2,
                              Math.max(100 * M.dp, root.height * 0.48))
-            Flickable {
+            Silica.SilicaFlickable {
                 id: journeyScroll
+                Silica.VerticalScrollDecorator {}
                 anchors.fill: parent
                 clip: true
                 contentWidth: width
-                contentHeight: journeyCard.height + M.spacingS * 2
+                contentHeight: journeyCard.height + Silica.Theme.paddingSmall * 2
                 flickableDirection: Flickable.VerticalFlick
                 boundsBehavior: Flickable.StopAtBounds
 
                 Rectangle {
                     id: journeyCard
-                    x: M.spacingM
-                    y: M.spacingS
-                    width: Math.max(0, journeyScroll.width - 2 * M.spacingM)
-                    height: journeyColumn.height + 2 * M.spacingS
-                    radius: M.radiusCard
-                    color: M.surface
-                    border.color: M.outline
-                    border.width: Math.max(1, M.dp * 0.5)
+                    x: Silica.Theme.horizontalPageMargin
+                    y: Silica.Theme.paddingSmall
+                    width: Math.max(0, journeyScroll.width - 2 * Silica.Theme.horizontalPageMargin)
+                    height: journeyColumn.height + 2 * Silica.Theme.paddingSmall
+                    radius: 0
+                    color: root.pageSurface
+                    border.width: 0
 
                     Column {
                         id: journeyColumn
-                        x: M.spacingS
-                        y: M.spacingS
-                        width: Math.max(0, journeyCard.width - 2 * M.spacingS)
+                        x: Silica.Theme.paddingSmall
+                        y: Silica.Theme.paddingSmall
+                        width: Math.max(0, journeyCard.width - 2 * Silica.Theme.paddingSmall)
 
                         Item {
                             width: parent.width
-                            height: 40 * M.dp
+                            height: Silica.Theme.itemSizeSmall
                             RoundIconButton {
                                 id: back
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: 40 * M.dp
+                                width: Silica.Theme.itemSizeSmall
                                 height: width
                                 iconName: "arrow_back"
                                 elevation: 0
-                                bg: M.surface
+                                bg: root.pageSurface
+                                        iconColor: Silica.Theme.primaryColor
                                 onClicked: root.closed()
                             }
-                            MText {
+                            Silica.Label {
                                 anchors.left: back.right
                                 anchors.right: swap.left
-                                anchors.margins: M.spacingXs
+                                anchors.margins: Silica.Theme.paddingSmall
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: qsTr("Your journey")
-                                variant: "subtitle"
+                                font.pixelSize: Silica.Theme.fontSizeMedium
                             }
                             RoundIconButton {
                                 id: swap
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: 40 * M.dp
+                                width: Silica.Theme.itemSizeSmall
                                 height: width
                                 iconName: "swap_vert"
                                 elevation: 0
-                                bg: M.surface
+                                bg: root.pageSurface
+                                        iconColor: Silica.Theme.primaryColor
                                 onClicked: TripPlanner.swap()
                             }
                         }
@@ -141,7 +146,7 @@ Item {
                             delegate: Item {
                                 id: pointRow
                                 width: journeyColumn.width
-                                height: 48 * M.dp
+                                height: Math.max(Silica.Theme.itemSizeMedium, placeText.height + 2 * Silica.Theme.paddingSmall)
                                 readonly property bool via: modelData.kind === "via"
                                 readonly property bool first: modelData.kind === "from"
                                 readonly property bool last: modelData.kind === "to"
@@ -152,7 +157,7 @@ Item {
                                     width: Math.max(1, 2 * M.dp)
                                     y: pointRow.first ? parent.height / 2 : 0
                                     height: pointRow.first || pointRow.last ? parent.height / 2 : parent.height
-                                    color: M.outline
+                                    color: Silica.Theme.secondaryColor
                                 }
                                 Rectangle {
                                     x: 4 * M.dp
@@ -168,11 +173,11 @@ Item {
                                         size: 15 * M.dp
                                         color: "white"
                                     }
-                                    MText {
+                                    Silica.Label {
                                         anchors.centerIn: parent
                                         visible: pointRow.via
                                         text: String(pointRow.stopIndex + 1)
-                                        variant: "caption"
+                                        font.pixelSize: Silica.Theme.fontSizeExtraSmall
                                         color: "white"
                                     }
                                 }
@@ -182,28 +187,29 @@ Item {
                                     anchors.left: parent.left
                                     anchors.leftMargin: 38 * M.dp
                                     anchors.right: pointRow.via ? actions.left : editArrow.left
-                                    anchors.rightMargin: M.spacingXs
+                                    anchors.rightMargin: Silica.Theme.paddingSmall
                                     anchors.verticalCenter: parent.verticalCenter
-                                    MText {
+                                    Silica.Label {
                                         width: parent.width
-                                        variant: "caption"
-                                        color: M.inkMuted
+                                        font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                                        color: Silica.Theme.secondaryColor
                                         text: pointRow.first ? qsTr("Start") : pointRow.last ? qsTr("Destination") : qsTr("Via %1").arg(pointRow.stopIndex + 1)
                                     }
-                                    MText {
+                                    Silica.Label {
                                         width: parent.width
+                                        wrapMode: Text.Wrap
                                         text: modelData.place.title || (pointRow.first ? qsTr("Your location") : pointRow.last ? qsTr("Choose destination") : qsTr("Intermediate stop"))
                                     }
                                 }
                                 Icon {
                                     id: editArrow
                                     anchors.right: parent.right
-                                    anchors.rightMargin: M.spacingXs
+                                    anchors.rightMargin: Silica.Theme.paddingSmall
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: !pointRow.via
                                     name: "chevron_right"
                                     size: 20 * M.dp
-                                    color: M.inkMuted
+                                    color: Silica.Theme.secondaryColor
                                 }
                                 MouseArea {
                                     anchors.fill: parent
@@ -217,24 +223,27 @@ Item {
                                     visible: pointRow.via
                                     spacing: 0
                                     RoundIconButton {
-                                        width: 40 * M.dp; height: width
-                                        elevation: 0; bg: M.surface
+                                        width: Silica.Theme.itemSizeSmall; height: width
+                                        elevation: 0; bg: root.pageSurface
+                                        iconColor: Silica.Theme.primaryColor
                                         iconName: "expand_less"
                                         enabled: pointRow.stopIndex > 0
                                         opacity: enabled ? 1 : 0.3
                                         onClicked: TripPlanner.moveVia(pointRow.stopIndex, pointRow.stopIndex - 1)
                                     }
                                     RoundIconButton {
-                                        width: 40 * M.dp; height: width
-                                        elevation: 0; bg: M.surface
+                                        width: Silica.Theme.itemSizeSmall; height: width
+                                        elevation: 0; bg: root.pageSurface
+                                        iconColor: Silica.Theme.primaryColor
                                         iconName: "expand_more"
                                         enabled: pointRow.stopIndex + 1 < TripPlanner.vias.length
                                         opacity: enabled ? 1 : 0.3
                                         onClicked: TripPlanner.moveVia(pointRow.stopIndex, pointRow.stopIndex + 1)
                                     }
                                     RoundIconButton {
-                                        width: 40 * M.dp; height: width
-                                        elevation: 0; bg: M.surface
+                                        width: Silica.Theme.itemSizeSmall; height: width
+                                        elevation: 0; bg: root.pageSurface
+                                        iconColor: Silica.Theme.primaryColor
                                         iconName: "close"
                                         onClicked: TripPlanner.removeVia(pointRow.stopIndex)
                                     }
@@ -256,11 +265,11 @@ Item {
             }
         }
 
-        MText {
+        Silica.Label {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            color: M.inkMuted
+            color: Silica.Theme.secondaryColor
             visible: TripPlanner.from.locationSource === "cached" || TripPlanner.to.locationSource === "cached"
             text: qsTr("Provisional route from saved location. Updating when GPS is ready.")
         }
@@ -303,7 +312,7 @@ Item {
             height: visible ? 44*M.dp : 0
             Row {
                 anchors.centerIn: parent
-                spacing: M.spacingXs
+                spacing: Silica.Theme.paddingSmall
                 TextButton {
                     text: qsTr("Earlier")
                     enabled: TripPlanner.earlierJourneysAvailable && TripPlanner.status.transit !== "loading"
@@ -337,27 +346,27 @@ Item {
         // Opaque backdrop for the loading/error states; when routes are
         // listed every row paints its own background so the map can show
         // through the preview window.
-        Rectangle { anchors.fill: parent; color: M.bg; visible: parent.status_ !== "ok" }
+        Rectangle { anchors.fill: parent; color: root.pageSurface; visible: parent.status_ !== "ok" }
 
         Column {
             visible: parent.status_ === "loading"
             anchors.centerIn: parent
-            spacing: M.spacingS
-            MText { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Planning…"); color: M.inkMuted }
+            spacing: Silica.Theme.paddingSmall
+            Silica.Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Planning…"); color: Silica.Theme.secondaryColor }
         }
 
         Column {
             visible: parent.status_ === "error" || parent.status_ === "empty"
             anchors.centerIn: parent
-            anchors.margins: M.spacingL
-            width: parent.width - M.spacingL * 2
-            spacing: M.spacingS
-            Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "error"; size: 32 * M.dp; color: M.inkMuted }
-            MText {
+            anchors.margins: Silica.Theme.paddingLarge
+            width: parent.width - Silica.Theme.paddingLarge * 2
+            spacing: Silica.Theme.paddingSmall
+            Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "error"; size: 32 * M.dp; color: Silica.Theme.secondaryColor }
+            Silica.Label {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                color: M.inkMuted
+                color: Silica.Theme.secondaryColor
                 text: parent.status_ === "error" ? (TripPlanner.errors[TripPlanner.selectedMode] || qsTr("Couldn't plan this route."))
                                                   : qsTr("No routes found.")
             }
@@ -375,28 +384,28 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             visible: TripPlanner.selectedMode === "car" && TripPlanner.tollCountries.length > 0
-            height: visible ? tollColumn.height + M.spacingS * 2 : 0
+            height: visible ? tollColumn.height + Silica.Theme.paddingSmall * 2 : 0
             readonly property var notAvoided: (listArea.list_[0] || {}).tollsNotAvoided || []
 
-            Rectangle { anchors.fill: parent; color: M.bg }
+            Rectangle { anchors.fill: parent; color: root.pageSurface }
 
             Column {
                 id: tollColumn
-                x: M.spacingM
-                y: M.spacingS
-                width: parent.width - M.spacingM * 2
+                x: Silica.Theme.horizontalPageMargin
+                y: Silica.Theme.paddingSmall
+                width: parent.width - Silica.Theme.horizontalPageMargin * 2
 
-                MText { variant: "caption"; color: M.inkMuted; text: qsTr("Toll roads on this route") }
+                Silica.Label { font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor; text: qsTr("Toll roads on this route") }
 
                 Repeater {
                     model: TripPlanner.tollCountries
                     delegate: Item {
                         width: tollColumn.width
                         height: 44 * M.dp
-                        MText {
+                        Silica.Label {
                             anchors.left: parent.left
                             anchors.right: tollSwitch.left
-                            anchors.rightMargin: M.spacingS
+                            anchors.rightMargin: Silica.Theme.paddingSmall
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
                             text: qsTr("Avoid tolls in %1").arg(Fmt.countryName(modelData.code))
@@ -411,7 +420,7 @@ Item {
                     }
                 }
 
-                MText {
+                Silica.Label {
                     visible: tollCard.notAvoided.length > 0
                     width: parent.width
                     wrapMode: Text.WordWrap
@@ -426,8 +435,9 @@ Item {
             }
         }
 
-        Flickable {
+        Silica.SilicaFlickable {
             id: routeList
+            Silica.VerticalScrollDecorator {}
             anchors.top: tollCard.bottom
             anchors.left: parent.left
             anchors.right: parent.right
@@ -453,19 +463,19 @@ Item {
                         readonly property real mapH: root.inlineMap ? 240 * M.dp : 0
 
                         width: rows.width
-                        height: M.spacingM + (cardLoader.item ? cardLoader.item.height : 0) + (mapH + M.spacingM) * prog + M.spacingM
+                        height: Silica.Theme.horizontalPageMargin + (cardLoader.item ? cardLoader.item.height : 0) + (mapH + Silica.Theme.horizontalPageMargin) * prog + Silica.Theme.horizontalPageMargin
 
                         // Background everywhere except the map window (hole).
-                        Rectangle { x: 0; y: 0; width: parent.width; height: hole.y; color: M.bg }
-                        Rectangle { x: 0; y: hole.y; width: hole.x; height: hole.height; color: M.bg }
-                        Rectangle { x: hole.x + hole.width; y: hole.y; width: parent.width - x; height: hole.height; color: M.bg }
-                        Rectangle { x: 0; y: hole.y + hole.height; width: parent.width; height: parent.height - y; color: M.bg }
+                        Rectangle { x: 0; y: 0; width: parent.width; height: hole.y; color: root.pageSurface }
+                        Rectangle { x: 0; y: hole.y; width: hole.x; height: hole.height; color: root.pageSurface }
+                        Rectangle { x: hole.x + hole.width; y: hole.y; width: parent.width - x; height: hole.height; color: root.pageSurface }
+                        Rectangle { x: 0; y: hole.y + hole.height; width: parent.width; height: parent.height - y; color: root.pageSurface }
 
                         Loader {
                             id: cardLoader
-                            x: M.spacingM
-                            y: M.spacingM
-                            width: parent.width - M.spacingM * 2
+                            x: Silica.Theme.horizontalPageMargin
+                            y: Silica.Theme.horizontalPageMargin
+                            width: parent.width - Silica.Theme.horizontalPageMargin * 2
                             sourceComponent: TripPlanner.selectedMode === "transit" ? transitCardComp : routeCardComp
                             onLoaded: {
                                 item.itinerary = modelData
@@ -476,9 +486,9 @@ Item {
                         // The map shows through here (see previewFrame).
                         Item {
                             id: hole
-                            x: M.spacingM
-                            y: M.spacingM + (cardLoader.item ? cardLoader.item.height : 0) + M.spacingM
-                            width: parent.width - M.spacingM * 2
+                            x: Silica.Theme.horizontalPageMargin
+                            y: Silica.Theme.horizontalPageMargin + (cardLoader.item ? cardLoader.item.height : 0) + Silica.Theme.horizontalPageMargin
+                            width: parent.width - Silica.Theme.horizontalPageMargin * 2
                             height: delegateRoot.mapH * delegateRoot.prog
                             visible: delegateRoot.prog > 0.01 && root.inlineMap
                             Rectangle {
@@ -520,7 +530,7 @@ Item {
                 y: rows.height
                 width: routeList.width
                 height: Math.max(0, routeList.height - rows.height)
-                color: M.bg
+                color: root.pageSurface
             }
         }
     }

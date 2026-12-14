@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
@@ -23,106 +24,121 @@ Item {
         default: return ""
         }
     }
-    Rectangle { anchors.fill: parent; color: M.surface; MouseArea { anchors.fill: parent } }
-    Item {
-        id: header
-        y: M.topInset
-        width: parent.width; height: 56*M.dp
-        RoundIconButton {
-            id: back
-            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-            iconName: "arrow_back"
-            onClicked: root.closed()
-        }
-        MText {
-            anchors.left: back.right; anchors.right: refresh.left
-            anchors.verticalCenter: parent.verticalCenter
-            variant: "title"; text: qsTr("Service details")
-        }
-        TextButton {
-            id: refresh
-            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("Refresh"); enabled: !TransitBoard.serviceBusy
-            opacity: enabled ? 1 : 0.45
-            onClicked: TransitBoard.refreshService()
-        }
-    }
-    Column {
-        id: info
-        anchors.top: header.bottom
-        anchors.left: parent.left; anchors.right: parent.right
-        anchors.margins: M.spacingM
-        spacing: M.spacingS
-        MText {
-            width: parent.width; variant: "title"; wrapMode: Text.WordWrap
-            text: root.trip.origin && root.trip.destination ?
-                qsTr("%1 → %2").arg(root.trip.origin).arg(root.trip.destination) : (root.service.headsign || "")
-        }
-        LineBadge {
-            label: root.service.lineName || Fmt.transitLabel(root.service.transportMode || "")
-            iconName: Fmt.transitIcon(root.service.transportMode || "")
-            lineColor: Fmt.transitServiceColor(root.service)
-            textColor: Fmt.contrastingText(Fmt.transitServiceColor(root.service))
-            visible: width <= info.width
-        }
-        MText {
-            width: parent.width; wrapMode: Text.WordWrap
-            color: M.inkMuted; text: root.trip.agency || root.service.agency || ""
-            visible: text.length > 0
-        }
-        MText {
-            width: parent.width; wrapMode: Text.WordWrap
-            visible: !!root.service.cancelled
-            text: qsTr("Service cancelled")
-            font.weight: M.weightSemiBold
-        }
-        MText {
-            width: parent.width; wrapMode: Text.WordWrap
-            visible: TransitBoard.serviceBusy || TransitBoard.serviceError.length > 0
-            text: TransitBoard.serviceBusy ? qsTr("Loading calling points…") :
-                TransitBoard.serviceError + ((root.trip.stops || []).length ? "\n" + qsTr("Showing previously fetched details.") : "")
-        }
-        TextButton {
-            visible: !!root.trip.tripId
-            text: root.showTravelInfo ? qsTr("Hide accessibility and travel information") : qsTr("Accessibility and travel information")
-            onClicked: root.showTravelInfo=!root.showTravelInfo
-        }
-        Column {
-            width: parent.width; spacing: M.spacingXs
-            visible: root.showTravelInfo && !!root.trip.tripId
-            MText {
-                width: parent.width; wrapMode: Text.WordWrap; variant: "caption"
-                text: root.travelInfo(root.trip.wheelchairAccess) || qsTr("Wheelchair access: information unavailable")
-            }
-            MText {
-                width: parent.width; wrapMode: Text.WordWrap; variant: "caption"
-                text: root.travelInfo(root.trip.bicycleCarriage) || qsTr("Bicycle carriage: information unavailable")
-            }
-            MText {
-                width: parent.width; wrapMode: Text.WordWrap; variant: "caption"
-                text: root.travelInfo(root.trip.reservationStatus) || qsTr("Reservation: information unavailable")
-            }
-            MText {
-                width: parent.width; wrapMode: Text.WordWrap; variant: "caption"; color: M.inkMuted
-                text: qsTr("Data supplied through Transitous. Confirm access, carriage and booking requirements with the operator before travelling.")
-            }
-        }
-        PrimaryButton {
-            visible: (root.trip.segments || []).some(function(s) { return s.coordinates && s.coordinates.length >= 2 })
-            text: qsTr("Show route on map")
-            onClicked: root.mapRequested(root.trip.segments,root.trip.stops || [],root.service.stopId || "")
-        }
-        MText {
-            width: parent.width; variant: "caption"; color: M.inkMuted
-            text: qsTr("Calling points · Arrival / departure")
-        }
-    }
-    ListView {
+    readonly property color pageSurface: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
+    Rectangle { anchors.fill: parent; color: root.pageSurface; MouseArea { anchors.fill: parent } }
+    Silica.SilicaListView {
         id: stops
-        anchors.top: info.bottom; anchors.topMargin: M.spacingS
+        anchors.top: parent.top
         anchors.left: parent.left; anchors.right: parent.right
         anchors.bottom: attribution.top
         clip: true; boundsBehavior: Flickable.StopAtBounds
+        Silica.VerticalScrollDecorator {}
+        Silica.PullDownMenu {
+            Silica.MenuItem {
+                text: qsTr("Refresh")
+                enabled: !TransitBoard.serviceBusy
+                onClicked: TransitBoard.refreshService()
+            }
+        }
+        header: Column {
+            width: stops.width
+            spacing: Silica.Theme.paddingSmall
+            Item {
+                width: parent.width
+                height: pageHeading.height
+                Silica.PageHeader { id: pageHeading; title: qsTr("Service details") }
+                RoundIconButton {
+                    anchors.left: parent.left
+                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "arrow_back"
+                    bg: "transparent"
+                    iconColor: Silica.Theme.primaryColor
+                    elevation: 0
+                    onClicked: root.closed()
+                }
+            }
+            Column {
+                id: info
+                x: Silica.Theme.horizontalPageMargin
+                width: Math.max(0, parent.width - 2*x)
+                spacing: Silica.Theme.paddingSmall
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeLarge; wrapMode: Text.Wrap
+                    text: root.trip.origin && root.trip.destination ?
+                        qsTr("%1 → %2").arg(root.trip.origin).arg(root.trip.destination) : (root.service.headsign || "")
+                }
+                LineBadge {
+                    label: root.service.lineName || Fmt.transitLabel(root.service.transportMode || "")
+                    iconName: Fmt.transitIcon(root.service.transportMode || "")
+                    lineColor: Fmt.transitServiceColor(root.service)
+                    textColor: Fmt.contrastingText(Fmt.transitServiceColor(root.service))
+                    visible: width <= info.width
+                }
+                Silica.Label {
+                    width: parent.width; wrapMode: Text.Wrap
+                    color: Silica.Theme.secondaryColor; text: root.trip.agency || root.service.agency || ""
+                    visible: text.length > 0
+                }
+                Silica.Label {
+                    width: parent.width; wrapMode: Text.Wrap
+                    visible: !!root.service.cancelled
+                    text: qsTr("Service cancelled")
+                    font.weight: M.weightSemiBold
+                }
+                Silica.Label {
+                    width: parent.width; wrapMode: Text.Wrap
+                    visible: TransitBoard.serviceBusy || TransitBoard.serviceError.length > 0
+                    text: TransitBoard.serviceBusy ? qsTr("Loading calling points…") :
+                        TransitBoard.serviceError + ((root.trip.stops || []).length ? "\n" + qsTr("Showing previously fetched details.") : "")
+                }
+                Silica.BackgroundItem {
+                    width: parent.width
+                    visible: !!root.trip.tripId
+                    height: visible ? Math.max(Silica.Theme.itemSizeSmall, travelLabel.height + 2*Silica.Theme.paddingSmall) : 0
+                    onClicked: root.showTravelInfo = !root.showTravelInfo
+                    Silica.Label {
+                        id: travelLabel
+                        width: parent.width
+                        anchors.verticalCenter: parent.verticalCenter
+                        wrapMode: Text.Wrap
+                        color: Silica.Theme.highlightColor
+                        text: root.showTravelInfo ? qsTr("Hide accessibility and travel information") : qsTr("Accessibility and travel information")
+                    }
+                }
+                Column {
+                    width: parent.width; spacing: Silica.Theme.paddingSmall
+                    visible: root.showTravelInfo && !!root.trip.tripId
+                    Silica.Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                        text: root.travelInfo(root.trip.wheelchairAccess) || qsTr("Wheelchair access: information unavailable")
+                    }
+                    Silica.Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                        text: root.travelInfo(root.trip.bicycleCarriage) || qsTr("Bicycle carriage: information unavailable")
+                    }
+                    Silica.Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                        text: root.travelInfo(root.trip.reservationStatus) || qsTr("Reservation: information unavailable")
+                    }
+                    Silica.Label {
+                        width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor
+                        text: qsTr("Data supplied through Transitous. Confirm access, carriage and booking requirements with the operator before travelling.")
+                    }
+                }
+                Silica.Button {
+                    width: parent.width
+                    visible: (root.trip.segments || []).some(function(s) { return s.coordinates && s.coordinates.length >= 2 })
+                    text: qsTr("Show route on map")
+                    onClicked: root.mapRequested(root.trip.segments,root.trip.stops || [],root.service.stopId || "")
+                }
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor
+                    text: qsTr("Calling points · Arrival / departure")
+                }
+
+            }
+        }
         model: root.trip.stops || []
         delegate: Item {
             id: point
@@ -130,88 +146,91 @@ Item {
             property bool actionsOpen: false
             property bool selected: !!stop.stopId && stop.stopId === root.service.stopId
             width: stops.width
-            height: content.height + 2*M.spacingM
+            height: content.height + 2*Silica.Theme.horizontalPageMargin
             Rectangle {
                 anchors.fill: parent
                 visible: point.selected
-                color: M.primary; opacity: 0.10
+                color: Silica.Theme.highlightColor; opacity: 0.10
             }
             Rectangle {
-                x: M.spacingM+6*M.dp; width: 2*M.dp
+                x: Silica.Theme.horizontalPageMargin+6*M.dp; width: 2*M.dp
                 anchors.top: parent.top; anchors.bottom: parent.bottom
-                anchors.topMargin: index === 0 ? M.spacingM+7*M.dp : 0
-                anchors.bottomMargin: index === stops.count-1 ? parent.height-M.spacingM-7*M.dp : 0
+                anchors.topMargin: index === 0 ? Silica.Theme.horizontalPageMargin+7*M.dp : 0
+                anchors.bottomMargin: index === stops.count-1 ? parent.height-Silica.Theme.horizontalPageMargin-7*M.dp : 0
                 color: Fmt.transitServiceColor(root.service)
             }
             Rectangle {
-                x: M.spacingM; y: M.spacingM
+                x: Silica.Theme.horizontalPageMargin; y: Silica.Theme.horizontalPageMargin
                 width: 14*M.dp; height: width; radius: width/2
-                color: point.selected ? M.primary : M.surface
+                color: point.selected ? Silica.Theme.highlightColor : root.pageSurface
                 border.color: Fmt.transitServiceColor(root.service)
                 border.width: 2*M.dp
             }
             Column {
                 id: content
-                x: 2*M.spacingM+14*M.dp; y: M.spacingM
-                width: parent.width-x-M.spacingM
-                spacing: M.spacingXs
-                MText {
-                    width: parent.width; variant: "subtitle"; wrapMode: Text.WordWrap
+                x: 2*Silica.Theme.horizontalPageMargin+14*M.dp; y: Silica.Theme.horizontalPageMargin
+                width: parent.width-x-Silica.Theme.horizontalPageMargin
+                spacing: Silica.Theme.paddingSmall
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeMedium; wrapMode: Text.Wrap
                     text: point.stop.name || ""
                     font.weight: point.selected ? M.weightSemiBold : M.weightMedium
                     font.strikeout: !!point.stop.cancelled
                 }
-                TextButton {
-                    visible:typeof point.stop.lat==="number" && typeof point.stop.lng==="number"
-                    text:point.actionsOpen ? qsTr("Hide journey options") : qsTr("Journey options")
-                    onClicked:point.actionsOpen=!point.actionsOpen
+                Silica.Button {
+                    width: parent.width
+                    visible: typeof point.stop.lat === "number" && typeof point.stop.lng === "number"
+                    height: visible ? implicitHeight : 0
+                    text: point.actionsOpen ? qsTr("Hide journey options") : qsTr("Journey options")
+                    onClicked: point.actionsOpen = !point.actionsOpen
                 }
-                Row {
-                    visible:point.actionsOpen
-                    spacing:M.spacingS
-                    TextButton { text:qsTr("Travel to"); onClicked:root.journeyRequested(point.stop,"to") }
-                    TextButton { text:qsTr("Travel from"); onClicked:root.journeyRequested(point.stop,"from") }
+                Column {
+                    width: parent.width
+                    visible: point.actionsOpen
+                    spacing: Silica.Theme.paddingSmall
+                    Silica.Button { width: parent.width; text: qsTr("Travel to"); onClicked: root.journeyRequested(point.stop, "to") }
+                    Silica.Button { width: parent.width; text: qsTr("Travel from"); onClicked: root.journeyRequested(point.stop, "from") }
                 }
-                MText {
-                    width: parent.width; variant: "caption"; color: M.primary
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.highlightColor
                     visible: point.selected
                     text: qsTr("Selected stop")
                 }
                 Row {
-                    width: parent.width; spacing: M.spacingS
+                    width: parent.width; spacing: Silica.Theme.paddingMedium
                     Repeater {
                         model: ["arrival","departure"]
                         delegate: Column {
-                            width: (content.width-M.spacingS)/2
-                            MText {
-                                width: parent.width; variant: "caption"; color: M.inkMuted
+                            width: (content.width-Silica.Theme.paddingMedium)/2
+                            Silica.Label {
+                                width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor
                                 text: modelData === "arrival" ? qsTr("Arrival") : qsTr("Departure")
                             }
-                            MText {
-                                width: parent.width; variant: "caption"; color: M.inkMuted
+                            Silica.Label {
+                                width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor
                                 visible: !!point.stop[modelData+"Date"]
                                 text: point.stop[modelData+"Date"] ? Qt.formatDate(new Date(point.stop[modelData+"Date"]+"T12:00:00"),"ddd d MMM") : ""
                             }
-                            MText {
+                            Silica.Label {
                                 width: parent.width
                                 text: point.stop[modelData+"Scheduled"] || point.stop[modelData+"Text"] || "—"
                                 font.strikeout: !!point.stop.cancelled
                             }
-                            MText {
-                                width: parent.width; variant: "caption"; wrapMode: Text.WordWrap
+                            Silica.Label {
+                                width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; wrapMode: Text.Wrap
                                 visible: !!point.stop[modelData+"Live"] && !point.stop.cancelled
                                 text: qsTr("Expected %1").arg(point.stop[modelData+"Expected"] || "")
                             }
                         }
                     }
                 }
-                MText {
-                    width: parent.width; variant: "caption"; wrapMode: Text.WordWrap
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; wrapMode: Text.Wrap
                     visible: !!point.stop.platform
                     text: qsTr("Platform %1").arg(point.stop.platform || "")
                 }
-                MText {
-                    width: parent.width; variant: "caption"; wrapMode: Text.WordWrap
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; wrapMode: Text.Wrap
                     visible: point.stop.cancelled || !point.stop.pickupAllowed || !point.stop.dropoffAllowed
                     text: point.stop.cancelled ? qsTr("Cancelled stop") :
                         !point.stop.pickupAllowed && !point.stop.dropoffAllowed ? qsTr("No boarding or alighting") :
@@ -221,12 +240,12 @@ Item {
             Divider { anchors.bottom: parent.bottom; width: parent.width }
         }
     }
-    MText {
+    Silica.Label {
         id: attribution
         anchors.bottom: parent.bottom
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.margins: M.spacingM
-        variant: "caption"; color: M.inkMuted; wrapMode: Text.WordWrap
+        anchors.margins: Silica.Theme.horizontalPageMargin
+        font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor; wrapMode: Text.Wrap
         text: qsTr("Transitous · Expected times only where available")
     }
 }

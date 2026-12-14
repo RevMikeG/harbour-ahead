@@ -1,4 +1,5 @@
 import QtQuick 2.6
+import Sailfish.Silica 1.0 as Silica
 import "../theme"
 import "../components"
 import "../theme/Fmt.js" as Fmt
@@ -30,120 +31,127 @@ Item {
         default: return qsTr("Scheduled")
         }
     }
-    Rectangle { anchors.fill: parent; color: M.surface; MouseArea { anchors.fill: parent } }
-    Item {
-        id: header
-        y: M.topInset
-        width: parent.width; height: 56*M.dp
-        RoundIconButton {
-            id: back
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            iconName: "arrow_back"
-            onClicked: { root.closing=true; TransitBoard.setBoardForeground(false); root.closed() }
-        }
-        MText {
-            anchors.left: back.right; anchors.right: refresh.left
-            anchors.verticalCenter: parent.verticalCenter
-            variant: "title"
-            text: qsTr("Public transport")
-        }
-        TextButton {
-            id: refresh
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            enabled: !TransitBoard.boardBusy
-            opacity: enabled ? 1 : 0.45
-            text: qsTr("Refresh")
-            onClicked: TransitBoard.refreshBoard()
-        }
-    }
-    Column {
-        id: controls
-        anchors.top: header.bottom
-        anchors.left: parent.left; anchors.right: parent.right
-        anchors.margins: M.spacingM
-        spacing: M.spacingS
-        MText {
-            width: parent.width; variant: "title"; wrapMode: Text.WordWrap
-            text: TransitBoard.selectedStop.name || TransitBoard.selectedStop.title || ""
-        }
-        MText {
-            width: parent.width; variant: "caption"; color: M.inkMuted
-            wrapMode: Text.WordWrap
-            text: TransitBoard.selectedStop.locality || ""
-            visible: text.length > 0
-        }
-        TextButton {
-            text: TransitBoard.selectedFavourite ? qsTr("Remove favourite") : qsTr("Add to favourites")
-            enabled: !!TransitBoard.selectedStop.stopId
-            onClicked: TransitBoard.toggleFavourite(TransitBoard.selectedStop)
-        }
-        Row {
-            spacing:M.spacingS
-            visible:typeof TransitBoard.selectedStop.lat==="number" && typeof TransitBoard.selectedStop.lng==="number"
-            TextButton { text:qsTr("Travel to"); onClicked:root.journeyRequested(TransitBoard.selectedStop,"to") }
-            TextButton { text:qsTr("Travel from"); onClicked:root.journeyRequested(TransitBoard.selectedStop,"from") }
-        }
-        Row {
-            spacing: M.spacingS
-            Chip {
-                label: qsTr("Departures"); filled: !TransitBoard.arrivals
-                enabled: !TransitBoard.boardBusy
-                onClicked: if (TransitBoard.arrivals) TransitBoard.openBoard(TransitBoard.selectedStop,false)
-            }
-            Chip {
-                label: qsTr("Arrivals"); filled: TransitBoard.arrivals
-                enabled: !TransitBoard.boardBusy
-                onClicked: if (!TransitBoard.arrivals) TransitBoard.openBoard(TransitBoard.selectedStop,true)
-            }
-        }
-        MText {
-            width: parent.width; variant: "caption"; color: M.inkMuted
-            wrapMode: Text.WordWrap
-            text: TransitBoard.boardBusy ? qsTr("Updating timetable…") :
-                !TransitBoard.currentPage ? qsTr("Browsing timetable · Automatic refresh paused") :
-                TransitBoard.updatedText.length ? qsTr("Last updated %1").arg(TransitBoard.updatedText) : ""
-            visible: text.length > 0
-        }
-        MText {
-            width: parent.width; wrapMode: Text.WordWrap
-            visible: TransitBoard.boardError.length > 0
-            text: TransitBoard.boardError + (TransitBoard.rows.length ? "\n" + qsTr("Showing previously fetched times.") : "")
-        }
-    }
-    ListView {
+    readonly property color pageSurface: Silica.Theme.colorScheme === Silica.Theme.LightOnDark ? "#202126" : "#f2f2f7"
+    Rectangle { anchors.fill: parent; color: root.pageSurface; MouseArea { anchors.fill: parent } }
+    Silica.SilicaListView {
         id: services
-        anchors.top: controls.bottom
-        anchors.topMargin: M.spacingS
+        anchors.top: parent.top
         anchors.left: parent.left; anchors.right: parent.right
         anchors.bottom: pagination.top
         clip: true
+        Silica.VerticalScrollDecorator {}
+        Silica.PullDownMenu {
+            Silica.MenuItem {
+                text: qsTr("Refresh")
+                enabled: !TransitBoard.boardBusy
+                onClicked: TransitBoard.refreshBoard()
+            }
+            Silica.MenuItem {
+                text: TransitBoard.selectedFavourite ? qsTr("Remove favourite") : qsTr("Add to favourites")
+                enabled: !!TransitBoard.selectedStop.stopId
+                onClicked: TransitBoard.toggleFavourite(TransitBoard.selectedStop)
+            }
+            Silica.MenuItem {
+                text: qsTr("Travel to")
+                visible: typeof TransitBoard.selectedStop.lat === "number" && typeof TransitBoard.selectedStop.lng === "number"
+                onClicked: root.journeyRequested(TransitBoard.selectedStop, "to")
+            }
+            Silica.MenuItem {
+                text: qsTr("Travel from")
+                visible: typeof TransitBoard.selectedStop.lat === "number" && typeof TransitBoard.selectedStop.lng === "number"
+                onClicked: root.journeyRequested(TransitBoard.selectedStop, "from")
+            }
+        }
+        header: Column {
+            width: services.width
+            spacing: Silica.Theme.paddingSmall
+            Item {
+                width: parent.width
+                height: pageHeading.height
+                Silica.PageHeader { id: pageHeading; title: qsTr("Public transport") }
+                RoundIconButton {
+                    anchors.left: parent.left
+                    anchors.leftMargin: Silica.Theme.horizontalPageMargin
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "arrow_back"
+                    bg: "transparent"
+                    iconColor: Silica.Theme.primaryColor
+                    elevation: 0
+                    onClicked: { root.closing = true; TransitBoard.setBoardForeground(false); root.closed() }
+                }
+            }
+            Column {
+                x: Silica.Theme.horizontalPageMargin
+                width: Math.max(0, parent.width - 2*x)
+                spacing: Silica.Theme.paddingSmall
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeLarge; wrapMode: Text.Wrap
+                    text: TransitBoard.selectedStop.name || TransitBoard.selectedStop.title || ""
+                }
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor
+                    wrapMode: Text.Wrap
+                    text: TransitBoard.selectedStop.locality || ""
+                    visible: text.length > 0
+                }
+                Silica.ComboBox {
+                    width: parent.width
+                    label: qsTr("Public transport")
+                    currentIndex: TransitBoard.arrivals ? 1 : 0
+                    enabled: !TransitBoard.boardBusy
+                    menu: Silica.ContextMenu {
+                        Silica.MenuItem {
+                            text: qsTr("Departures")
+                            onClicked: if (TransitBoard.arrivals) TransitBoard.openBoard(TransitBoard.selectedStop, false)
+                        }
+                        Silica.MenuItem {
+                            text: qsTr("Arrivals")
+                            onClicked: if (!TransitBoard.arrivals) TransitBoard.openBoard(TransitBoard.selectedStop, true)
+                        }
+                    }
+                }
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor
+                    wrapMode: Text.Wrap
+                    text: TransitBoard.boardBusy ? qsTr("Updating timetable…") :
+                        !TransitBoard.currentPage ? qsTr("Browsing timetable · Automatic refresh paused") :
+                        TransitBoard.updatedText.length ? qsTr("Last updated %1").arg(TransitBoard.updatedText) : ""
+                    visible: text.length > 0
+                }
+                Silica.Label {
+                    width: parent.width; wrapMode: Text.Wrap
+                    visible: TransitBoard.boardError.length > 0
+                    text: TransitBoard.boardError + (TransitBoard.rows.length ? "\n" + qsTr("Showing previously fetched times.") : "")
+                }
+
+            }
+        }
         model: TransitBoard.rows
         boundsBehavior: Flickable.StopAtBounds
-        delegate: Item {
+        delegate: Silica.BackgroundItem {
             id: serviceRow
+            onClicked: if (serviceRow.service.tripId) root.serviceChosen(serviceRow.service)
             property var service: modelData
             width: services.width
-            height: Math.max(details.height,times.height) + 2*M.spacingM + 1
+            height: Math.max(details.height,times.height) + 2*Silica.Theme.horizontalPageMargin + 1
             Column {
                 id: times
-                x: M.spacingM; y: M.spacingM
-                width: 76*M.dp
-                spacing: M.spacingXs
-                MText {
-                    width: parent.width; variant: "caption"; color: M.inkMuted
+                x: Silica.Theme.horizontalPageMargin; y: Silica.Theme.horizontalPageMargin
+                width: Math.max(0, Math.min(services.width * 0.27, 3 * Silica.Theme.iconSizeMedium))
+                spacing: Silica.Theme.paddingSmall
+                Silica.Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor
                     visible: !!serviceRow.service.localDate
                     text: serviceRow.service.localDate ? Qt.formatDate(new Date(serviceRow.service.localDate+"T12:00:00"),"ddd d MMM") : ""
                 }
-                MText {
-                    width: parent.width; variant: "title"
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeLarge
                     text: serviceRow.service.scheduledText || serviceRow.service.timeText || "—"
                     font.strikeout: serviceRow.service.cancelled
                 }
-                MText {
-                    width: parent.width; variant: "caption"
-                    color: M.inkMuted
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    color: Silica.Theme.secondaryColor
                     visible: serviceRow.service.realTime && !serviceRow.service.cancelled &&
                         serviceRow.service.expectedText !== serviceRow.service.scheduledText
                     text: serviceRow.service.expectedText || ""
@@ -152,11 +160,11 @@ Item {
             Column {
                 id: details
                 anchors.left: times.right; anchors.right: parent.right
-                anchors.leftMargin: M.spacingS; anchors.rightMargin: M.spacingM + (serviceRow.service.tripId ? 22*M.dp : 0)
-                y: M.spacingM
-                spacing: M.spacingXs
-                MText {
-                    width: parent.width; variant: "subtitle"; wrapMode: Text.WordWrap
+                anchors.leftMargin: Silica.Theme.paddingMedium; anchors.rightMargin: Silica.Theme.horizontalPageMargin + (serviceRow.service.tripId ? 22*M.dp : 0)
+                y: Silica.Theme.horizontalPageMargin
+                spacing: Silica.Theme.paddingSmall
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeMedium; wrapMode: Text.Wrap
                     text: serviceRow.service.headsign || serviceRow.service.lineName || Fmt.transitLabel(serviceRow.service.transportMode)
                 }
                 LineBadge {
@@ -166,68 +174,76 @@ Item {
                     textColor: Fmt.contrastingText(Fmt.transitServiceColor(serviceRow.service))
                     visible: width <= details.width
                 }
-                MText {
-                    width: parent.width; variant: "caption"; wrapMode: Text.WordWrap
-                    color: M.inkMuted
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; wrapMode: Text.Wrap
+                    color: Silica.Theme.secondaryColor
                     text: [serviceRow.service.agency || "",
                         serviceRow.service.platform ? qsTr("Platform %1").arg(serviceRow.service.platform) : ""].filter(function(s){return s.length>0}).join(" · ")
                     visible: text.length > 0
                 }
-                MText {
-                    width: parent.width; variant: "caption"; wrapMode: Text.WordWrap
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; wrapMode: Text.Wrap
                     visible: serviceRow.service.scheduledPlatform && serviceRow.service.platform &&
                         serviceRow.service.scheduledPlatform !== serviceRow.service.platform
                     text: qsTr("Previously platform %1").arg(serviceRow.service.scheduledPlatform)
                 }
-                MText {
-                    width: parent.width; variant: "caption"; wrapMode: Text.WordWrap
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; wrapMode: Text.Wrap
                     text: root.statusText(serviceRow.service)
                     font.weight: M.weightSemiBold
-                    color: serviceRow.service.status === "scheduled" ? M.inkMuted : M.ink
+                    color: serviceRow.service.status === "scheduled" ? Silica.Theme.secondaryColor : Silica.Theme.primaryColor
                 }
             }
             Icon {
-                anchors.right: parent.right; anchors.rightMargin: M.spacingS
+                anchors.right: parent.right; anchors.rightMargin: Silica.Theme.paddingMedium
                 anchors.verticalCenter: parent.verticalCenter
-                name: "chevron_right"; size: 20*M.dp; color: M.inkMuted
+                name: "chevron_right"; size: 20*M.dp; color: Silica.Theme.secondaryColor
                 visible: !!serviceRow.service.tripId
             }
             Divider { anchors.bottom: parent.bottom; width: parent.width }
-            Ripple {
-                enabled: !!serviceRow.service.tripId
-                rippleColor: Qt.rgba(0,0,0,0.06)
-                onClicked: root.serviceChosen(serviceRow.service)
+
+        }
+        footer: Item {
+            width: services.width
+            height: emptyLabel.visible ? emptyLabel.height + 2 * Silica.Theme.paddingLarge : 0
+            Silica.Label {
+                id: emptyLabel
+                x: Silica.Theme.horizontalPageMargin
+                y: Silica.Theme.paddingLarge
+                width: parent.width - 2*x
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                visible: !TransitBoard.boardBusy && !TransitBoard.boardError.length && TransitBoard.rows.length === 0
+                text: TransitBoard.currentPage ? (TransitBoard.arrivals ? qsTr("No upcoming arrivals found.") : qsTr("No upcoming departures found.")) : qsTr("No services on this page.")
             }
         }
-    }
-    MText {
-        anchors.centerIn: services
-        width: services.width-2*M.spacingM
-        horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-        visible: !TransitBoard.boardBusy && !TransitBoard.boardError.length && TransitBoard.rows.length === 0
-        text: TransitBoard.currentPage ? (TransitBoard.arrivals ? qsTr("No upcoming arrivals found.") : qsTr("No upcoming departures found.")) : qsTr("No services on this page.")
     }
     Item {
         id: pagination
         anchors.left: parent.left; anchors.right: parent.right
         anchors.bottom: attribution.top
-        height: 44*M.dp
+        height: paginationRow.height + 2 * Silica.Theme.paddingSmall
         Row {
+            id: paginationRow
             anchors.centerIn: parent
-            spacing: M.spacingS
-            TextButton {
+            width: Math.max(0, parent.width - 2 * Silica.Theme.horizontalPageMargin)
+            spacing: Silica.Theme.paddingSmall
+            Silica.Button {
+                width: (paginationRow.width - 2 * paginationRow.spacing) / 3
                 text: qsTr("Earlier")
                 enabled: TransitBoard.hasEarlier && !TransitBoard.boardBusy
                 opacity: enabled ? 1 : 0.45
                 onClicked: TransitBoard.earlierBoard()
             }
-            TextButton {
+            Silica.Button {
+                width: (paginationRow.width - 2 * paginationRow.spacing) / 3
                 text: qsTr("Now")
                 enabled: !TransitBoard.currentPage && !TransitBoard.boardBusy
                 opacity: enabled ? 1 : 0.45
                 onClicked: TransitBoard.currentBoard()
             }
-            TextButton {
+            Silica.Button {
+                width: (paginationRow.width - 2 * paginationRow.spacing) / 3
                 text: qsTr("Later")
                 enabled: TransitBoard.hasLater && !TransitBoard.boardBusy
                 opacity: enabled ? 1 : 0.45
@@ -235,12 +251,12 @@ Item {
             }
         }
     }
-    MText {
+    Silica.Label {
         id: attribution
         anchors.bottom: parent.bottom
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.margins: M.spacingM
-        variant: "caption"; color: M.inkMuted; wrapMode: Text.WordWrap
+        anchors.margins: Silica.Theme.horizontalPageMargin
+        font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor; wrapMode: Text.Wrap
         text: qsTr("Transitous · Real-time information where available")
     }
     Component.onDestruction: { if (!root.closing) TransitBoard.closeBoard() }

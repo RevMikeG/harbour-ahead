@@ -168,7 +168,8 @@ bool OpenTransitClient::freshBoard(
 
 QPointer<QNetworkReply> OpenTransitClient::request(
     const QUrl &url,
-    JsonCallback callback)
+    JsonCallback callback,
+    const QByteArray &body)
 {
     if (url.isEmpty()) {
         QTimer::singleShot(0, this, [callback]() {
@@ -199,7 +200,17 @@ QPointer<QNetworkReply> OpenTransitClient::request(
         false);
 #endif
 
-    auto *reply = m_network.get(request);
+    QNetworkReply *reply = nullptr;
+
+    if (body.isNull()) {
+        reply = m_network.get(request);
+    } else {
+        request.setHeader(
+            QNetworkRequest::ContentTypeHeader,
+            QStringLiteral("application/json"));
+
+        reply = m_network.post(request, body);
+    }
 
     reply->setReadBufferSize(64 * 1024);
 
@@ -371,4 +382,258 @@ QPointer<QNetworkReply> OpenTransitClient::fetchBoard(
 
             callback(true, board, QString());
         });
+}
+
+QUrl OpenTransitClient::enrichmentUrl(
+    const QUrl &origin,
+    bool development)
+{
+    QUrl url = validatedOrigin(
+        origin.toString(), development);
+
+    if (url.isEmpty())
+        return {};
+
+    url.setPath("/v1/rail/enrich");
+
+    return url;
+}
+
+QPointer<QNetworkReply> OpenTransitClient::enrichBoard(
+    const QUrl &origin,
+    const QString &stopId,
+    bool arrivals,
+    const QJsonArray &services,
+    Callback callback,
+    bool development)
+{
+    const QUrl url = enrichmentUrl(
+        origin, development);
+
+    const QString direction = arrivals
+        ? QStringLiteral("arrivals")
+        : QStringLiteral("departures");
+
+    if (url.isEmpty()
+        || stopId.size() > 128
+        || !stopId.startsWith(
+            QStringLiteral("gb-national-rail_"))
+        || services.size() > 100) {
+
+        QTimer::singleShot(0, this, [callback]() {
+            callback(false, {},
+                     "Invalid railway enrichment request");
+        });
+
+        return {};
+    }
+
+    QJsonObject payload{
+        {"stop_id", stopId},
+        {"direction", direction},
+        {"services", services}
+    };
+
+    const QByteArray body =
+        QJsonDocument(payload).toJson(
+            QJsonDocument::Compact);
+
+    if (body.size() > 512 * 1024) {
+        QTimer::singleShot(0, this, [callback]() {
+            callback(false, {},
+                     "Railway enrichment request too large");
+        });
+
+        return {};
+    }
+
+    const bool allowSynthetic =
+        development && url.scheme() == "http";
+
+    return request(
+        url,
+        [callback, allowSynthetic, direction](
+            bool ok,
+            const QJsonObject &json,
+            const QString &error) {
+
+            if (!ok) {
+                callback(false, {}, error);
+                return;
+            }
+
+            auto reject = [&callback]() {
+                callback(false, {},
+                         "Invalid railway enrichment response");
+            };
+
+            if (json.value("schema_version").toInt() != 1
+                || json.value("provider").toString() != "darwin"
+                || !json.value("synthetic").isBool()
+                || !json.value("updates").isArray()) {
+                reject();
+                return;
+            }
+
+            const bool synthetic =
+                json.value("synthetic").toBool();
+
+            if (synthetic && !allowSynthetic) {
+                reject();
+                return;
+            }
+
+            if (json.value("status").toString() != "ok") {
+                callback(false, {},
+                         "Railway enrichment unavailable");
+                return;
+            }
+
+            const QString crs =
+                json.value("station_crs").toString();
+
+            if (!validCrs(crs)) {
+                reject();
+                return;
+            }
+
+            const auto updates =
+                json.value("updates").toArray();
+
+            if (updates.size() > 100) {
+                reject();
+                return;
+            }
+
+            QSet<QString> tripIds;
+            QSet<QString> serviceIds;
+
+            const QSet<QString> statuses = {
+                QStringLiteral("on_time"),
+                QStringLiteral("delayed"),
+                QStringLiteral("cancelled"),
+                QStringLiteral("departed")
+            };
+
+            auto validTimestamp = [](const QJsonValue &value) {
+                static const QRegularExpression zone(
+                    QStringLiteral("(Z|[+-][0-9]{2}:[0-9]{2})$"));
+
+                return value.isString()
+                    && zone.match(value.toString()).hasMatch()
+                    && QDateTime::fromString(
+                        value.toString(), Qt::ISODate).isValid();
+            };
+
+            for (const auto &entry : updates) {
+                if (!entry.isObject()) {
+                    reject();
+                    return;
+                }
+
+                const auto update = entry.toObject();
+
+                const QString tripId =
+                    update.value("trip_id").toString();
+
+                if (tripId.isEmpty()
+                    || tripId.size() > 1024
+                    || tripIds.contains(tripId)
+                    || update.value("station_crs").toString() != crs
+                    || update.value("direction").toString() != direction
+                    || !validTimestamp(update.value("scheduled_time"))
+                    || !update.value("enrichment").isObject()) {
+
+                    reject();
+                    return;
+                }
+
+                tripIds.insert(tripId);
+
+                const auto live =
+                    update.value("enrichment").toObject();
+
+                const QString serviceId =
+                    live.value("service_id").toString();
+
+                const QString status =
+                    live.value("status").toString();
+
+                if (live.value("provider").toString() != "darwin"
+                    || serviceId.isEmpty()
+                    || serviceId.size() > 1024
+                    || serviceIds.contains(serviceId)
+                    || !statuses.contains(status)
+                    || !live.value("realtime").toBool(false)
+                    || !live.value("synthetic").isBool()
+                    || live.value("synthetic").toBool() != synthetic
+                    || live.value("match_method").toString()
+                        != "verified_uid_exact_schedule"
+                    || live.value("attribution").toString().trimmed().isEmpty()) {
+
+                    reject();
+                    return;
+                }
+
+                serviceIds.insert(serviceId);
+
+                for (const QString &key : {
+                        QStringLiteral("expected_time"),
+                        QStringLiteral("actual_time")}) {
+
+                    const auto value = live.value(key);
+
+                    if (!value.isUndefined()
+                        && !value.isNull()
+                        && !validTimestamp(value)) {
+
+                        reject();
+                        return;
+                    }
+                }
+
+                if ((status == "on_time" || status == "delayed")
+                    && !validTimestamp(live.value("expected_time"))) {
+                    reject();
+                    return;
+                }
+
+                if (status == "departed"
+                    && !validTimestamp(live.value("actual_time"))) {
+                    reject();
+                    return;
+                }
+
+                for (const QString &key : {
+                        QStringLiteral("platform"),
+                        QStringLiteral("delay_reason"),
+                        QStringLiteral("cancellation_reason")}) {
+
+                    const auto value = live.value(key);
+
+                    if (!value.isUndefined()
+                        && !value.isNull()
+                        && !value.isString()) {
+
+                        reject();
+                        return;
+                    }
+                }
+
+                if (!validTimestamp(live.value("generated_at"))
+                    || !validTimestamp(live.value("fetched_at"))) {
+                    reject();
+                    return;
+                }
+
+                if (!synthetic
+                    && !OpenTransitClient::freshBoard(live)) {
+                    reject();
+                    return;
+                }
+            }
+
+            callback(true, json.toVariantMap(), QString());
+
+        }, body);
 }

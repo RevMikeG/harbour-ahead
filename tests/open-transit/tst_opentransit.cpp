@@ -651,6 +651,195 @@ private slots:
                  QString("transitous"));
     }
 
+
+    void enrichmentEndpointUrl()
+    {
+        const auto url = OpenTransitClient::enrichmentUrl(
+            QUrl("https://transit.example.org"));
+
+        QCOMPARE(url.path(),
+                 QString("/v1/rail/enrich"));
+    }
+
+    void insecureEnrichmentEndpoint()
+    {
+        QVERIFY(OpenTransitClient::enrichmentUrl(
+            QUrl("http://transit.example.org"),
+            true).isEmpty());
+    }
+
+    void productionEnrichmentLoopbackRejected()
+    {
+        QVERIFY(OpenTransitClient::enrichmentUrl(
+            QUrl("http://127.0.0.1:8780")).isEmpty());
+    }
+
+    void developmentEnrichmentLoopbackAllowed()
+    {
+        QVERIFY(!OpenTransitClient::enrichmentUrl(
+            QUrl("http://127.0.0.1:8780"),
+            true).isEmpty());
+    }
+
+    void invalidEnrichmentStation()
+    {
+        bool finished = false;
+        bool success = true;
+
+        OpenTransitClient client;
+
+        client.enrichBoard(
+            QUrl("http://127.0.0.1:8780"),
+            "gb-dft-bods_3200YNF10060",
+            false, QJsonArray(),
+            [&](bool ok, const QVariantMap &,
+                const QString &) {
+                success = ok;
+                finished = true;
+            }, true);
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 1000);
+        QVERIFY(!success);
+    }
+
+    void excessiveEnrichmentServiceCount()
+    {
+        QJsonArray services;
+
+        for (int i = 0; i < 101; ++i)
+            services.append(QJsonObject());
+
+        bool finished = false;
+        bool success = true;
+
+        OpenTransitClient client;
+
+        client.enrichBoard(
+            QUrl("http://127.0.0.1:8780"),
+            "gb-national-rail_910GCONONLY",
+            false, services,
+            [&](bool ok, const QVariantMap &,
+                const QString &) {
+                success = ok;
+                finished = true;
+            }, true);
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 1000);
+        QVERIFY(!success);
+    }
+
+    void excessiveEnrichmentRequestSize()
+    {
+        QJsonArray services;
+
+        services.append(QJsonObject{
+            {"oversized", QString(530000, 'X')}
+        });
+
+        bool finished = false;
+        bool success = true;
+
+        OpenTransitClient client;
+
+        client.enrichBoard(
+            QUrl("http://127.0.0.1:8780"),
+            "gb-national-rail_910GCONONLY",
+            false, services,
+            [&](bool ok, const QVariantMap &,
+                const QString &) {
+                success = ok;
+                finished = true;
+            }, true);
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 1000);
+        QVERIFY(!success);
+    }
+
+    void httpRailwayEnrichment()
+    {
+        if (!qEnvironmentVariableIsSet(
+                "AHEAD_TRANSIT_HTTP_TEST"))
+            QSKIP("HTTP integration server not enabled");
+
+        QJsonObject event{
+            {"tripId",
+             "20261215_08:10_gb-national-rail_Y42115_20261214_20270515"},
+            {"mode", "REGIONAL_RAIL"},
+            {"agencyName", "Northern"},
+            {"tripFrom", QJsonObject{
+                {"stopCode", "SKI"},
+                {"parentId", "gb-national-rail_910GSKPT"}
+            }},
+            {"tripTo", QJsonObject{
+                {"stopCode", "LDS"},
+                {"parentId", "gb-national-rail_910GLEEDS"}
+            }},
+            {"place", QJsonObject{
+                {"stopCode", "CEY"},
+                {"parentId", "gb-national-rail_910GCONONLY"},
+                {"scheduledDeparture",
+                 "2026-12-15T08:15:00Z"}
+            }}
+        };
+
+        QJsonArray services;
+        services.append(event);
+
+        bool finished = false;
+        bool success = false;
+        QVariantMap result;
+        QString error;
+
+        const bool enabled =
+            qgetenv("AHEAD_TRANSIT_HTTP_TEST") == "enabled";
+
+        OpenTransitClient client;
+
+        client.enrichBoard(
+            QUrl("http://127.0.0.1:8780"),
+            "gb-national-rail_910GCONONLY",
+            false, services,
+            [&](bool ok, const QVariantMap &data,
+                const QString &message) {
+                success = ok;
+                result = data;
+                error = message;
+                finished = true;
+            }, true);
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 10000);
+
+        if (enabled) {
+            QVERIFY2(success, qPrintable(error));
+
+            QVERIFY(result.value("synthetic").toBool());
+
+            const auto updates =
+                result.value("updates").toList();
+
+            QCOMPARE(updates.size(), 1);
+
+            const auto update =
+                updates.first().toMap();
+
+            QCOMPARE(update.value("trip_id").toString(),
+                     event.value("tripId").toString());
+
+            const auto live =
+                update.value("enrichment").toMap();
+
+            QCOMPARE(live.value("status").toString(),
+                     QString("delayed"));
+
+            QCOMPARE(live.value("platform").toString(),
+                     QString("2"));
+
+        } else {
+            QVERIFY(!success);
+            QVERIFY(result.isEmpty());
+        }
+    }
+
 };
 
 QTEST_GUILESS_MAIN(OpenTransitTests)

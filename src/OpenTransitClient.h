@@ -6,6 +6,7 @@
 #include <QNetworkReply>
 #include <QPointer>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QUrl>
 #include <QVariantMap>
 #include <functional>
@@ -52,13 +53,26 @@ public:
         Callback callback,
         bool development = false);
 
+    static QUrl enrichmentUrl(
+        const QUrl &origin,
+        bool development = false);
+
+    QPointer<QNetworkReply> enrichBoard(
+        const QUrl &origin,
+        const QString &stopId,
+        bool arrivals,
+        const QJsonArray &services,
+        Callback callback,
+        bool development = false);
+
 private:
     using JsonCallback = std::function<void(
         bool, const QJsonObject &, const QString &)>;
 
     QPointer<QNetworkReply> request(
         const QUrl &url,
-        JsonCallback callback);
+        JsonCallback callback,
+        const QByteArray &body = QByteArray());
 
     QNetworkAccessManager m_network;
 };

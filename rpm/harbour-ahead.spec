@@ -1,8 +1,8 @@
 Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
-Version:    1.2.2
-Release:    3
+Version:    1.2.3
+Release:    1
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -199,6 +199,10 @@ echo "PASS: application resource permissions"
 %{_datadir}/%{name}/fixtures
 
 %changelog
+* Tue Dec 15 2026 RevMikeG - 1.2.3-1
+- Limit journey bar reports to one upcoming speed restriction and one other active traffic report.
+- Preserve underlying incident matching and spoken warnings.
+
 * Mon Dec 14 2026 RevMikeG - 1.2.2-3
 - Use a Sailfish-style glowing back indicator in map preview banners.
 - Retain the existing banner-only return gesture and map interactions.

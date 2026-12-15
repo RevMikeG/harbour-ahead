@@ -120,7 +120,33 @@ Item {
         }
         return out
     }
-    readonly property var displayedIncidents: incidentPreview ? previewIncidents() : Navigator.journeyBarIncidents
+    // Limit only the presentation: speech and route matching retain all reports.
+    function isSpeedReport(it) {
+        return it.type === "nh_speed" ||
+            (it.type === "nh_signal" && !it.laneClosed &&
+             !(it.closedLanes && it.closedLanes.length) &&
+             (Number(it.mandatory_mph) > 0 || Number(it.advisory_mph) > 0))
+    }
+    function limitedJourneyReports(items) {
+        var speed = null, other = null
+        for (var i=0; i<items.length; ++i) {
+            var it=items[i], distance=Number(it.distance)
+            if (!isFinite(distance) || distance < 0) continue
+            // Planned reports remain in the underlying collection, not the active alert slots.
+            if (it.planned) continue
+            if (isSpeedReport(it)) {
+                if (!speed || distance < Number(speed.distance)) speed=it
+            } else {
+                if (!other || distance < Number(other.distance)) other=it
+            }
+        }
+        var result=[]
+        if (speed) result.push(speed)
+        if (other) result.push(other)
+        result.sort(function(a,b) { return Number(a.fraction)-Number(b.fraction) })
+        return result
+    }
+    readonly property var displayedIncidents: limitedJourneyReports(incidentPreview ? previewIncidents() : Navigator.journeyBarIncidents)
     function clusterIncidents(items, h) {
         var groups = [], spacing = 34 * M.dp
         if (h <= spacing) return groups
@@ -225,7 +251,7 @@ Item {
     readonly property bool nhPreviewAllowed: journeyBar.visible && !root.gpsStale
         && !root.simulate && Navigator.snapped && AppSettings.privateTrafficEnabled
         && AppSettings.trafficIncidents && Navigator.distanceToManeuver > Math.max(500, Navigator.currentSpeed * 35)
-    readonly property var approachingNh: nhPreviewAllowed ? nearestNh(Navigator.journeyBarIncidents) : null
+    readonly property var approachingNh: nhPreviewAllowed ? nearestNh(root.displayedIncidents) : null
     function nearestNh(items) {
         for (var i = 0; i < items.length; ++i) {
             var it = items[i]
@@ -1026,8 +1052,8 @@ Item {
                         MText {
                             id: incidentSpeed
                             anchors.centerIn: parent
-                            readonly property real limit: Number(modelData.items[0].type === "nh_signal" ? modelData.items[0].mandatory_mph : modelData.items[0].speed_mph)
-                            visible: (modelData.items[0].type === "nh_speed" || modelData.items[0].type === "nh_signal") && limit > 0
+                            readonly property real limit: Number(modelData.items[0].type === "nh_signal" ? (modelData.items[0].mandatory_mph || modelData.items[0].advisory_mph) : modelData.items[0].speed_mph)
+                            visible: root.isSpeedReport(modelData.items[0]) && limit > 0
                             text: visible ? String(limit) : ""
                             color: "#ffffff"
                             font.pixelSize: 14 * M.dp

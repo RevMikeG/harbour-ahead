@@ -22,7 +22,7 @@ grep '^VERSION =' harbour-ahead.pro
 grep -E '^(Version|Release):' rpm/harbour-ahead.spec
 ```
 
-For Ahead 1.2.2 these identify version 1.2.2 and RPM release 3.
+For Ahead 1.2.3-1 these identify version 1.2.3 and RPM release 1.
 
 ## Prepare the mapping engine
 
@@ -59,7 +59,7 @@ sfdk -c target=SailfishOS-5.1.0.11-aarch64 -c no-fix-version build
 The application RPM is produced under `RPMS/`. The separate fixtures RPM is intended for development and is not required for ordinary navigation.
 
 ```bash
-sfdk -c target=SailfishOS-5.1.0.11-aarch64 check RPMS/harbour-ahead-1.2.2-3.aarch64.rpm
+sfdk -c target=SailfishOS-5.1.0.11-aarch64 check RPMS/harbour-ahead-1.2.3-1.aarch64.rpm
 ```
 
 The bundled mapping plugin depends on deprecated OpenSSL 1.1. Private library packaging may produce RPM lint diagnostics. SDK validation is not equivalent to Jolla Store approval.

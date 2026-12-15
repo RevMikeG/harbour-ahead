@@ -12,6 +12,26 @@ Silica.Page {
     signal mapRequested(var segments, var stops, string selectedId)
     readonly property var service: TransitBoard.service
     readonly property var trip: TransitBoard.serviceDetails
+    readonly property bool darwinService:
+        root.service.provider === "darwin"
+
+    function darwinPointStatus(point) {
+        switch (point.status) {
+        case "cancelled":
+            return qsTr("Cancelled")
+        case "actual":
+            return qsTr("Actual %1").arg(point.actual_text || "")
+        case "on_time":
+            return qsTr("On time")
+        case "delayed":
+            return qsTr("Expected %1").arg(point.expected_text || "")
+        case "early":
+            return qsTr("Expected %1").arg(point.expected_text || "")
+        default:
+            return point.expected_text || qsTr("Scheduled")
+        }
+    }
+
     property bool showTravelInfo: false
     property real savedScroll: 0
     property alias scrollPosition: stops.contentY
@@ -116,7 +136,7 @@ Silica.Page {
                     Silica.Label {
                         width: parent.width
                         wrapMode: Text.Wrap
-                        visible: !root.service.cancelled
+                        visible: !root.service.cancelled && !!root.service.expectedText
                         text: root.service.darwinStatus === "departed"
                             ? qsTr("Actual time: %1").arg(root.service.expectedText || "")
                             : qsTr("Expected time: %1").arg(root.service.expectedText || "")
@@ -157,7 +177,9 @@ Silica.Page {
                         color: Silica.Theme.secondaryColor
                         text: root.service.darwinSynthetic
                             ? qsTr("Development test data — not actual train running information")
-                            : qsTr("Live update for the selected station. Other calling points are supplied through Transitous.")
+                            : root.darwinService
+                                ? qsTr("Live railway information supplied by National Rail Darwin.")
+                                : qsTr("Live update for the selected station. Other calling points are supplied through Transitous.")
                     }
                 }
                 Silica.Label {
@@ -206,14 +228,176 @@ Silica.Page {
                     text: qsTr("Show route on map")
                     onClicked: root.mapRequested(root.trip.segments,root.trip.stops || [],root.service.stopId || "")
                 }
+
+                Column {
+                    width: parent.width
+                    spacing: Silica.Theme.paddingMedium
+                    visible: root.darwinService
+
+                    Repeater {
+                        model: root.darwinService ? [
+                            {
+                                title: qsTr("Previous calling points"),
+                                groups: root.trip.previous_calling_points || []
+                            },
+                            {
+                                title: qsTr("Selected station"),
+                                selected: true
+                            },
+                            {
+                                title: qsTr("Subsequent calling points"),
+                                groups: root.trip.subsequent_calling_points || []
+                            }
+                        ] : []
+
+                        delegate: Column {
+                            id: section
+                            property var sectionData: modelData
+
+                            width: parent.width
+                            spacing: Silica.Theme.paddingSmall
+
+                            Silica.SectionHeader {
+                                text: section.sectionData.title
+                            }
+
+                            Column {
+                                width: parent.width
+                                visible: !!section.sectionData.selected
+                                spacing: Silica.Theme.paddingSmall
+
+                                Silica.Label {
+                                    width: parent.width
+                                    color: Silica.Theme.highlightColor
+                                    font.weight: M.weightSemiBold
+                                    wrapMode: Text.Wrap
+                                    text: root.service.stopName || ""
+                                }
+
+                                Silica.Label {
+                                    width: parent.width
+                                    wrapMode: Text.Wrap
+                                    text: root.service.scheduledText || ""
+                                }
+                            }
+
+                            Repeater {
+                                model: section.sectionData.groups || []
+
+                                delegate: Column {
+                                    id: group
+                                    property var groupData: modelData
+
+                                    width: parent.width
+                                    spacing: Silica.Theme.paddingSmall
+
+                                    Silica.Label {
+                                        width: parent.width
+                                        wrapMode: Text.Wrap
+                                        color: Silica.Theme.highlightColor
+
+                                        visible:
+                                            group.groupData.service_change_required ||
+                                            group.groupData.association_cancelled ||
+                                            section.sectionData.groups.length > 1
+
+                                        text: [
+                                            section.sectionData.groups.length > 1
+                                                ? qsTr("Service portion %1").arg(index + 1)
+                                                : "",
+                                            group.groupData.service_change_required
+                                                ? qsTr("Change of service required")
+                                                : "",
+                                            group.groupData.association_cancelled
+                                                ? qsTr("Service portion cancelled")
+                                                : ""
+                                        ].filter(function(value) {
+                                            return value.length > 0
+                                        }).join(" · ")
+                                    }
+
+                                    Repeater {
+                                        model: group.groupData.calling_points || []
+
+                                        delegate: Column {
+                                            id: railwayPoint
+                                            property var pointData: modelData
+
+                                            width: parent.width
+                                            spacing: Silica.Theme.paddingSmall
+
+                                            Row {
+                                                width: parent.width
+                                                spacing: Silica.Theme.paddingMedium
+
+                                                Silica.Label {
+                                                    width: parent.width * 0.23
+                                                    text: railwayPoint.pointData.scheduled_text || "—"
+                                                    font.strikeout: railwayPoint.pointData.cancelled
+                                                    color: Silica.Theme.secondaryColor
+                                                }
+
+                                                Column {
+                                                    width: Math.max(0,
+                                                        parent.width * 0.77 -
+                                                        Silica.Theme.paddingMedium)
+
+                                                    Silica.Label {
+                                                        width: parent.width
+                                                        wrapMode: Text.Wrap
+                                                        text: railwayPoint.pointData.name || ""
+                                                        font.strikeout:
+                                                            railwayPoint.pointData.cancelled
+                                                    }
+
+                                                    Silica.Label {
+                                                        width: parent.width
+                                                        wrapMode: Text.Wrap
+                                                        font.pixelSize:
+                                                            Silica.Theme.fontSizeExtraSmall
+
+                                                        color: Silica.Theme.secondaryColor
+
+                                                        text: root.darwinPointStatus(
+                                                            railwayPoint.pointData)
+                                                    }
+
+                                                    Silica.Label {
+                                                        width: parent.width
+                                                        wrapMode: Text.Wrap
+                                                        font.pixelSize:
+                                                            Silica.Theme.fontSizeExtraSmall
+
+                                                        visible:
+                                                            railwayPoint.pointData.affected_by_diversion
+
+                                                        text: qsTr("Affected by diversion")
+                                                    }
+                                                }
+                                            }
+
+                                            Divider {
+                                                width: parent.width
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Silica.Label {
-                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor
+                    width: parent.width
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    color: Silica.Theme.secondaryColor
+                    visible: !root.darwinService
                     text: qsTr("Calling points · Arrival / departure")
                 }
 
             }
         }
-        model: root.trip.stops || []
+        model: root.darwinService ? [] : (root.trip.stops || [])
         delegate: Item {
             id: point
             property var stop: modelData

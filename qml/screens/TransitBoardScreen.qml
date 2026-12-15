@@ -136,7 +136,12 @@ Silica.Page {
         model: TransitBoard.rows
         delegate: Silica.BackgroundItem {
             id: serviceRow
-            onClicked: if (serviceRow.service.tripId) root.serviceChosen(serviceRow.service)
+            readonly property bool selectable:
+                !!serviceRow.service.tripId ||
+                (serviceRow.service.provider === "darwin" &&
+                 !!serviceRow.service.darwinServiceId)
+
+            onClicked: if (selectable) root.serviceChosen(serviceRow.service)
             property var service: modelData
             width: services.width
             height: Math.max(details.height,times.height) + 2*Silica.Theme.horizontalPageMargin + 1
@@ -166,7 +171,7 @@ Silica.Page {
             Column {
                 id: details
                 anchors.left: times.right; anchors.right: parent.right
-                anchors.leftMargin: Silica.Theme.paddingMedium; anchors.rightMargin: Silica.Theme.horizontalPageMargin + (serviceRow.service.tripId ? 22*M.dp : 0)
+                anchors.leftMargin: Silica.Theme.paddingMedium; anchors.rightMargin: Silica.Theme.horizontalPageMargin + (serviceRow.selectable ? 22*M.dp : 0)
                 y: Silica.Theme.horizontalPageMargin
                 spacing: Silica.Theme.paddingSmall
                 Silica.Label {
@@ -224,7 +229,7 @@ Silica.Page {
                 anchors.right: parent.right; anchors.rightMargin: Silica.Theme.paddingMedium
                 anchors.verticalCenter: parent.verticalCenter
                 name: "chevron_right"; size: 20*M.dp; color: Silica.Theme.secondaryColor
-                visible: !!serviceRow.service.tripId
+                visible: serviceRow.selectable
             }
             Divider { anchors.bottom: parent.bottom; width: parent.width }
 

@@ -362,6 +362,126 @@ private slots:
         QVERIFY(!OpenTransitClient::freshBoard(board));
     }
 
+
+    void nativeRowsPreserved()
+    {
+        const auto board = parse(fixture);
+
+        QVERIFY(!board.isEmpty());
+
+        const auto rows =
+            OpenTransitParser::liveRailRows(
+                board, "gb-national-rail_910GCONONLY");
+
+        QCOMPARE(
+            rows.size(),
+            fixture.value("services").toArray().size());
+    }
+
+    void nativeRowProvider()
+    {
+        const auto rows =
+            OpenTransitParser::liveRailRows(
+                parse(fixture), "TEST");
+
+        QVERIFY(!rows.isEmpty());
+
+        const auto row = rows.first().toMap();
+
+        QCOMPARE(
+            row.value("provider").toString(),
+            QString("darwin"));
+
+        QCOMPARE(
+            row.value("transportMode").toString(),
+            QString("train"));
+    }
+
+    void nativeRowTripIdIsolation()
+    {
+        const auto rows =
+            OpenTransitParser::liveRailRows(
+                parse(fixture), "TEST");
+
+        QVERIFY(!rows.isEmpty());
+
+        for (const auto &entry : rows) {
+
+            const auto row = entry.toMap();
+
+            QVERIFY(
+                row.value("tripId").toString().isEmpty());
+
+            QVERIFY(
+                !row.value("darwinServiceId")
+                    .toString().isEmpty());
+        }
+    }
+
+    void nativeRowDetailsPreserved()
+    {
+        const auto rows =
+            OpenTransitParser::liveRailRows(
+                parse(fixture), "TEST");
+
+        QVERIFY(!rows.isEmpty());
+
+        const auto details =
+            rows.first().toMap()
+                .value("darwinDetails").toMap();
+
+        QVERIFY(!details.isEmpty());
+
+        QVERIFY(details.contains(
+            "previous_calling_points"));
+
+        QVERIFY(details.contains(
+            "subsequent_calling_points"));
+    }
+
+    void nativeRowPlatformSuppression()
+    {
+        auto board = parse(fixture);
+
+        board["platform_available"] = false;
+
+        const auto rows =
+            OpenTransitParser::liveRailRows(
+                board, "TEST");
+
+        QVERIFY(!rows.isEmpty());
+
+        for (const auto &entry : rows)
+            QVERIFY(entry.toMap().value("platform")
+                        .toString().isEmpty());
+    }
+
+    void nativeUnavailableStation()
+    {
+        auto board = parse(fixture);
+
+        board["available"] = false;
+
+        QVERIFY(
+            OpenTransitParser::liveRailRows(
+                board, "TEST").isEmpty());
+    }
+
+    void nativeRowStationIdentity()
+    {
+        const auto rows =
+            OpenTransitParser::liveRailRows(
+                parse(fixture),
+                "gb-national-rail_910GCONONLY");
+
+        QVERIFY(!rows.isEmpty());
+
+        QCOMPARE(
+            rows.first().toMap()
+                .value("stopId").toString(),
+            QString("gb-national-rail_910GCONONLY"));
+    }
+
     void liveNetworkRequest()
     {
         if (qgetenv("AHEAD_DARWIN_LIVE_TEST") != "1")

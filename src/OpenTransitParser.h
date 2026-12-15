@@ -3,6 +3,7 @@
 
 #include <QJsonObject>
 #include <QVariantMap>
+#include <QVariantList>
 #include <QString>
 
 class OpenTransitParser
@@ -10,6 +11,10 @@ class OpenTransitParser
 public:
     static QString parseStationResolution(
         const QJsonObject &json);
+
+    static QVariantList liveRailRows(
+        const QVariantMap &board,
+        const QString &stopId);
 
     static QVariantMap parseLiveRailBoard(
         const QJsonObject &json,

@@ -103,6 +103,10 @@ private:
     QTimer m_serviceRetry;
     QPointer<QNetworkReply> m_serviceReply;
     void fetchService();
+    void refreshDarwinService();
+    void expireDarwinService();
+    QTimer m_darwinServiceRefresh;
+    QTimer m_darwinServiceExpiry;
     QVariantMap m_service, m_serviceDetails;
     QVariantMap m_serviceBase;
     bool m_serviceBusy = false;
@@ -129,6 +133,23 @@ private:
 #ifdef AHEAD_TRANSIT_REPLAY
     bool replayRailwayBoard();
 #endif
+
+    bool requestLiveRailwayBoard(
+        quint64 boardGeneration,
+        bool arrivals);
+
+    void applyLiveRailwayBoard(
+        const QVariantMap &board);
+
+    bool m_darwinLiveBoard = false;
+
+    bool tryIndependentDarwinBoard();
+
+    QVariantList guardedTransitousRows() const;
+
+    qint64 m_darwinSuppressedUntilMs = 0;
+    qint64 m_darwinPlatformsUntilMs = 0;
+
 
     void resetRailwayEnrichment();
     void syncSelectedService();

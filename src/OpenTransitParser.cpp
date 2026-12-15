@@ -1,4 +1,6 @@
 #include "OpenTransitParser.h"
+#include <QTimeZone>
+#include <QStringList>
 
 #include <QJsonArray>
 #include <QJsonValue>
@@ -457,4 +459,168 @@ QVariantMap OpenTransitParser::parseLiveRailBoard(
     }
 
     return json.toVariantMap();
+}
+
+QVariantList OpenTransitParser::liveRailRows(
+    const QVariantMap &board,
+    const QString &stopId)
+{
+    QVariantList rows;
+
+    if (!board.value("available").toBool())
+        return rows;
+
+    const bool arrivals =
+        board.value("direction").toString() == "arrivals";
+
+    const auto station =
+        board.value("station").toMap();
+
+    const auto services =
+        board.value("services").toList();
+
+    const QTimeZone uk("Europe/London");
+
+    for (const auto &entry : services) {
+
+        const auto service = entry.toMap();
+
+        const QString status =
+            service.value("status").toString();
+
+        const auto scheduled = QDateTime::fromString(
+            service.value("scheduled_time").toString(),
+            Qt::ISODate);
+
+        const auto expected = QDateTime::fromString(
+            service.value("expected_time").toString(),
+            Qt::ISODate);
+
+        const auto actual = QDateTime::fromString(
+            service.value("actual_time").toString(),
+            Qt::ISODate);
+
+        const bool cancelled =
+            service.value("cancelled").toBool();
+
+        auto locations = service.value(
+            arrivals
+                ? "current_origins"
+                : "current_destinations").toList();
+
+        if (locations.isEmpty()) {
+            locations = service.value(
+                arrivals
+                    ? "origins"
+                    : "destinations").toList();
+        }
+
+        QStringList names;
+
+        for (const auto &location : locations) {
+            const auto item = location.toMap();
+
+            if (!item.value("cancelled").toBool())
+                names.append(item.value("name").toString());
+        }
+
+        const auto shown =
+            cancelled ? scheduled
+            : actual.isValid() ? actual
+            : expected.isValid() ? expected
+            : scheduled;
+
+        QVariantMap row;
+
+        row["provider"] = "darwin";
+        row["liveProvider"] = "darwin";
+        row["darwinSynthetic"] = false;
+        row["darwinStatus"] = status;
+        row["darwinServiceId"] =
+            service.value("service_id");
+
+        // Darwin IDs must never enter the Transitous
+        // trip-detail endpoint.
+        row["tripId"] = QString();
+
+        row["serviceId"] = service.value("service_id");
+        row["stopId"] = stopId;
+        row["stopName"] = station.value("name");
+        row["transportMode"] = "train";
+        row["headsign"] = names.join(" / ");
+        row["agency"] = service.value("operator");
+
+        row["scheduledText"] =
+            service.value("scheduled_text");
+
+        row["expectedText"] =
+            !cancelled && actual.isValid()
+            ? actual.toTimeZone(uk).toString("HH:mm")
+            : expected.isValid() && !cancelled
+                ? expected.toTimeZone(uk).toString("HH:mm")
+                : QString();
+
+        row["timeText"] =
+            shown.isValid()
+            ? shown.toTimeZone(uk).toString("HH:mm")
+            : service.value("scheduled_text").toString();
+
+        row["timeMs"] =
+            shown.isValid()
+            ? shown.toMSecsSinceEpoch() : 0;
+
+        row["localDate"] =
+            shown.isValid()
+            ? shown.toTimeZone(uk).date().toString(Qt::ISODate)
+            : QString();
+
+        row["platform"] =
+            board.value("platform_available").toBool()
+            ? service.value("platform").toString()
+            : QString();
+
+        row["scheduledPlatform"] = QString();
+        row["realTime"] = service.value("realtime");
+        row["cancelled"] = cancelled;
+
+        const auto running =
+            actual.isValid() ? actual : expected;
+
+        const bool delayKnown =
+            !cancelled && scheduled.isValid()
+            && running.isValid();
+
+        const qint64 delay =
+            delayKnown ? scheduled.secsTo(running) : 0;
+
+        row["delayKnown"] = delayKnown;
+        row["delaySeconds"] = delay;
+
+        row["status"] =
+            cancelled ? "cancelled"
+            : status == "departed" ? "live"
+            : delayKnown && delay >= 60 ? "delayed"
+            : delayKnown && delay <= -60 ? "early"
+            : status == "on_time" ? "onTime"
+            : service.value("realtime").toBool() ? "live"
+            : "scheduled";
+
+        row["delayReason"] =
+            service.value("delay_reason");
+
+        row["cancellationReason"] =
+            service.value("cancellation_reason");
+
+        row["darwinDetails"] = service;
+
+        row["darwinGeneratedAt"] =
+            board.value("generated_at");
+
+        row["darwinFetchedAt"] =
+            board.value("fetched_at");
+
+        rows.append(row);
+    }
+
+    return rows;
 }

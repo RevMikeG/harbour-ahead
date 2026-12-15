@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "provider": "darwin",
+  "stop": {
+    "name": "Cononley",
+    "provider": "darwin",
+    "provider_id": "CEY",
+    "crs": "CEY",
+    "modes": [
+      "rail"
+    ]
+  },
+  "direction": "arrivals",
+  "generated_at": "2026-12-15T08:00:00Z",
+  "fetched_at": "2026-12-15T08:00:01Z",
+  "stale": false,
+  "synthetic": true,
+  "attribution": "Ahead synthetic test data",
+  "messages": [
+    "Development fixture. Not real railway information."
+  ],
+  "services": [
+    {
+      "provider": "darwin",
+      "service_id": "TEST-CEY-ARR-001",
+      "mode": "rail",
+      "operator": "Northern",
+      "origin": "Skipton",
+      "destination": "Leeds",
+      "scheduled_time": "2026-12-15T08:15:00Z",
+      "expected_time": "2026-12-15T08:15:00Z",
+      "platform": "1",
+      "status": "on_time",
+      "realtime": true
+    },
+    {
+      "provider": "darwin",
+      "service_id": "TEST-CEY-ARR-002",
+      "mode": "rail",
+      "operator": "Northern",
+      "origin": "Leeds",
+      "destination": "Skipton",
+      "scheduled_time": "2026-12-15T08:22:00Z",
+      "expected_time": "2026-12-15T08:29:00Z",
+      "platform": "2",
+      "status": "delayed",
+      "realtime": true
+    },
+    {
+      "provider": "darwin",
+      "service_id": "TEST-CEY-ARR-003",
+      "mode": "rail",
+      "operator": "Northern",
+      "origin": "Skipton",
+      "destination": "Bradford Forster Square",
+      "scheduled_time": "2026-12-15T08:35:00Z",
+      "status": "cancelled",
+      "realtime": true,
+      "cancellation_reason": "Synthetic cancellation"
+    },
+    {
+      "provider": "darwin",
+      "service_id": "TEST-CEY-ARR-004",
+      "mode": "rail",
+      "operator": "Northern",
+      "destination": "Leeds",
+      "scheduled_time": "2026-12-15T08:45:00Z",
+      "status": "scheduled",
+      "realtime": false
+    }
+  ]
+}

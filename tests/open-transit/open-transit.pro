@@ -13,3 +13,8 @@ SOURCES += tst_opentransit.cpp \
            ../../src/OpenTransitParser.cpp
 
 HEADERS += ../../src/OpenTransitParser.h
+
+QT += network
+
+SOURCES += ../../src/OpenTransitClient.cpp
+HEADERS += ../../src/OpenTransitClient.h

@@ -1,0 +1,66 @@
+#ifndef OPENTRANSITCLIENT_H
+#define OPENTRANSITCLIENT_H
+
+#include <QObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QPointer>
+#include <QJsonObject>
+#include <QUrl>
+#include <QVariantMap>
+#include <functional>
+
+class OpenTransitClient : public QObject
+{
+    Q_OBJECT
+
+public:
+    using Callback = std::function<void(
+        bool, const QVariantMap &, const QString &)>;
+
+    explicit OpenTransitClient(QObject *parent = nullptr);
+
+    static QUrl validatedOrigin(
+        const QString &input,
+        bool development = false);
+
+    static QUrl stationUrl(
+        const QUrl &origin,
+        const QString &identifier,
+        const QString &kind = QString(),
+        bool development = false);
+
+    static QUrl boardUrl(
+        const QUrl &origin,
+        const QString &crs,
+        bool arrivals = false,
+        bool development = false);
+
+    static bool freshBoard(const QJsonObject &json);
+
+    QPointer<QNetworkReply> resolveStation(
+        const QUrl &origin,
+        const QString &identifier,
+        const QString &kind,
+        Callback callback,
+        bool development = false);
+
+    QPointer<QNetworkReply> fetchBoard(
+        const QUrl &origin,
+        const QString &crs,
+        bool arrivals,
+        Callback callback,
+        bool development = false);
+
+private:
+    using JsonCallback = std::function<void(
+        bool, const QJsonObject &, const QString &)>;
+
+    QPointer<QNetworkReply> request(
+        const QUrl &url,
+        JsonCallback callback);
+
+    QNetworkAccessManager m_network;
+};
+
+#endif

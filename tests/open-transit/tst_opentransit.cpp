@@ -5,6 +5,9 @@
 #include <QJsonArray>
 
 #include "OpenTransitParser.h"
+#include "OpenTransitClient.h"
+#include <QUrlQuery>
+#include <QDateTime>
 
 class OpenTransitTests : public QObject
 {
@@ -266,6 +269,369 @@ private slots:
 
         QCOMPARE(scheduled, 1);
     }
+
+    void secureOrigin()
+    {
+        QVERIFY(!OpenTransitClient::validatedOrigin(
+            "https://transit.example.org").isEmpty());
+    }
+
+    void insecureRemoteOrigin()
+    {
+        QVERIFY(OpenTransitClient::validatedOrigin(
+            "http://transit.example.org").isEmpty());
+
+        QVERIFY(OpenTransitClient::validatedOrigin(
+            "http://transit.example.org", true).isEmpty());
+    }
+
+    void loopbackDevelopmentOnly()
+    {
+        QVERIFY(OpenTransitClient::validatedOrigin(
+            "http://127.0.0.1:8780").isEmpty());
+
+        QVERIFY(!OpenTransitClient::validatedOrigin(
+            "http://127.0.0.1:8780", true).isEmpty());
+    }
+
+    void credentialsInOriginRejected()
+    {
+        QVERIFY(OpenTransitClient::validatedOrigin(
+            "https://user:password@transit.example.org"
+        ).isEmpty());
+    }
+
+    void originPathRejected()
+    {
+        QVERIFY(OpenTransitClient::validatedOrigin(
+            "https://transit.example.org/private"
+        ).isEmpty());
+    }
+
+    void originQueryRejected()
+    {
+        QVERIFY(OpenTransitClient::validatedOrigin(
+            "https://transit.example.org?key=secret"
+        ).isEmpty());
+    }
+
+    void originFragmentRejected()
+    {
+        QVERIFY(OpenTransitClient::validatedOrigin(
+            "https://transit.example.org#fragment"
+        ).isEmpty());
+    }
+
+    void stationRequestUrl()
+    {
+        const auto url = OpenTransitClient::stationUrl(
+            QUrl("https://transit.example.org"),
+            "9100CONONLY", "atco");
+
+        QCOMPARE(url.path(),
+                 QString("/v1/stations/resolve"));
+
+        const QUrlQuery query(url);
+
+        QCOMPARE(query.queryItemValue("identifier"),
+                 QString("9100CONONLY"));
+
+        QCOMPARE(query.queryItemValue("kind"),
+                 QString("atco"));
+    }
+
+    void invalidIdentifierKind()
+    {
+        QVERIFY(OpenTransitClient::stationUrl(
+            QUrl("https://transit.example.org"),
+            "CEY", "invalid").isEmpty());
+    }
+
+    void emptyStationIdentifier()
+    {
+        QVERIFY(OpenTransitClient::stationUrl(
+            QUrl("https://transit.example.org"),
+            "").isEmpty());
+    }
+
+    void oversizedStationIdentifier()
+    {
+        QVERIFY(OpenTransitClient::stationUrl(
+            QUrl("https://transit.example.org"),
+            QString(129, 'A')).isEmpty());
+    }
+
+    void departureRequestUrl()
+    {
+        const auto url = OpenTransitClient::boardUrl(
+            QUrl("https://transit.example.org"),
+            "CEY", false);
+
+        QCOMPARE(url.path(), QString("/v1/rail/board"));
+
+        const QUrlQuery query(url);
+
+        QCOMPARE(query.queryItemValue("crs"),
+                 QString("CEY"));
+
+        QCOMPARE(query.queryItemValue("direction"),
+                 QString("departures"));
+    }
+
+    void arrivalRequestUrl()
+    {
+        const auto url = OpenTransitClient::boardUrl(
+            QUrl("https://transit.example.org"),
+            "CEY", true);
+
+        QCOMPARE(
+            QUrlQuery(url).queryItemValue("direction"),
+            QString("arrivals"));
+    }
+
+    void invalidBoardCrs()
+    {
+        QVERIFY(OpenTransitClient::boardUrl(
+            QUrl("https://transit.example.org"),
+            "INVALID").isEmpty());
+    }
+
+    void freshLiveBoard()
+    {
+        const auto now = QDateTime::currentDateTimeUtc();
+
+        QJsonObject json{
+            {"generated_at",
+             now.addSecs(-20).toString(Qt::ISODate)},
+            {"fetched_at",
+             now.addSecs(-10).toString(Qt::ISODate)}
+        };
+
+        QVERIFY(OpenTransitClient::freshBoard(json));
+    }
+
+    void staleGeneratedBoard()
+    {
+        const auto now = QDateTime::currentDateTimeUtc();
+
+        QJsonObject json{
+            {"generated_at",
+             now.addSecs(-300).toString(Qt::ISODate)},
+            {"fetched_at", now.toString(Qt::ISODate)}
+        };
+
+        QVERIFY(!OpenTransitClient::freshBoard(json));
+    }
+
+    void staleFetchedBoard()
+    {
+        const auto now = QDateTime::currentDateTimeUtc();
+
+        QJsonObject json{
+            {"generated_at",
+             now.addSecs(-400).toString(Qt::ISODate)},
+            {"fetched_at",
+             now.addSecs(-300).toString(Qt::ISODate)}
+        };
+
+        QVERIFY(!OpenTransitClient::freshBoard(json));
+    }
+
+    void futureBoardRejected()
+    {
+        const auto future =
+            QDateTime::currentDateTimeUtc()
+                .addSecs(120).toString(Qt::ISODate);
+
+        QJsonObject json{
+            {"generated_at", future},
+            {"fetched_at", future}
+        };
+
+        QVERIFY(!OpenTransitClient::freshBoard(json));
+    }
+
+    void invalidFreshnessTimestamps()
+    {
+        QJsonObject json{
+            {"generated_at", "invalid"},
+            {"fetched_at", "invalid"}
+        };
+
+        QVERIFY(!OpenTransitClient::freshBoard(json));
+    }
+
+    void reversedTimestampsRejected()
+    {
+        const auto now = QDateTime::currentDateTimeUtc();
+
+        QJsonObject json{
+            {"generated_at", now.toString(Qt::ISODate)},
+            {"fetched_at",
+             now.addSecs(-90).toString(Qt::ISODate)}
+        };
+
+        QVERIFY(!OpenTransitClient::freshBoard(json));
+    }
+
+    void httpStationResolution()
+    {
+        if (!qEnvironmentVariableIsSet(
+                "AHEAD_TRANSIT_HTTP_TEST"))
+            QSKIP("HTTP integration server not enabled");
+
+        bool finished = false;
+        bool success = false;
+        QVariantMap result;
+        QString error;
+
+        OpenTransitClient client;
+
+        client.resolveStation(
+            QUrl("http://127.0.0.1:8780"),
+            "9100CONONLY", "atco",
+            [&](bool ok, const QVariantMap &data,
+                const QString &message) {
+                success = ok;
+                result = data;
+                error = message;
+                finished = true;
+            }, true);
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 10000);
+        QVERIFY2(success, qPrintable(error));
+        QCOMPARE(result.value("crs").toString(),
+                 QString("CEY"));
+    }
+
+    void httpUnknownStation()
+    {
+        if (!qEnvironmentVariableIsSet(
+                "AHEAD_TRANSIT_HTTP_TEST"))
+            QSKIP("HTTP integration server not enabled");
+
+        bool finished = false;
+        bool success = true;
+
+        OpenTransitClient client;
+
+        client.resolveStation(
+            QUrl("http://127.0.0.1:8780"),
+            "UNKNOWN-STOP", "",
+            [&](bool ok, const QVariantMap &,
+                const QString &) {
+                success = ok;
+                finished = true;
+            }, true);
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 10000);
+        QVERIFY(!success);
+    }
+
+    void httpRailwayDepartures()
+    {
+        if (!qEnvironmentVariableIsSet(
+                "AHEAD_TRANSIT_HTTP_TEST"))
+            QSKIP("HTTP integration server not enabled");
+
+        bool finished = false;
+        bool success = false;
+        QVariantMap result;
+        QString error;
+
+        const bool enabled =
+            qgetenv("AHEAD_TRANSIT_HTTP_TEST") == "enabled";
+
+        OpenTransitClient client;
+
+        client.fetchBoard(
+            QUrl("http://127.0.0.1:8780"),
+            "CEY", false,
+            [&](bool ok, const QVariantMap &data,
+                const QString &message) {
+                success = ok;
+                result = data;
+                error = message;
+                finished = true;
+            }, true);
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 10000);
+
+        if (enabled) {
+            QVERIFY2(success, qPrintable(error));
+            QVERIFY(result.value("synthetic").toBool());
+            QCOMPARE(result.value("services").toList().size(),
+                     4);
+            QCOMPARE(result.value("direction").toString(),
+                     QString("departures"));
+        } else {
+            QVERIFY(!success);
+            QVERIFY(result.isEmpty());
+        }
+    }
+
+    void httpRailwayArrivals()
+    {
+        if (!qEnvironmentVariableIsSet(
+                "AHEAD_TRANSIT_HTTP_TEST"))
+            QSKIP("HTTP integration server not enabled");
+
+        bool finished = false;
+        bool success = false;
+        QVariantMap result;
+        QString error;
+
+        const bool enabled =
+            qgetenv("AHEAD_TRANSIT_HTTP_TEST") == "enabled";
+
+        OpenTransitClient client;
+
+        client.fetchBoard(
+            QUrl("http://127.0.0.1:8780"),
+            "CEY", true,
+            [&](bool ok, const QVariantMap &data,
+                const QString &message) {
+                success = ok;
+                result = data;
+                error = message;
+                finished = true;
+            }, true);
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 10000);
+
+        if (enabled) {
+            QVERIFY2(success, qPrintable(error));
+            QVERIFY(result.value("synthetic").toBool());
+            QCOMPARE(result.value("direction").toString(),
+                     QString("arrivals"));
+            QCOMPARE(result.value("services").toList().size(),
+                     4);
+        } else {
+            QVERIFY(!success);
+            QVERIFY(result.isEmpty());
+        }
+    }
+
+    void productionLoopbackRejected()
+    {
+        bool finished = false;
+        bool success = true;
+
+        OpenTransitClient client;
+
+        client.fetchBoard(
+            QUrl("http://127.0.0.1:8780"),
+            "CEY", false,
+            [&](bool ok, const QVariantMap &,
+                const QString &) {
+                success = ok;
+                finished = true;
+            });
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 1000);
+        QVERIFY(!success);
+    }
+
 };
 
 QTEST_GUILESS_MAIN(OpenTransitTests)

@@ -94,3 +94,6 @@ TRANSLATIONS += translations/harbour-ahead.ts \
 # Ahead Open Transit integration
 SOURCES += src/OpenTransitParser.cpp
 HEADERS += src/OpenTransitParser.h
+
+SOURCES += src/OpenTransitClient.cpp
+HEADERS += src/OpenTransitClient.h

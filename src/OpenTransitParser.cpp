@@ -160,3 +160,301 @@ QVariantMap OpenTransitParser::parseRailBoard(
 
     return json.toVariantMap();
 }
+
+namespace {
+
+bool boundedText(
+    const QJsonValue &value,
+    int maximum,
+    bool nullable = false)
+{
+    if (value.isNull())
+        return nullable;
+
+    return value.isString()
+        && !value.toString().trimmed().isEmpty()
+        && value.toString().size() <= maximum;
+}
+
+bool liveLocations(const QJsonValue &value)
+{
+    if (!value.isArray())
+        return false;
+
+    const auto locations = value.toArray();
+
+    if (locations.size() > 32)
+        return false;
+
+    for (const auto &entry : locations) {
+        if (!entry.isObject())
+            return false;
+
+        const auto location = entry.toObject();
+
+        if (!validCrs(location.value("crs").toString())
+            || !boundedText(location.value("name"), 512)
+            || !boundedText(location.value("via"), 512, true)
+            || !location.value("cancelled").isBool())
+            return false;
+    }
+
+    return true;
+}
+
+bool liveTimes(const QJsonObject &object)
+{
+    for (const QString &key : {
+            QStringLiteral("scheduled_time"),
+            QStringLiteral("expected_time"),
+            QStringLiteral("actual_time")}) {
+
+        if (!object.contains(key)
+            || !optionalTimestamp(object.value(key)))
+            return false;
+    }
+
+    return true;
+}
+
+bool liveLength(const QJsonValue &value)
+{
+    if (value.isNull())
+        return true;
+
+    return value.isDouble()
+        && value.toInt() >= 1
+        && value.toInt() <= 100
+        && value.toDouble() == value.toInt();
+}
+
+bool liveClockText(const QJsonValue &value)
+{
+    if (value.isNull())
+        return true;
+
+    static const QRegularExpression pattern(
+        QStringLiteral("^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"));
+
+    return value.isString()
+        && pattern.match(value.toString()).hasMatch();
+}
+
+bool liveCallingGroups(const QJsonValue &value)
+{
+    if (!value.isArray())
+        return false;
+
+    const auto groups = value.toArray();
+
+    if (groups.size() > 32)
+        return false;
+
+    const QSet<QString> statuses = {
+        "scheduled",
+        "on_time",
+        "delayed",
+        "early",
+        "actual",
+        "cancelled",
+        "unknown"
+    };
+
+    const QSet<QString> modes = {
+        "train", "bus", "ferry", "unknown"
+    };
+
+    for (const auto &entry : groups) {
+
+        if (!entry.isObject())
+            return false;
+
+        const auto group = entry.toObject();
+
+        if (!modes.contains(
+                group.value("service_type").toString())
+            || !group.value("service_change_required").isBool()
+            || !group.value("association_cancelled").isBool()
+            || !group.value("calling_points").isArray())
+            return false;
+
+        const auto points =
+            group.value("calling_points").toArray();
+
+        if (points.size() > 500)
+            return false;
+
+        for (const auto &pointValue : points) {
+
+            if (!pointValue.isObject())
+                return false;
+
+            const auto point = pointValue.toObject();
+            const auto crs = point.value("crs");
+
+            if (!crs.isNull()
+                && !validCrs(crs.toString()))
+                return false;
+
+            if (!boundedText(point.value("name"), 512)
+                || !liveClockText(point.value("scheduled_text"))
+                || !boundedText(point.value("expected_text"), 128, true)
+                || !boundedText(point.value("actual_text"), 128, true)
+                || !statuses.contains(point.value("status").toString())
+                || !point.value("cancelled").isBool()
+                || !point.value("realtime").isBool()
+                || !point.value("detach_front").isBool()
+                || !point.value("affected_by_diversion").isBool()
+                || !liveLength(point.value("train_length"))
+                || !liveTimes(point))
+                return false;
+
+            const QString status =
+                point.value("status").toString();
+
+            if (point.value("cancelled").toBool()
+                != (status == "cancelled"))
+                return false;
+
+            if (status == "actual"
+                && !validTimestamp(point.value("actual_time")))
+                return false;
+
+            if ((status == "on_time"
+                 || status == "delayed"
+                 || status == "early")
+                && !validTimestamp(point.value("expected_time")))
+                return false;
+        }
+    }
+
+    return true;
+}
+
+}
+
+QVariantMap OpenTransitParser::parseLiveRailBoard(
+    const QJsonObject &json,
+    const QString &expectedCrs,
+    bool arrivals)
+{
+    const QString direction = arrivals
+        ? QStringLiteral("arrivals")
+        : QStringLiteral("departures");
+
+    if (!validCrs(expectedCrs)
+        || json.value("schema_version").toDouble() != 1.0
+        || json.value("provider").toString() != "darwin"
+        || json.value("direction").toString() != direction
+        || !json.value("synthetic").isBool()
+        || json.value("synthetic").toBool()
+        || !json.value("available").isBool()
+        || !json.value("platform_available").isBool()
+        || !json.value("station").isObject()
+        || !json.value("services").isArray())
+        return {};
+
+    const auto station = json.value("station").toObject();
+
+    if (station.value("crs").toString() != expectedCrs
+        || !boundedText(station.value("name"), 512)
+        || !validTimestamp(json.value("generated_at"))
+        || !validTimestamp(json.value("fetched_at"))
+        || !boundedText(json.value("attribution"), 256))
+        return {};
+
+    const auto services =
+        json.value("services").toArray();
+
+    if (services.size() > 150)
+        return {};
+
+    if (!json.value("available").toBool()
+        && !services.isEmpty())
+        return {};
+
+    const QSet<QString> statuses = {
+        "scheduled",
+        "on_time",
+        "delayed",
+        "cancelled",
+        "departed",
+        "unknown"
+    };
+
+    QSet<QString> serviceIds;
+
+    for (const auto &entry : services) {
+
+        if (!entry.isObject())
+            return {};
+
+        const auto service = entry.toObject();
+
+        const QString id =
+            service.value("service_id").toString();
+
+        const QString status =
+            service.value("status").toString();
+
+        if (!boundedText(service.value("service_id"), 256)
+            || serviceIds.contains(id)
+            || service.value("provider").toString() != "darwin"
+            || service.value("mode").toString() != "rail"
+            || service.value("station_crs").toString() != expectedCrs
+            || service.value("direction").toString() != direction
+            || !statuses.contains(status)
+            || !service.value("realtime").isBool()
+            || !service.value("cancelled").isBool()
+            || !service.value("future_delay").isBool()
+            || !service.value("future_cancellation").isBool()
+            || !service.value("circular_route").isBool()
+            || !liveClockText(service.value("scheduled_text"))
+            || !boundedText(service.value("expected_text"), 128, true)
+            || !boundedText(service.value("operator"), 512, true)
+            || !boundedText(service.value("operator_code"), 16, true)
+            || !boundedText(service.value("rsid"), 64, true)
+            || !boundedText(service.value("platform"), 32, true)
+            || !boundedText(service.value("delay_reason"), 2048, true)
+            || !boundedText(service.value("cancellation_reason"), 2048, true)
+            || !liveLength(service.value("train_length"))
+            || !liveTimes(service))
+            return {};
+
+        serviceIds.insert(id);
+
+        if (service.value("cancelled").toBool()
+            != (status == "cancelled"))
+            return {};
+
+        if ((status == "delayed" || status == "on_time")
+            && !validTimestamp(service.value("expected_time")))
+            return {};
+
+        if (status == "departed"
+            && !validTimestamp(service.value("actual_time")))
+            return {};
+
+        if (!json.value("platform_available").toBool()
+            && !service.value("platform").isNull())
+            return {};
+
+        for (const QString &key : {
+                QStringLiteral("origins"),
+                QStringLiteral("destinations"),
+                QStringLiteral("current_origins"),
+                QStringLiteral("current_destinations")}) {
+
+            if (!liveLocations(service.value(key)))
+                return {};
+        }
+
+        if (!liveCallingGroups(
+                service.value("previous_calling_points"))
+            || !liveCallingGroups(
+                service.value("subsequent_calling_points")))
+            return {};
+    }
+
+    return json.toVariantMap();
+}

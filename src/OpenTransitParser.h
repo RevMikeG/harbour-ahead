@@ -11,6 +11,11 @@ public:
     static QString parseStationResolution(
         const QJsonObject &json);
 
+    static QVariantMap parseLiveRailBoard(
+        const QJsonObject &json,
+        const QString &expectedCrs,
+        bool arrivals);
+
     static QVariantMap parseRailBoard(
         const QJsonObject &json,
         const QString &expectedCrs,

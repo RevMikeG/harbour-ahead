@@ -637,3 +637,70 @@ QPointer<QNetworkReply> OpenTransitClient::enrichBoard(
 
         }, body);
 }
+
+QUrl OpenTransitClient::liveBoardUrl(
+    const QUrl &origin,
+    const QString &crs,
+    bool arrivals,
+    bool development)
+{
+    QUrl url = boardUrl(
+        origin,
+        crs,
+        arrivals,
+        development);
+
+    if (url.isEmpty())
+        return {};
+
+    url.setPath("/v1/rail/live-board");
+
+    return url;
+}
+
+QPointer<QNetworkReply> OpenTransitClient::fetchLiveBoard(
+    const QUrl &origin,
+    const QString &crs,
+    bool arrivals,
+    Callback callback,
+    bool development)
+{
+    return request(
+        liveBoardUrl(
+            origin,
+            crs,
+            arrivals,
+            development),
+        [callback, crs, arrivals](
+            bool ok,
+            const QJsonObject &json,
+            const QString &error) {
+
+            if (!ok) {
+                callback(false, {}, error);
+                return;
+            }
+
+            const auto board =
+                OpenTransitParser::parseLiveRailBoard(
+                    json,
+                    crs,
+                    arrivals);
+
+            if (board.isEmpty()) {
+                callback(
+                    false, {},
+                    "Invalid live railway board");
+                return;
+            }
+
+            if (!OpenTransitClient::freshBoard(json)) {
+                callback(
+                    false, {},
+                    "Live railway information is stale");
+                return;
+            }
+
+            callback(true, board, QString());
+        });
+}

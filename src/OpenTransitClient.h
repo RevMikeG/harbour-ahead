@@ -37,6 +37,19 @@ public:
         bool arrivals = false,
         bool development = false);
 
+    static QUrl liveBoardUrl(
+        const QUrl &origin,
+        const QString &crs,
+        bool arrivals = false,
+        bool development = false);
+
+    QPointer<QNetworkReply> fetchLiveBoard(
+        const QUrl &origin,
+        const QString &crs,
+        bool arrivals,
+        Callback callback,
+        bool development = false);
+
     static bool freshBoard(const QJsonObject &json);
 
     QPointer<QNetworkReply> resolveStation(

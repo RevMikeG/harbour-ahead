@@ -1,0 +1,412 @@
+#include <QtTest>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonArray>
+#include <QDateTime>
+#include <QUrlQuery>
+
+#include "OpenTransitParser.h"
+#include "OpenTransitClient.h"
+
+class DarwinLiveTests : public QObject
+{
+    Q_OBJECT
+
+private:
+    QJsonObject fixture;
+
+    QVariantMap parse(const QJsonObject &object)
+    {
+        return OpenTransitParser::parseLiveRailBoard(
+            object, "CEY", false);
+    }
+
+    void modifyFirst(
+        QJsonObject &board,
+        const QString &key,
+        const QJsonValue &value)
+    {
+        auto services = board.value("services").toArray();
+        auto service = services.at(0).toObject();
+
+        service.insert(key, value);
+        services.replace(0, service);
+
+        board.insert("services", services);
+    }
+
+private slots:
+
+    void initTestCase()
+    {
+        const QString path = qEnvironmentVariable(
+            "AHEAD_DARWIN_CONTRACT");
+
+        QVERIFY2(
+            !path.isEmpty(),
+            "AHEAD_DARWIN_CONTRACT must specify the local fixture");
+
+        QFile file(path);
+
+        QVERIFY(file.open(QIODevice::ReadOnly));
+
+        QJsonParseError error;
+
+        const auto document =
+            QJsonDocument::fromJson(
+                file.readAll(), &error);
+
+        QCOMPARE(error.error, QJsonParseError::NoError);
+
+        QVERIFY(document.isObject());
+
+        fixture = document.object();
+
+        QVERIFY(!fixture.value("services").toArray().isEmpty());
+    }
+
+    void capturedBoardAccepted()
+    {
+        const auto board = parse(fixture);
+
+        QVERIFY(!board.isEmpty());
+
+        QCOMPARE(
+            board.value("provider").toString(),
+            QString("darwin"));
+    }
+
+    void allServicesPreserved()
+    {
+        const auto board = parse(fixture);
+
+        QCOMPARE(
+            board.value("services").toList().size(),
+            fixture.value("services").toArray().size());
+    }
+
+    void callingGroupsPreserved()
+    {
+        const auto board = parse(fixture);
+
+        const auto services =
+            board.value("services").toList();
+
+        QVERIFY(!services.isEmpty());
+
+        const auto service = services.first().toMap();
+
+        QVERIFY(
+            !service.value("subsequent_calling_points")
+                .toList().isEmpty());
+    }
+
+    void wrongStationRejected()
+    {
+        QVERIFY(
+            OpenTransitParser::parseLiveRailBoard(
+                fixture, "LDS", false).isEmpty());
+    }
+
+    void wrongDirectionRejected()
+    {
+        QVERIFY(
+            OpenTransitParser::parseLiveRailBoard(
+                fixture, "CEY", true).isEmpty());
+    }
+
+    void syntheticRejected()
+    {
+        auto board = fixture;
+        board["synthetic"] = true;
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void missingSyntheticFlagRejected()
+    {
+        auto board = fixture;
+        board.remove("synthetic");
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void unsupportedSchemaRejected()
+    {
+        auto board = fixture;
+        board["schema_version"] = 2;
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void wrongProviderRejected()
+    {
+        auto board = fixture;
+        board["provider"] = "transitous";
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void invalidTimestampRejected()
+    {
+        auto board = fixture;
+        board["generated_at"] = "not-a-date";
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void timezoneRequired()
+    {
+        auto board = fixture;
+        board["generated_at"] = "2026-12-15T15:42:00";
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void duplicateServicesRejected()
+    {
+        auto board = fixture;
+        auto services = board.value("services").toArray();
+
+        services.append(services.at(0));
+        board["services"] = services;
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void emptyServiceIdRejected()
+    {
+        auto board = fixture;
+
+        modifyFirst(board, "service_id", "");
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void wrongServiceStationRejected()
+    {
+        auto board = fixture;
+
+        modifyFirst(board, "station_crs", "LDS");
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void wrongServiceDirectionRejected()
+    {
+        auto board = fixture;
+
+        modifyFirst(board, "direction", "arrivals");
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void invalidServiceStatusRejected()
+    {
+        auto board = fixture;
+
+        modifyFirst(board, "status", "invented");
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void malformedCallingGroupsRejected()
+    {
+        auto board = fixture;
+
+        modifyFirst(
+            board,
+            "subsequent_calling_points",
+            QString("invalid"));
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void suppressedPlatformsRejected()
+    {
+        auto board = fixture;
+
+        board["platform_available"] = false;
+
+        modifyFirst(board, "platform", "2");
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void suppressedServicesAccepted()
+    {
+        auto board = fixture;
+
+        board["available"] = false;
+        board["services"] = QJsonArray();
+
+        const auto parsed = parse(board);
+
+        QVERIFY(!parsed.isEmpty());
+
+        QVERIFY(!parsed.value("available").toBool());
+
+        QVERIFY(parsed.value("services").toList().isEmpty());
+    }
+
+    void suppressedServicesWithRowsRejected()
+    {
+        auto board = fixture;
+        board["available"] = false;
+
+        QVERIFY(parse(board).isEmpty());
+    }
+
+    void emptyAvailableBoardAccepted()
+    {
+        auto board = fixture;
+
+        board["available"] = true;
+        board["services"] = QJsonArray();
+
+        QVERIFY(!parse(board).isEmpty());
+    }
+
+    void httpsUrl()
+    {
+        const auto url =
+            OpenTransitClient::liveBoardUrl(
+                QUrl("https://example.com"),
+                "CEY");
+
+        QCOMPARE(
+            url.path(),
+            QString("/v1/rail/live-board"));
+
+        const QUrlQuery query(url);
+
+        QCOMPARE(
+            query.queryItemValue("crs"),
+            QString("CEY"));
+
+        QCOMPARE(
+            query.queryItemValue("direction"),
+            QString("departures"));
+    }
+
+    void arrivalsUrl()
+    {
+        const auto url =
+            OpenTransitClient::liveBoardUrl(
+                QUrl("https://example.com"),
+                "CEY", true);
+
+        QCOMPARE(
+            QUrlQuery(url).queryItemValue("direction"),
+            QString("arrivals"));
+    }
+
+    void insecureRemoteOriginRejected()
+    {
+        QVERIFY(
+            OpenTransitClient::liveBoardUrl(
+                QUrl("http://example.com"),
+                "CEY", false, true).isEmpty());
+    }
+
+    void loopbackDevelopmentOrigin()
+    {
+        QVERIFY(
+            !OpenTransitClient::liveBoardUrl(
+                QUrl("http://127.0.0.1:8781"),
+                "CEY", false, true).isEmpty());
+    }
+
+    void loopbackProductionRejected()
+    {
+        QVERIFY(
+            OpenTransitClient::liveBoardUrl(
+                QUrl("http://127.0.0.1:8781"),
+                "CEY").isEmpty());
+    }
+
+    void invalidCrsRejected()
+    {
+        QVERIFY(
+            OpenTransitClient::liveBoardUrl(
+                QUrl("https://example.com"),
+                "../CEY").isEmpty());
+    }
+
+    void freshBoardAccepted()
+    {
+        auto board = fixture;
+
+        const QString now =
+            QDateTime::currentDateTimeUtc()
+                .toString(Qt::ISODate);
+
+        board["generated_at"] = now;
+        board["fetched_at"] = now;
+
+        QVERIFY(OpenTransitClient::freshBoard(board));
+    }
+
+    void expiredBoardRejected()
+    {
+        auto board = fixture;
+
+        const QString old =
+            QDateTime::currentDateTimeUtc()
+                .addSecs(-600)
+                .toString(Qt::ISODate);
+
+        board["generated_at"] = old;
+        board["fetched_at"] = old;
+
+        QVERIFY(!OpenTransitClient::freshBoard(board));
+    }
+
+    void liveNetworkRequest()
+    {
+        if (qgetenv("AHEAD_DARWIN_LIVE_TEST") != "1")
+            QSKIP("Live backend test not enabled");
+
+        OpenTransitClient client;
+
+        bool finished = false;
+        bool success = false;
+
+        QVariantMap result;
+        QString error;
+
+        client.fetchLiveBoard(
+            QUrl("http://127.0.0.1:8781"),
+            "CEY",
+            false,
+            [&](bool ok,
+                const QVariantMap &board,
+                const QString &message) {
+
+                success = ok;
+                result = board;
+                error = message;
+                finished = true;
+            },
+            true);
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 12000);
+
+        QVERIFY2(success, qPrintable(error));
+
+        QCOMPARE(
+            result.value("provider").toString(),
+            QString("darwin"));
+
+        QVERIFY(!result.value("synthetic").toBool());
+
+        QCOMPARE(
+            result.value("station").toMap()
+                .value("crs").toString(),
+            QString("CEY"));
+    }
+};
+
+QTEST_GUILESS_MAIN(DarwinLiveTests)
+
+#include "tst_darwinlive.moc"

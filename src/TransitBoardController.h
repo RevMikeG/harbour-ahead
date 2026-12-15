@@ -5,6 +5,8 @@
 #include <QVariantMap>
 #include <QVariantList>
 #include "TransitousClient.h"
+#include "OpenTransitClient.h"
+#include <QJsonArray>
 
 class TransitBoardController : public QObject
 {
@@ -33,6 +35,8 @@ class TransitBoardController : public QObject
     Q_PROPERTY(QString stopsError READ stopsError NOTIFY stopsChanged)
     Q_PROPERTY(QString boardError READ boardError NOTIFY boardChanged)
     Q_PROPERTY(QString updatedText READ updatedText NOTIFY boardChanged)
+    Q_PROPERTY(QString boardAttribution READ boardAttribution NOTIFY boardChanged)
+    Q_PROPERTY(bool railwayEnriched READ railwayEnriched NOTIFY boardChanged)
 public:
     explicit TransitBoardController(QObject *parent = nullptr);
     QVariantList nearbyStops() const { return m_nearbyStops; }
@@ -64,6 +68,8 @@ public:
     QString stopsError() const { return m_stopsError; }
     QString boardError() const { return m_boardError; }
     QString updatedText() const { return m_updatedText; }
+    QString boardAttribution() const { return m_boardAttribution; }
+    bool railwayEnriched() const { return m_railwayEnriched; }
     Q_INVOKABLE void loadStops(double south, double west, double north, double east);
     Q_INVOKABLE void clearStops();
     Q_INVOKABLE void openBoard(const QVariantMap &stop, bool arrivals = false);
@@ -85,6 +91,7 @@ signals:
     void stopsChanged();
     void boardChanged();
 private:
+    friend class TransitControllerTests;
     TransitousClient m_nearbyClient;
     QVariantList m_nearbyStops;
     bool m_nearbyBusy = false;
@@ -97,6 +104,7 @@ private:
     QPointer<QNetworkReply> m_serviceReply;
     void fetchService();
     QVariantMap m_service, m_serviceDetails;
+    QVariantMap m_serviceBase;
     bool m_serviceBusy = false;
     QString m_serviceError;
     quint64 m_serviceGeneration = 0;
@@ -106,6 +114,29 @@ private:
     QString m_searchError;
     TransitousClient m_mapClient;
     TransitousClient m_boardClient;
+
+    OpenTransitClient m_openTransitClient;
+    QPointer<QNetworkReply> m_enrichmentReply;
+    QTimer m_enrichmentExpiry;
+
+    QVariantList m_baseRows;
+
+    quint64 m_enrichmentGeneration = 0;
+
+    QString m_boardAttribution = QStringLiteral("Transitous");
+    bool m_railwayEnriched = false;
+
+    void resetRailwayEnrichment();
+    void syncSelectedService();
+    void requestRailwayEnrichment(
+        const QJsonObject &board,
+        quint64 boardGeneration,
+        bool arrivals);
+
+    void applyRailwayEnrichment(
+        const QVariantMap &response,
+        const QJsonArray &events,
+        bool arrivals);
     QTimer m_boardRetry;
     QPointer<QNetworkReply> m_boardReply;
     bool m_boardForeground = false;

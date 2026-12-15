@@ -23,6 +23,12 @@ Silica.Page {
         onTriggered: TransitBoard.refreshBoardIfStale()
     }
     function statusText(service) {
+        if (service.darwinStatus === "departed") {
+            return TransitBoard.arrivals
+                ? qsTr("Arrived %1").arg(service.expectedText)
+                : qsTr("Departed %1").arg(service.expectedText)
+        }
+
         switch (service.status) {
         case "cancelled": return qsTr("Cancelled")
         case "delayed": return qsTr("Expected %1 · %2 min late").arg(service.expectedText).arg(Math.floor(service.delaySeconds/60))
@@ -108,6 +114,17 @@ Silica.Page {
                     visible: text.length > 0
                 }
                 Silica.Label {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Silica.Theme.fontSizeSmall
+                    font.weight: M.weightSemiBold
+                    color: Silica.Theme.highlightColor
+                    visible: TransitBoard.rows.some(function(service) {
+                        return service.darwinSynthetic === true
+                    })
+                    text: qsTr("Development test data — not actual train running information")
+                }
+                Silica.Label {
                     width: parent.width; wrapMode: Text.Wrap
                     visible: TransitBoard.boardError.length > 0
                     text: TransitBoard.boardError + (TransitBoard.rows.length ? "\n" + qsTr("Showing previously fetched times.") : "")
@@ -181,6 +198,26 @@ Silica.Page {
                     font.weight: M.weightSemiBold
                     color: serviceRow.service.status === "scheduled" ? Silica.Theme.secondaryColor : Silica.Theme.primaryColor
                 }
+                Silica.Label {
+                    width: parent.width
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    wrapMode: Text.Wrap
+                    color: Silica.Theme.secondaryColor
+                    text: serviceRow.service.cancelled
+                        ? (serviceRow.service.cancellationReason || "")
+                        : (serviceRow.service.delayReason || "")
+                    visible: text.length > 0
+                }
+                Silica.Label {
+                    width: parent.width
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    wrapMode: Text.Wrap
+                    color: Silica.Theme.highlightColor
+                    visible: serviceRow.service.liveProvider === "darwin"
+                    text: serviceRow.service.darwinSynthetic
+                        ? qsTr("Synthetic test data")
+                        : qsTr("National Rail Darwin")
+                }
             }
             Icon {
                 anchors.right: parent.right; anchors.rightMargin: Silica.Theme.paddingMedium
@@ -245,7 +282,9 @@ Silica.Page {
         anchors.left: parent.left; anchors.right: parent.right
         anchors.margins: Silica.Theme.horizontalPageMargin
         font.pixelSize: Silica.Theme.fontSizeExtraSmall; color: Silica.Theme.secondaryColor; wrapMode: Text.Wrap
-        text: qsTr("Transitous · Real-time information where available")
+        text: TransitBoard.railwayEnriched
+            ? TransitBoard.boardAttribution
+            : qsTr("Transitous · Real-time information where available")
     }
     Component.onDestruction: if (!root.preserveForMap) TransitBoard.closeBoard()
 }

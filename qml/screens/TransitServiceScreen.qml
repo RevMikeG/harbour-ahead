@@ -80,6 +80,77 @@ Silica.Page {
                     text: qsTr("Service cancelled")
                     font.weight: M.weightSemiBold
                 }
+                Column {
+                    width: parent.width
+                    spacing: Silica.Theme.paddingSmall
+                    visible: root.service.liveProvider === "darwin"
+
+                    Silica.Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Silica.Theme.fontSizeSmall
+                        font.weight: M.weightSemiBold
+                        text: root.service.darwinSynthetic
+                            ? qsTr("Synthetic railway test data")
+                            : qsTr("National Rail Darwin")
+                    }
+
+                    Silica.Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        color: Silica.Theme.secondaryColor
+                        font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                        text: root.service.stopName || ""
+                        visible: text.length > 0
+                    }
+
+                    Silica.Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        visible: !root.service.cancelled
+                        text: root.service.darwinStatus === "departed"
+                            ? qsTr("Actual time: %1").arg(root.service.expectedText || "")
+                            : qsTr("Expected time: %1").arg(root.service.expectedText || "")
+                    }
+
+                    Silica.Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        visible: !!root.service.platform && !root.service.cancelled
+                        text: qsTr("Platform %1").arg(root.service.platform || "")
+                    }
+
+                    Silica.Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                        visible: !!root.service.scheduledPlatform &&
+                            !!root.service.platform &&
+                            root.service.scheduledPlatform !== root.service.platform &&
+                            !root.service.cancelled
+                        text: qsTr("Previously platform %1").arg(root.service.scheduledPlatform || "")
+                    }
+
+                    Silica.Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                        text: root.service.cancelled
+                            ? (root.service.cancellationReason || "")
+                            : (root.service.delayReason || "")
+                        visible: text.length > 0
+                    }
+
+                    Silica.Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                        color: Silica.Theme.secondaryColor
+                        text: root.service.darwinSynthetic
+                            ? qsTr("Development test data — not actual train running information")
+                            : qsTr("Live update for the selected station. Other calling points are supplied through Transitous.")
+                    }
+                }
                 Silica.Label {
                     width: parent.width; wrapMode: Text.Wrap
                     visible: TransitBoard.serviceBusy || TransitBoard.serviceError.length > 0

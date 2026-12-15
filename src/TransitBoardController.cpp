@@ -10,6 +10,10 @@
 #include <QSet>
 #include <QHash>
 #include <QUrl>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonParseError>
+
 
 TransitBoardController::TransitBoardController(QObject *parent) : QObject(parent)
 {
@@ -312,6 +316,12 @@ void TransitBoardController::refreshBoardIfStale()
 void TransitBoardController::fetchBoard()
 {
     if (m_stop.isEmpty()) return;
+
+#ifdef AHEAD_TRANSIT_REPLAY
+    if (replayRailwayBoard())
+        return;
+#endif
+
     const auto url = TransitousClient::boardUrl(m_stop.value("stopId").toString(), m_arrivals,20,m_requestedCursor);
     if (url.isEmpty()) { m_boardBusy = false; emit boardChanged(); return; }
     const int wait = m_boardClient.requestWaitMs();
@@ -903,3 +913,112 @@ void TransitBoardController::syncSelectedService()
     m_service = matched;
     emit serviceChanged();
 }
+
+
+#ifdef AHEAD_TRANSIT_REPLAY
+
+bool TransitBoardController::replayRailwayBoard()
+{
+    if (qgetenv("AHEAD_OPEN_TRANSIT_DEVELOPMENT") != "1")
+        return false;
+
+    const QString path = QString::fromUtf8(
+        qgetenv("AHEAD_OPEN_TRANSIT_REPLAY"));
+
+    if (path.isEmpty())
+        return false;
+
+    const QString stopId =
+        m_stop.value("stopId").toString();
+
+    if (stopId != "gb-national-rail_910GCONONLY"
+        || m_arrivals
+        || !m_requestedCursor.isEmpty())
+        return false;
+
+    auto fail = [this]() {
+        m_boardBusy = false;
+        m_baseRows.clear();
+        m_rows.clear();
+        m_boardError = tr(
+            "Development railway replay unavailable.");
+        emit boardChanged();
+        return true;
+    };
+
+    QFile file(path);
+
+    if (!file.open(QIODevice::ReadOnly))
+        return fail();
+
+    if (file.size() <= 0 || file.size() > 2 * 1024 * 1024)
+        return fail();
+
+    QJsonParseError error;
+
+    const auto document = QJsonDocument::fromJson(
+        file.read(2 * 1024 * 1024 + 1), &error);
+
+    if (error.error != QJsonParseError::NoError
+        || !document.isObject())
+        return fail();
+
+    const auto board = document.object();
+
+    const auto metadata =
+        board.value("ahead_test_metadata").toObject();
+
+    if (metadata.value("synthetic_replay").toBool() != true
+        || metadata.value("station_crs").toString() != "CEY"
+        || metadata.value("not_current_travel_information")
+                   .toBool() != true
+        || !board.value("stopTimes").isArray())
+        return fail();
+
+    const auto generation = ++m_boardGeneration;
+
+    m_baseRows = ItineraryParser::parseTransitousBoard(
+        board, false);
+
+    if (m_baseRows.isEmpty())
+        return fail();
+
+    for (int i = 0; i < m_baseRows.size(); ++i) {
+        auto row = m_baseRows.at(i).toMap();
+
+        row["developmentReplay"] = true;
+
+        m_baseRows[i] = row;
+    }
+
+    m_rows = m_baseRows;
+
+    m_pageCursor.clear();
+    m_previousCursor.clear();
+    m_nextCursor.clear();
+
+    m_boardBusy = false;
+    m_boardError.clear();
+
+    m_updatedText = QDateTime::currentDateTime()
+        .toString("HH:mm");
+
+    m_boardUpdatedMs =
+        QDateTime::currentMSecsSinceEpoch();
+
+    emit boardChanged();
+
+    if (generation == m_boardGeneration
+        && m_stop.value("stopId").toString() == stopId
+        && !m_arrivals
+        && !m_boardBusy
+        && currentPage()) {
+
+        requestRailwayEnrichment(
+            board, generation, false);
+    }
+
+    return true;
+}
+
+#endif

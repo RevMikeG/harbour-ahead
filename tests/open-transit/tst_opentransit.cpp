@@ -840,6 +840,120 @@ private slots:
         }
     }
 
+
+    void enrichmentNetworkFailures_data()
+    {
+        QTest::addColumn<int>("port");
+
+        QTest::newRow("HTTP 503") << 8781;
+        QTest::newRow("Malformed JSON") << 8782;
+        QTest::newRow("Oversized response") << 8783;
+        QTest::newRow("HTTP redirect") << 8784;
+        QTest::newRow("Request timeout") << 8785;
+        QTest::newRow("Unsupported schema") << 8786;
+    }
+
+    void enrichmentNetworkFailures()
+    {
+        if (!qEnvironmentVariableIsSet(
+                "AHEAD_TRANSIT_FAILURE_TEST"))
+            QSKIP("Failure simulator not enabled");
+
+        QFETCH(int, port);
+
+        OpenTransitClient client;
+
+        bool finished = false;
+        bool success = true;
+        int callbacks = 0;
+
+        QVariantMap result;
+
+        client.enrichBoard(
+            QUrl(QString("http://127.0.0.1:%1").arg(port)),
+            "gb-national-rail_910GCONONLY",
+            false,
+            QJsonArray(),
+            [&](bool ok, const QVariantMap &data,
+                const QString &) {
+                ++callbacks;
+                success = ok;
+                result = data;
+                finished = true;
+            },
+            true);
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 12000);
+
+        QVERIFY(!success);
+        QVERIFY(result.isEmpty());
+
+        QTest::qWait(100);
+
+        QCOMPARE(callbacks, 1);
+    }
+
+    void emptyEnrichmentResponseAccepted()
+    {
+        if (!qEnvironmentVariableIsSet(
+                "AHEAD_TRANSIT_FAILURE_TEST"))
+            QSKIP("Failure simulator not enabled");
+
+        OpenTransitClient client;
+
+        bool finished = false;
+        bool success = false;
+
+        QVariantMap result;
+
+        client.enrichBoard(
+            QUrl("http://127.0.0.1:8787"),
+            "gb-national-rail_910GCONONLY",
+            false,
+            QJsonArray(),
+            [&](bool ok, const QVariantMap &data,
+                const QString &) {
+                success = ok;
+                result = data;
+                finished = true;
+            },
+            true);
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 3000);
+
+        QVERIFY(success);
+        QVERIFY(result.value("synthetic").toBool());
+        QVERIFY(result.value("updates").toList().isEmpty());
+    }
+
+    void unreachableEnrichmentBackend()
+    {
+        if (!qEnvironmentVariableIsSet(
+                "AHEAD_TRANSIT_FAILURE_TEST"))
+            QSKIP("Failure simulator not enabled");
+
+        OpenTransitClient client;
+
+        bool finished = false;
+        bool success = true;
+
+        client.enrichBoard(
+            QUrl("http://127.0.0.1:8789"),
+            "gb-national-rail_910GCONONLY",
+            false,
+            QJsonArray(),
+            [&](bool ok, const QVariantMap &data,
+                const QString &) {
+                success = ok;
+                QVERIFY(data.isEmpty());
+                finished = true;
+            },
+            true);
+
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 12000);
+        QVERIFY(!success);
+    }
+
 };
 
 QTEST_GUILESS_MAIN(OpenTransitTests)

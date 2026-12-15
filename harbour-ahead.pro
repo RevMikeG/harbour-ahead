@@ -97,3 +97,9 @@ HEADERS += src/OpenTransitParser.h
 
 SOURCES += src/OpenTransitClient.cpp
 HEADERS += src/OpenTransitClient.h
+
+
+# Development-only railway replay
+contains(CONFIG, ahead_transit_replay) {
+    DEFINES += AHEAD_TRANSIT_REPLAY
+}

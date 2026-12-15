@@ -126,6 +126,10 @@ private:
     QString m_boardAttribution = QStringLiteral("Transitous");
     bool m_railwayEnriched = false;
 
+#ifdef AHEAD_TRANSIT_REPLAY
+    bool replayRailwayBoard();
+#endif
+
     void resetRailwayEnrichment();
     void syncSelectedService();
     void requestRailwayEnrichment(

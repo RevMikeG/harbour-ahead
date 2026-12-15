@@ -120,7 +120,8 @@ Silica.Page {
                     font.weight: M.weightSemiBold
                     color: Silica.Theme.highlightColor
                     visible: TransitBoard.rows.some(function(service) {
-                        return service.darwinSynthetic === true
+                        return service.darwinSynthetic === true ||
+                               service.developmentReplay === true
                     })
                     text: qsTr("Development test data — not actual train running information")
                 }

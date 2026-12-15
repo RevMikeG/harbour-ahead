@@ -80,6 +80,15 @@ Silica.Page {
                     text: qsTr("Service cancelled")
                     font.weight: M.weightSemiBold
                 }
+                Silica.Label {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Silica.Theme.fontSizeSmall
+                    font.weight: M.weightSemiBold
+                    color: Silica.Theme.highlightColor
+                    visible: root.service.developmentReplay === true
+                    text: qsTr("Development test data — not actual train running information")
+                }
                 Column {
                     width: parent.width
                     spacing: Silica.Theme.paddingSmall

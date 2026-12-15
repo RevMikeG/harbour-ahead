@@ -86,7 +86,8 @@ QUrl OpenTransitClient::stationUrl(
         QStringLiteral("atco"),
         QStringLiteral("tiploc"),
         QStringLiteral("area"),
-        QStringLiteral("access")
+        QStringLiteral("access"),
+        QStringLiteral("transitous")
     };
 
     if (!kind.isEmpty() && !kinds.contains(kind))

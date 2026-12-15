@@ -632,6 +632,25 @@ private slots:
         QVERIFY(!success);
     }
 
+
+    void transitousStationRequestUrl()
+    {
+        const auto url = OpenTransitClient::stationUrl(
+            QUrl("https://transit.example.org"),
+            "gb-national-rail_910GCONONLY",
+            "transitous");
+
+        QVERIFY(!url.isEmpty());
+
+        const QUrlQuery query(url);
+
+        QCOMPARE(query.queryItemValue("identifier"),
+                 QString("gb-national-rail_910GCONONLY"));
+
+        QCOMPARE(query.queryItemValue("kind"),
+                 QString("transitous"));
+    }
+
 };
 
 QTEST_GUILESS_MAIN(OpenTransitTests)

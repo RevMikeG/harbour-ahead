@@ -782,3 +782,269 @@ bool OpenTransitClient::applyPrivateAuthentication(
 
     return true;
 }
+
+// Experimental TRUST-based railway journey information.
+
+#include <QDate>
+#include <QRegularExpression>
+#include <QUrlQuery>
+
+namespace {
+
+bool validRailwayDate(const QString &value)
+{
+    const QDate date = QDate::fromString(
+        value, Qt::ISODate);
+
+    return date.isValid()
+        && date.toString(Qt::ISODate) == value;
+}
+
+bool validRailwayIdentity(
+    const QString &value,
+    bool fullIdentity)
+{
+    const QRegularExpression expression(
+        fullIdentity
+            ? QStringLiteral("^[A-Z0-9]{10}$")
+            : QStringLiteral("^[A-Z0-9]{4,10}$"));
+
+    return expression.match(value).hasMatch();
+}
+
+bool validRailwaySchema(const QJsonObject &json)
+{
+    return json.value(
+        QStringLiteral("schema_version")).toDouble() == 1
+        && json.value(
+            QStringLiteral("experimental")).isBool()
+        && json.value(
+            QStringLiteral("experimental")).toBool();
+}
+
+}
+
+QUrl OpenTransitClient::railwaySearchUrl(
+    const QUrl &origin,
+    const QString &query,
+    const QString &operatingDate,
+    bool development)
+{
+    QUrl url = validatedOrigin(
+        origin.toString(), development);
+
+    const QString normalised =
+        query.trimmed().toUpper();
+
+    if (url.isEmpty()
+        || (!development && !trustedPrivateOrigin(url))
+        || !validRailwayIdentity(normalised, false)
+        || !validRailwayDate(operatingDate)) {
+        return QUrl();
+    }
+
+    url.setPath(
+        QStringLiteral("/v1/rail/search"));
+
+    QUrlQuery parameters;
+
+    parameters.addQueryItem(
+        QStringLiteral("query"), normalised);
+
+    parameters.addQueryItem(
+        QStringLiteral("operating_date"),
+        operatingDate);
+
+    parameters.addQueryItem(
+        QStringLiteral("limit"),
+        QStringLiteral("25"));
+
+    url.setQuery(parameters);
+
+    return url;
+}
+
+QUrl OpenTransitClient::railwayJourneyUrl(
+    const QUrl &origin,
+    const QString &trainId,
+    const QString &operatingDate,
+    bool development)
+{
+    QUrl url = validatedOrigin(
+        origin.toString(), development);
+
+    const QString normalised =
+        trainId.trimmed().toUpper();
+
+    if (url.isEmpty()
+        || (!development && !trustedPrivateOrigin(url))
+        || !validRailwayIdentity(normalised, true)
+        || !validRailwayDate(operatingDate)) {
+        return QUrl();
+    }
+
+    url.setPath(
+        QStringLiteral("/v1/rail/journey/")
+        + normalised);
+
+    QUrlQuery parameters;
+
+    parameters.addQueryItem(
+        QStringLiteral("operating_date"),
+        operatingDate);
+
+    url.setQuery(parameters);
+
+    return url;
+}
+
+QPointer<QNetworkReply>
+OpenTransitClient::searchRailwayTrains(
+    const QUrl &origin,
+    const QString &query,
+    const QString &operatingDate,
+    Callback callback,
+    bool development)
+{
+    const QString normalised =
+        query.trimmed().toUpper();
+
+    const QUrl url = railwaySearchUrl(
+        origin, normalised,
+        operatingDate, development);
+
+    if (url.isEmpty()) {
+        callback(false, QVariantMap(),
+                 tr("Invalid railway search"));
+        return QPointer<QNetworkReply>();
+    }
+
+    return request(
+        url,
+        [callback, normalised, operatingDate](
+            bool ok,
+            const QJsonObject &json,
+            const QString &error)
+        {
+            if (!ok) {
+                callback(false, QVariantMap(), error);
+                return;
+            }
+
+            if (!validRailwaySchema(json)
+                || json.value("query").toString()
+                    != normalised
+                || json.value("operating_date").toString()
+                    != operatingDate
+                || !json.value("results").isArray()) {
+
+                callback(false, QVariantMap(),
+                    tr("Invalid railway search response"));
+                return;
+            }
+
+            const QJsonArray results =
+                json.value("results").toArray();
+
+            if (results.size() > 25) {
+                callback(false, QVariantMap(),
+                    tr("Too many railway search results"));
+                return;
+            }
+
+            for (const QJsonValue &value : results) {
+
+                const QJsonObject train =
+                    value.toObject();
+
+                if (!value.isObject()
+                    || !validRailwayIdentity(
+                        train.value("train_id").toString(),
+                        true)
+                    || train.value("operating_date").toString()
+                        != operatingDate) {
+
+                    callback(false, QVariantMap(),
+                        tr("Invalid railway search result"));
+                    return;
+                }
+            }
+
+            callback(true, json.toVariantMap(), QString());
+        });
+}
+
+QPointer<QNetworkReply>
+OpenTransitClient::fetchRailwayJourney(
+    const QUrl &origin,
+    const QString &trainId,
+    const QString &operatingDate,
+    Callback callback,
+    bool development)
+{
+    const QString normalised =
+        trainId.trimmed().toUpper();
+
+    const QUrl url = railwayJourneyUrl(
+        origin, normalised,
+        operatingDate, development);
+
+    if (url.isEmpty()) {
+
+        callback(false, QVariantMap(),
+                 tr("Invalid railway journey"));
+
+        return QPointer<QNetworkReply>();
+    }
+
+    return request(
+        url,
+        [callback, normalised, operatingDate](
+            bool ok,
+            const QJsonObject &json,
+            const QString &error)
+        {
+            if (!ok) {
+                callback(false, QVariantMap(), error);
+                return;
+            }
+
+            if (!validRailwaySchema(json)
+                || json.value("status").toString()
+                    != QStringLiteral("journey_candidate")
+                || json.value("train_id").toString()
+                    != normalised
+                || json.value("operating_date").toString()
+                    != operatingDate
+                || !json.value("timing_points").isArray()) {
+
+                callback(false, QVariantMap(),
+                    tr("Invalid railway journey response"));
+                return;
+            }
+
+            const QJsonArray points =
+                json.value("timing_points").toArray();
+
+            if (points.isEmpty() || points.size() > 2000) {
+
+                callback(false, QVariantMap(),
+                    tr("Invalid railway timing points"));
+                return;
+            }
+
+            for (const QJsonValue &value : points) {
+
+                if (!value.isObject()
+                    || value.toObject()
+                        .value("tiploc").toString().isEmpty()) {
+
+                    callback(false, QVariantMap(),
+                        tr("Invalid railway timing point"));
+                    return;
+                }
+            }
+
+            callback(true, json.toVariantMap(), QString());
+        });
+}

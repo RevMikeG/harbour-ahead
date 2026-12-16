@@ -66,6 +66,33 @@ public:
         Callback callback,
         bool development = false);
 
+
+    static QUrl railwaySearchUrl(
+        const QUrl &origin,
+        const QString &query,
+        const QString &operatingDate,
+        bool development = false);
+
+    static QUrl railwayJourneyUrl(
+        const QUrl &origin,
+        const QString &trainId,
+        const QString &operatingDate,
+        bool development = false);
+
+    QPointer<QNetworkReply> searchRailwayTrains(
+        const QUrl &origin,
+        const QString &query,
+        const QString &operatingDate,
+        Callback callback,
+        bool development = false);
+
+    QPointer<QNetworkReply> fetchRailwayJourney(
+        const QUrl &origin,
+        const QString &trainId,
+        const QString &operatingDate,
+        Callback callback,
+        bool development = false);
+
     static bool freshBoard(const QJsonObject &json);
 
     QPointer<QNetworkReply> resolveStation(

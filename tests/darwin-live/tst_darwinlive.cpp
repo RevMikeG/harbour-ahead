@@ -37,10 +37,115 @@ private:
 
 private slots:
 
+    void railwaySearchUrl()
+    {
+        const QUrl url =
+            OpenTransitClient::railwaySearchUrl(
+                QUrl("https://traffic.thegreens.uk"),
+                "2h19",
+                "2026-12-16");
+
+        QVERIFY(url.isValid());
+
+        QCOMPARE(
+            url.path(),
+            QString("/v1/rail/search"));
+
+        QVERIFY(url.query().contains("query=2H19"));
+        QVERIFY(url.query().contains(
+            "operating_date=2026-12-16"));
+    }
+
+    void railwayJourneyUrl()
+    {
+        const QUrl url =
+            OpenTransitClient::railwayJourneyUrl(
+                QUrl("https://traffic.thegreens.uk"),
+                "092H19MA16",
+                "2026-12-16");
+
+        QVERIFY(url.isValid());
+
+        QCOMPARE(
+            url.path(),
+            QString("/v1/rail/journey/092H19MA16"));
+    }
+
+    void railwayInvalidQueryRejected()
+    {
+        QVERIFY(
+            OpenTransitClient::railwaySearchUrl(
+                QUrl("https://traffic.thegreens.uk"),
+                "../invalid",
+                "2026-12-16").isEmpty());
+    }
+
+    void railwayInvalidDateRejected()
+    {
+        QVERIFY(
+            OpenTransitClient::railwaySearchUrl(
+                QUrl("https://traffic.thegreens.uk"),
+                "2H19",
+                "2026-02-30").isEmpty());
+    }
+
+    void railwayInvalidIdentityRejected()
+    {
+        QVERIFY(
+            OpenTransitClient::railwayJourneyUrl(
+                QUrl("https://traffic.thegreens.uk"),
+                "2H19",
+                "2026-12-16").isEmpty());
+    }
+
+    void railwayUntrustedOriginRejected()
+    {
+        QVERIFY(
+            OpenTransitClient::railwaySearchUrl(
+                QUrl("https://example.com"),
+                "2H19",
+                "2026-12-16").isEmpty());
+    }
+
+    void railwayInsecureOriginRejected()
+    {
+        QVERIFY(
+            OpenTransitClient::railwaySearchUrl(
+                QUrl("http://traffic.thegreens.uk"),
+                "2H19",
+                "2026-12-16").isEmpty());
+    }
+
+    void railwayProductionLoopbackRejected()
+    {
+        QVERIFY(
+            OpenTransitClient::railwaySearchUrl(
+                QUrl("http://127.0.0.1:8781"),
+                "2H19",
+                "2026-12-16").isEmpty());
+    }
+
+    void railwayDevelopmentLoopbackAllowed()
+    {
+        const QUrl url =
+            OpenTransitClient::railwaySearchUrl(
+                QUrl("http://127.0.0.1:8781"),
+                "2H19",
+                "2026-12-16",
+                true);
+
+        QVERIFY(url.isValid());
+
+        QCOMPARE(
+            url.path(),
+            QString("/v1/rail/search"));
+    }
+
+
+
     void initTestCase()
     {
-        const QString path = qEnvironmentVariable(
-            "AHEAD_DARWIN_CONTRACT");
+        const QString path = QString::fromLocal8Bit(qgetenv("AHEAD_DARWIN_CONTRACT"));
 
         QVERIFY2(
             !path.isEmpty(),

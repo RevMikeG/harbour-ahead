@@ -112,6 +112,23 @@ Page {
         return actualTime(point[field + "_report"])
     }
 
+    function estimatedTime(point, field) {
+        if (page.timetableOnly || page.staleData || RailwayJourney.cachedJourney
+                || !point.presentation || !point.presentation[field])
+            return ""
+        var estimate = point.presentation[field]
+        if (estimate.estimate_basis !== "trust_working_delay"
+                || !estimate.estimated_time || estimate.reported_time
+                || !estimate.estimate_reported_ms
+                || page.currentTimeMs - estimate.estimate_reported_ms > 900000
+                || estimate.estimate_reported_ms > page.currentTimeMs)
+            return ""
+        var timestamp = Date.parse(estimate.estimated_time)
+        if (!isFinite(timestamp) || timestamp < page.currentTimeMs)
+            return ""
+        return railwayTime(estimate.estimated_time)
+    }
+
     function variationText(point, field) {
         if (!point.presentation
                 || !point.presentation[field])
@@ -167,6 +184,7 @@ Page {
                     field: field,
                     booked: booked,
                     actual: actual,
+                    estimated: page.estimatedTime(point, field),
                     variation: variationText(point, field)
                 })
             }
@@ -358,7 +376,7 @@ Page {
 
                 text: page.timetableOnly
                     ? qsTr("Timetable only — live running and later schedule changes are not verified.")
-                    : qsTr("Experimental railway information. Reported locations are not live GPS positions.")
+                    : qsTr("Est. times are provisional working timetable estimates based on the latest TRUST report, not Darwin forecasts. Reported locations are not live GPS positions.")
 
                 color: Theme.secondaryColor
                 font.pixelSize: Theme.fontSizeSmall
@@ -418,7 +436,7 @@ Page {
 
                 Label {
                     width: parent.width * 0.32
-                    text: page.timetableOnly ? "" : qsTr("Actual")
+                    text: page.timetableOnly ? "" : qsTr("Est. / actual")
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.secondaryColor
                 }
@@ -641,10 +659,11 @@ Page {
 
                             Label {
                                 width: parent.width * 0.32
-                                text: page.timetableOnly ? "" : (modelData.actual || "—")
+                                text: page.timetableOnly ? "" : (modelData.actual
+                                    || (modelData.estimated ? qsTr("Est. %1").arg(modelData.estimated) : "—"))
                                 font.pixelSize: Theme.fontSizeSmall
 
-                                color: modelData.actual
+                                color: (modelData.actual || modelData.estimated)
                                     ? Theme.highlightColor
                                     : Theme.secondaryColor
                             }

@@ -195,7 +195,9 @@ Silica.Page {
                     color: Silica.Theme.secondaryColor
                     font.pixelSize: Silica.Theme.fontSizeSmall
                     visible: root.darwinService && !root.service.cancelled && !root.service.railwayTrackingTrainId
-                    text: qsTr("Train tracking is not currently available for this service.")
+                    text: TransitBoard.serviceBusy
+                        ? qsTr("Finding train tracking…")
+                        : qsTr("Train tracking is not currently available for this service.")
                 }
                 Silica.Button {
                     width: parent.width

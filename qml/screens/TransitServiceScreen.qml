@@ -8,6 +8,7 @@ Silica.Page {
     id: root
     property bool preserveForMap: false
     signal closed()
+    signal railwayTrackingRequested(string trainId, string operatingDate)
     signal journeyRequested(var stop, string field)
     signal mapRequested(var segments, var stops, string selectedId)
     readonly property var service: TransitBoard.service
@@ -187,6 +188,17 @@ Silica.Page {
                     visible: TransitBoard.serviceBusy || TransitBoard.serviceError.length > 0
                     text: TransitBoard.serviceBusy ? qsTr("Loading calling points…") :
                         TransitBoard.serviceError + ((root.trip.stops || []).length ? "\n" + qsTr("Showing previously fetched details.") : "")
+                }
+                Silica.Button {
+                    width: parent.width
+                    visible: root.darwinService && !root.service.cancelled
+                        && !!root.service.railwayTrackingTrainId
+                        && !!root.service.railwayTrackingDate
+                        && !!root.service.darwinGeneratedAt
+                    text: qsTr("Track this train")
+                    onClicked: root.railwayTrackingRequested(
+                        root.service.railwayTrackingTrainId,
+                        root.service.railwayTrackingDate)
                 }
                 Silica.BackgroundItem {
                     width: parent.width

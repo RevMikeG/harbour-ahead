@@ -1336,6 +1336,8 @@ void TransitBoardController::expireDarwinService()
     m_service.remove("cancellationReason");
     m_service.remove("darwinGeneratedAt");
     m_service.remove("darwinFetchedAt");
+    m_service.remove("railwayTrackingTrainId");
+    m_service.remove("railwayTrackingDate");
 
     m_serviceError = tr(
         "Current live railway information is unavailable.");

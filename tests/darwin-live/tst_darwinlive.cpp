@@ -915,6 +915,56 @@ private slots:
         }
     }
 
+    void railwayTrackingOptionalIdentity()
+    {
+        auto board = parse(fixture);
+        QVERIFY(!board.isEmpty());
+        auto services = board.value("services").toList();
+        QVERIFY(!services.isEmpty());
+        auto service = services.first().toMap();
+        service["cancelled"] = false;
+        service["status"] = "scheduled";
+        service["scheduled_time"] = "2026-12-16T15:20:00+00:00";
+        QVariantMap tracking;
+        tracking["status"] = "matched";
+        tracking["method"] = "unique_schedule_activation";
+        tracking["darwin_service_id"] = service.value("service_id");
+        tracking["station_crs"] = service.value("station_crs");
+        tracking["direction"] = service.value("direction");
+        tracking["scheduled_time"] = service.value("scheduled_time");
+        tracking["train_id"] = "092H19MA16";
+        tracking["operating_date"] = "2026-12-16";
+        service["railway_tracking"] = tracking;
+        services[0] = service;
+        board["services"] = services;
+        auto row = OpenTransitParser::liveRailRows(board, "TEST").first().toMap();
+        QCOMPARE(row.value("railwayTrackingTrainId").toString(), QString("092H19MA16"));
+        QCOMPARE(row.value("railwayTrackingDate").toString(), QString("2026-12-16"));
+
+        const auto validTracking = tracking;
+        for (int i = 0; i < 5; ++i) {
+            tracking = validTracking;
+            service["cancelled"] = false;
+            if (i == 0) tracking["status"] = "ambiguous";
+            if (i == 1) tracking["train_id"] = "../INVALID";
+            if (i == 2) tracking["darwin_service_id"] = "OTHER";
+            if (i == 3) tracking["operating_date"] = "2026-12-14";
+            if (i == 4) service["cancelled"] = true;
+            service["railway_tracking"] = tracking;
+            services[0] = service;
+            board["services"] = services;
+            const auto rows = OpenTransitParser::liveRailRows(board, "TEST");
+            QCOMPARE(rows.size(), services.size());
+            QVERIFY(!rows.first().toMap().contains("railwayTrackingTrainId"));
+        }
+        service.remove("railway_tracking");
+        service["cancelled"] = false;
+        services[0] = service;
+        board["services"] = services;
+        QVERIFY(!OpenTransitParser::liveRailRows(board, "TEST").first().toMap()
+            .contains("railwayTrackingTrainId"));
+    }
+
     void nativeRowDetailsPreserved()
     {
         const auto rows =

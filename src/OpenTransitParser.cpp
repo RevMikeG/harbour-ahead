@@ -611,6 +611,30 @@ QVariantList OpenTransitParser::liveRailRows(
         row["cancellationReason"] =
             service.value("cancellation_reason");
 
+        // Optional server-verified TRUST identity. Unknown or malformed
+        // metadata must never invalidate an otherwise usable Darwin board.
+        const auto tracking = service.value("railway_tracking").toMap();
+        const QString trainId = tracking.value("train_id").toString();
+        const QString dateText = tracking.value("operating_date").toString();
+        const QDate date = QDate::fromString(dateText, Qt::ISODate);
+        static const QRegularExpression trainIdPattern(
+            QStringLiteral("^[A-Z0-9]{10}$"));
+        if (!cancelled && !board.value("synthetic").toBool()
+            && tracking.value("status").toString() == "matched"
+            && tracking.value("method").toString() == "unique_schedule_activation"
+            && tracking.value("darwin_service_id").toString() == service.value("service_id").toString()
+            && tracking.value("station_crs").toString() == service.value("station_crs").toString()
+            && tracking.value("direction").toString() == service.value("direction").toString()
+            && tracking.value("scheduled_time").toString() == service.value("scheduled_time").toString()
+            && scheduled.isValid() && date.isValid()
+            && date.toString(Qt::ISODate) == dateText
+            && date.daysTo(scheduled.toTimeZone(uk).date()) >= 0
+            && date.daysTo(scheduled.toTimeZone(uk).date()) <= 1
+            && trainIdPattern.match(trainId).hasMatch()) {
+            row["railwayTrackingTrainId"] = trainId;
+            row["railwayTrackingDate"] = dateText;
+        }
+
         row["darwinDetails"] = service;
 
         row["darwinGeneratedAt"] =

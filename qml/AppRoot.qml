@@ -408,6 +408,10 @@ Item {
         var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitServiceScreen.qml"), savedState || {})
         if (!page) return null
         page.journeyRequested.connect(root.planFromTransitStop)
+        page.railwayTrackingRequested.connect(function(trainId, operatingDate) {
+            if (root.nativePageStack.currentPage === page)
+                root.openRailwayJourney(trainId, operatingDate)
+        })
         page.mapRequested.connect(function(segments,stops,selectedId) {
             if (root.navItem || root.mapSelectionCallback || root.nativePageStack.currentPage !== page) return
             if (!mapView.showServiceRoute(segments,stops,selectedId)) return

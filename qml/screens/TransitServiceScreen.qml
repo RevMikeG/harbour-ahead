@@ -189,6 +189,14 @@ Silica.Page {
                     text: TransitBoard.serviceBusy ? qsTr("Loading calling points…") :
                         TransitBoard.serviceError + ((root.trip.stops || []).length ? "\n" + qsTr("Showing previously fetched details.") : "")
                 }
+                Silica.Label {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    color: Silica.Theme.secondaryColor
+                    font.pixelSize: Silica.Theme.fontSizeSmall
+                    visible: root.darwinService && !root.service.cancelled && !root.service.railwayTrackingTrainId
+                    text: qsTr("Train tracking is not currently available for this service.")
+                }
                 Silica.Button {
                     width: parent.width
                     visible: root.darwinService && !root.service.cancelled

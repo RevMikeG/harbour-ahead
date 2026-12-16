@@ -200,6 +200,18 @@ Silica.Page {
                 }
                 Silica.Label {
                     width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; wrapMode: Text.Wrap
+                    visible: !!serviceRow.service.railwayTrackingTrainId && !serviceRow.service.cancelled
+                    color: Silica.Theme.highlightColor
+                    text: qsTr("Train tracking available")
+                }
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; wrapMode: Text.Wrap
+                    visible: serviceRow.service.railwayTimetableOnly === true
+                    color: Silica.Theme.secondaryColor
+                    text: qsTr("Timetable only — Darwin not yet available")
+                }
+                Silica.Label {
+                    width: parent.width; font.pixelSize: Silica.Theme.fontSizeExtraSmall; wrapMode: Text.Wrap
                     text: root.statusText(serviceRow.service)
                     font.weight: M.weightSemiBold
                     color: serviceRow.service.status === "scheduled" ? Silica.Theme.secondaryColor : Silica.Theme.primaryColor

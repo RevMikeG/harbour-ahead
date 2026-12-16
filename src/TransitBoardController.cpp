@@ -93,6 +93,11 @@ void TransitBoardController::openService(const QVariantMap &service)
 
     syncSelectedService();
 
+    if (useFreshDarwinService(m_service)) {
+        m_darwinServiceRefresh.start(30000);
+        emit serviceChanged();
+        return;
+    }
     refreshService();
 }
 
@@ -347,7 +352,7 @@ void TransitBoardController::fetchBoard()
         return;
 #endif
 
-    const auto url = TransitousClient::boardUrl(m_stop.value("stopId").toString(), m_arrivals,20,m_requestedCursor);
+    const auto url = TransitousClient::boardUrl(m_stop.value("stopId").toString(), m_arrivals,40,m_requestedCursor);
     if (url.isEmpty()) { m_boardBusy = false; emit boardChanged(); return; }
     const int wait = m_boardClient.requestWaitMs();
     if (wait > 0) {
@@ -445,23 +450,8 @@ void TransitBoardController::resetRailwayEnrichment()
 
     m_enrichmentReply.clear();
 
-    if (m_darwinLiveBoard) {
-
-        // Expired live railway records must not
-        // continue to appear as current information.
-        QVariantList remaining;
-
-        for (const auto &entry : m_rows) {
-            if (entry.toMap().value("provider")
-                    .toString() != "darwin")
-                remaining.append(entry);
-        }
-
-        m_rows = remaining;
-
-    } else if (m_railwayEnriched) {
+    if (m_darwinLiveBoard || m_railwayEnriched)
         m_rows = guardedTransitousRows();
-    }
 
     m_darwinLiveBoard = false;
     m_railwayEnriched = false;
@@ -1202,35 +1192,10 @@ void TransitBoardController::applyLiveRailwayBoard(
             QJsonObject::fromVariantMap(board)))
         return;
 
-    QVariantList combined;
-
-    // Preserve other providers and other transport modes.
-    // Replace only National Rail train records.
-    for (const auto &entry : m_baseRows) {
-
-        const auto row = entry.toMap();
-
-        const QString tripId =
-            row.value("tripId").toString();
-
-        const QString mode =
-            row.value("transportMode").toString();
-
-        const bool nationalRail =
-            tripId.contains("_gb-national-rail_")
-            && (mode == "train"
-                || mode == "regionalTrain");
-
-        if (!nationalRail)
-            combined.append(entry);
-    }
-
-    const auto liveRows =
-        OpenTransitParser::liveRailRows(
-            board, stopId);
-
-    for (const auto &entry : liveRows)
-        combined.append(entry);
+    const auto liveRows = OpenTransitParser::liveRailRows(board, stopId);
+    QVariantList combined = OpenTransitParser::mergeLiveRailRows(
+        m_baseRows, liveRows, board.value("available").toBool(),
+        board.value("platform_available").toBool());
 
     std::stable_sort(
         combined.begin(),
@@ -1464,82 +1429,22 @@ void TransitBoardController::refreshDarwinService()
 
                 if (matches != 1) {
 
-                    self->expireDarwinService();
+                    // A failed transport request does not invalidate a still
+                    // fresh selected record. A successful conflicting board does.
+                    if (ok || !self->useFreshDarwinService(self->m_service))
+                        self->expireDarwinService();
+                    else {
+                        self->m_serviceError = tr("Live update temporarily unavailable. Showing recent information.");
+                        emit self->serviceChanged();
+                    }
 
                     self->m_darwinServiceRefresh.start(60000);
 
                     return;
                 }
 
-                self->m_service = matched;
-
-                const auto details =
-                    matched.value("darwinDetails").toMap();
-
-                self->m_serviceDetails = details;
-
-                QStringList origins;
-                QStringList destinations;
-
-                for (const auto &entry :
-                        details.value("origins").toList()) {
-
-                    const auto location = entry.toMap();
-
-                    if (!location.value("cancelled").toBool())
-                        origins.append(
-                            location.value("name").toString());
-                }
-
-                for (const auto &entry :
-                        details.value("destinations").toList()) {
-
-                    const auto location = entry.toMap();
-
-                    if (!location.value("cancelled").toBool())
-                        destinations.append(
-                            location.value("name").toString());
-                }
-
-                self->m_serviceDetails["origin"] =
-                    origins.join(" / ");
-
-                self->m_serviceDetails["destination"] =
-                    destinations.join(" / ");
-
-                self->m_serviceDetails["agency"] =
-                    details.value("operator");
-
-                self->m_serviceError.clear();
-
-                const auto generated =
-                    QDateTime::fromString(
-                        board.value("generated_at").toString(),
-                        Qt::ISODate);
-
-                const auto fetched =
-                    QDateTime::fromString(
-                        board.value("fetched_at").toString(),
-                        Qt::ISODate);
-
-                const auto oldest = qMin(
-                    generated.toMSecsSinceEpoch(),
-                    fetched.toMSecsSinceEpoch());
-
-                const qint64 remaining =
-                    oldest + 180000
-                    - QDateTime::currentMSecsSinceEpoch();
-
-                if (remaining <= 0) {
-
+                if (!self->useFreshDarwinService(matched))
                     self->expireDarwinService();
-
-                } else {
-
-                    self->m_darwinServiceExpiry.start(
-                        static_cast<int>(
-                            qMin(remaining, qint64(180000))));
-                }
 
                 self->m_darwinServiceRefresh.start(60000);
 
@@ -1682,4 +1587,38 @@ bool TransitBoardController::liveTransitEnabled() const
         return override == "1";
 
     return !liveTransitOrigin().isEmpty();
+}
+
+bool TransitBoardController::useFreshDarwinService(const QVariantMap &row)
+{
+    if (row.value("provider").toString() != "darwin"
+        || row.value("darwinSynthetic").toBool())
+        return false;
+    const auto generated = QDateTime::fromString(row.value("darwinGeneratedAt").toString(), Qt::ISODate);
+    const auto fetched = QDateTime::fromString(row.value("darwinFetchedAt").toString(), Qt::ISODate);
+    if (!generated.isValid() || !fetched.isValid())
+        return false;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const qint64 remaining = qMin(generated.toMSecsSinceEpoch(), fetched.toMSecsSinceEpoch()) + 180000 - now;
+    if (remaining <= 0 || generated.toMSecsSinceEpoch() > now + 30000
+        || fetched.toMSecsSinceEpoch() > now + 30000)
+        return false;
+    const auto details = row.value("darwinDetails").toMap();
+    if (details.isEmpty())
+        return false;
+    m_service = row;
+    m_serviceDetails = details;
+    QStringList origins, destinations;
+    for (const auto &entry : details.value("origins").toList())
+        if (!entry.toMap().value("cancelled").toBool())
+            origins.append(entry.toMap().value("name").toString());
+    for (const auto &entry : details.value("destinations").toList())
+        if (!entry.toMap().value("cancelled").toBool())
+            destinations.append(entry.toMap().value("name").toString());
+    m_serviceDetails["origin"] = origins.join(" / ");
+    m_serviceDetails["destination"] = destinations.join(" / ");
+    m_serviceDetails["agency"] = details.value("operator");
+    m_serviceError.clear();
+    m_darwinServiceExpiry.start(static_cast<int>(qMin(remaining, qint64(180000))));
+    return true;
 }

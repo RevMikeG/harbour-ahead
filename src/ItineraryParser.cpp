@@ -1494,6 +1494,7 @@ QVariantList ItineraryParser::parseTransitousBoard(const QJsonObject &root, bool
             {"stopName", place.value("name").toString()}, {"transportMode", mode},
             {"lineName", line}, {"headsign", destination}, {"agency", event.value("agencyName").toString()},
             {"lineColor", event.value("routeColor").toString()}, {"lineTextColor", event.value("routeTextColor").toString()},
+            {"scheduledMs", scheduled.isValid() ? scheduled.toMSecsSinceEpoch() : qint64(-1)},
             {"scheduledText", clock(scheduled)}, {"expectedText", live ? clock(expected) : QString()},
             {"timeText", clock(shown)}, {"timeMs", shown.toMSecsSinceEpoch()},
             {"localDate",(zone.isValid() ? shown.toTimeZone(zone) : shown.toLocalTime()).date().toString(Qt::ISODate)},

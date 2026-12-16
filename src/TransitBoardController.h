@@ -109,6 +109,7 @@ private:
     QPointer<QNetworkReply> m_serviceReply;
     void fetchService();
     void refreshDarwinService();
+    bool useFreshDarwinService(const QVariantMap &row);
     void expireDarwinService();
     QTimer m_darwinServiceRefresh;
     QTimer m_darwinServiceExpiry;

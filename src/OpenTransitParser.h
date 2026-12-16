@@ -12,6 +12,9 @@ public:
     static QString parseStationResolution(
         const QJsonObject &json);
 
+    static QVariantList mergeLiveRailRows(const QVariantList &base,
+        const QVariantList &live, bool available, bool platformsAvailable);
+
     static QVariantList liveRailRows(
         const QVariantMap &board,
         const QString &stopId);

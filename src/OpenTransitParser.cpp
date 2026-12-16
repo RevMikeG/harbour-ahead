@@ -550,6 +550,7 @@ QVariantList OpenTransitParser::liveRailRows(
         row["headsign"] = names.join(" / ");
         row["agency"] = service.value("operator");
 
+        row["scheduledMs"] = scheduled.isValid() ? scheduled.toMSecsSinceEpoch() : qint64(-1);
         row["scheduledText"] =
             service.value("scheduled_text");
 
@@ -647,4 +648,48 @@ QVariantList OpenTransitParser::liveRailRows(
     }
 
     return rows;
+}
+
+QVariantList OpenTransitParser::mergeLiveRailRows(
+    const QVariantList &base, const QVariantList &live,
+    bool available, bool platformsAvailable)
+{
+    QVariantList result = live;
+    qint64 horizon = 0;
+    for (const auto &entry : live)
+        horizon = qMax(horizon, entry.toMap().value("scheduledMs").toLongLong());
+
+    for (const auto &entry : base) {
+        auto row = entry.toMap();
+        const auto mode = row.value("transportMode").toString();
+        const bool rail = row.value("tripId").toString().contains("_gb-national-rail_")
+            && (mode == "train" || mode == "regionalTrain");
+        if (rail) {
+            if (!available)
+                continue;
+            const qint64 scheduled = row.value("scheduledMs").toLongLong();
+            // Darwin is authoritative within its returned booked-time horizon.
+            // Preserve later timetable rows without guessing cross-provider IDs.
+            if (horizon > 0 && (scheduled <= 0 || scheduled <= horizon))
+                continue;
+            row["railwayTimetableOnly"] = true;
+            row["realTime"] = false;
+            row["cancelled"] = false;
+            row["delayKnown"] = false;
+            row["delaySeconds"] = 0;
+            row["status"] = "scheduled";
+            row["expectedText"] = QString();
+            row["timeText"] = row.value("scheduledText");
+            if (scheduled > 0) {
+                row["timeMs"] = scheduled;
+                row["localDate"] = QDateTime::fromMSecsSinceEpoch(scheduled)
+                    .toTimeZone(QTimeZone("Europe/London")).date().toString(Qt::ISODate);
+            }
+            row["platform"] = platformsAvailable ? row.value("scheduledPlatform") : QVariant(QString());
+            if (!platformsAvailable)
+                row["scheduledPlatform"] = QString();
+        }
+        result.append(row);
+    }
+    return result;
 }

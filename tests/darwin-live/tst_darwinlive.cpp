@@ -968,6 +968,28 @@ private slots:
         }
     }
 
+    void widerRailwayBoard()
+    {
+        QVariantMap first, later, bus, live;
+        first["tripId"] = "1_gb-national-rail_A";
+        first["transportMode"] = "train";
+        first["scheduledMs"] = 1000;
+        later = first;
+        later["tripId"] = "1_gb-national-rail_B";
+        later["scheduledMs"] = 3000;
+        later["realTime"] = true;
+        bus["transportMode"] = "bus";
+        live["scheduledMs"] = 2000;
+        live["provider"] = "darwin";
+        const QVariantList base = QVariantList() << first << later << bus;
+        auto rows = OpenTransitParser::mergeLiveRailRows(base, QVariantList() << live, true, true);
+        QCOMPARE(rows.size(), 3);
+        QVERIFY(rows.at(1).toMap().value("railwayTimetableOnly").toBool());
+        QVERIFY(!rows.at(1).toMap().value("realTime").toBool());
+        QCOMPARE(OpenTransitParser::mergeLiveRailRows(base, {}, false, false).size(), 1);
+        QCOMPARE(OpenTransitParser::mergeLiveRailRows(base, {}, true, true).size(), 3);
+    }
+
     void railwayTrackingOptionalIdentity()
     {
         auto board = parse(fixture);

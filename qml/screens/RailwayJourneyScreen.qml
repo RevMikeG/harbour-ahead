@@ -8,6 +8,106 @@ Page {
 
     property var journey: RailwayJourney.journey
     property bool showTimingPoints: false
+    property bool showWorkingTimes: false
+
+
+    function locationName(location, fallback) {
+        return location && location.name
+            ? location.name
+            : (fallback || qsTr("Unknown location"))
+    }
+
+    function railwayTime(value) {
+        if (!value)
+            return ""
+
+        return String(value).substring(11, 16)
+    }
+
+    function reportedTime(point, field) {
+        if (point.presentation
+                && point.presentation[field]) {
+            return railwayTime(
+                point.presentation[field].reported_time)
+        }
+
+        return actualTime(point[field + "_report"])
+    }
+
+    function variationText(point, field) {
+        if (!point.presentation
+                || !point.presentation[field])
+            return ""
+
+        var seconds =
+            point.presentation[field].variation_seconds
+
+        if (seconds === null || seconds === undefined)
+            return ""
+
+        if (Math.abs(seconds) < 60)
+            return qsTr("Within 1 minute")
+
+        var minutes =
+            Math.floor(Math.abs(seconds) / 60)
+
+        return seconds > 0
+            ? qsTr("%1 min late").arg(minutes)
+            : qsTr("%1 min early").arg(minutes)
+    }
+
+
+    function bookedTime(point, field) {
+        if (!showWorkingTimes && field !== "passing")
+            return formatTime(
+                point["public_" + field]
+                || point[field])
+
+        return formatTime(point[field])
+    }
+
+    function eventRows(point) {
+        var rows = []
+        var fields = ["arrival", "departure", "passing"]
+
+        for (var i = 0; i < fields.length; i++) {
+            var field = fields[i]
+
+            if (!showTimingPoints && field === "passing")
+                continue
+
+            var booked = bookedTime(point, field)
+            var actual = reportedTime(point, field)
+
+            if (booked || actual) {
+                rows.push({
+                    field: field,
+                    booked: booked,
+                    actual: actual,
+                    variation: variationText(point, field)
+                })
+            }
+        }
+
+        return rows
+    }
+
+    function eventName(field) {
+        if (field === "arrival")
+            return qsTr("Arrive")
+        if (field === "departure")
+            return qsTr("Depart")
+
+        return qsTr("Pass")
+    }
+
+    function reportedPlatform(point) {
+        return (point.departure_report
+                && point.departure_report.platform)
+            || (point.arrival_report
+                && point.arrival_report.platform)
+            || ""
+    }
 
     function formatTime(value) {
         if (!value)
@@ -68,6 +168,16 @@ Page {
 
         PullDownMenu {
             MenuItem {
+                text: page.showWorkingTimes
+                    ? qsTr("Show public times")
+                    : qsTr("Show working times")
+
+                onClicked:
+                    page.showWorkingTimes =
+                        !page.showWorkingTimes
+            }
+
+            MenuItem {
                 text: qsTr("Refresh")
 
                 enabled: !RailwayJourney.journeyBusy
@@ -102,9 +212,9 @@ Page {
                 width: parent.width
                     - 2 * Theme.horizontalPageMargin
 
-                text: (page.journey.origin_tiploc || "")
+                text: page.locationName(page.journey.origin, page.journey.origin_tiploc)
                     + " – "
-                    + (page.journey.destination_tiploc || "")
+                    + page.locationName(page.journey.destination, page.journey.destination_tiploc)
 
                 font.pixelSize: Theme.fontSizeLarge
 
@@ -127,7 +237,9 @@ Page {
                 label: qsTr("Last reported location")
 
                 value: page.journey.last_reported_location
-                    ? page.journey.last_reported_location.tiploc
+                    ? page.locationName(
+                        page.journey.last_reported_location.location,
+                        page.journey.last_reported_location.tiploc)
                     : qsTr("Not reported")
             }
 
@@ -160,6 +272,51 @@ Page {
                 wrapMode: Text.WordWrap
             }
 
+            Label {
+                x: Theme.horizontalPageMargin
+
+                width: parent.width
+                    - 2 * Theme.horizontalPageMargin
+
+                text: page.showWorkingTimes
+                    ? qsTr("Working timetable times")
+                    : qsTr("Public times where available")
+
+                font.pixelSize: Theme.fontSizeExtraSmall
+                color: Theme.secondaryColor
+
+                wrapMode: Text.Wrap
+            }
+
+            Row {
+                x: Theme.horizontalPageMargin
+                    + Theme.paddingLarge
+
+                width: parent.width - x
+                    - Theme.horizontalPageMargin
+
+                Label {
+                    width: parent.width * 0.36
+                    text: qsTr("Event")
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.secondaryColor
+                }
+
+                Label {
+                    width: parent.width * 0.32
+                    text: qsTr("Booked")
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.secondaryColor
+                }
+
+                Label {
+                    width: parent.width * 0.32
+                    text: qsTr("Actual")
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.secondaryColor
+                }
+            }
+
             SectionHeader {
                 text: page.showTimingPoints
                     ? qsTr("Timing points")
@@ -167,81 +324,174 @@ Page {
             }
         }
 
-        delegate: ListItem {
+        delegate: BackgroundItem {
             id: stopItem
 
             width: journeyList.width
-
-            contentHeight: stopDetails.height
+            height: stopDetails.height
                 + 2 * Theme.paddingMedium
+
+            property var point: modelData
+            property bool latestReport:
+                page.journey.last_reported_location
+                && page.journey.timing_points
+                && page.journey.timing_points[
+                    page.journey.last_reported_location.point_index]
+                && point.sequence === page.journey.timing_points[
+                    page.journey.last_reported_location.point_index].sequence
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.horizontalPageMargin
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+
+                width: Math.max(2, Theme.paddingSmall / 4)
+                color: Theme.secondaryHighlightColor
+                opacity: 0.55
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.leftMargin:
+                    Theme.horizontalPageMargin
+                    - width / 2 + 1
+
+                y: Theme.paddingMedium
+                    + Theme.fontSizeMedium / 2
+
+                width: Theme.paddingMedium
+                height: width
+                radius: width / 2
+
+                color: stopItem.latestReport
+                    ? Theme.highlightColor
+                    : Theme.secondaryHighlightColor
+            }
 
             Column {
                 id: stopDetails
 
                 x: Theme.horizontalPageMargin
+                    + Theme.paddingLarge
+
                 y: Theme.paddingMedium
 
-                width: parent.width
-                    - 2 * Theme.horizontalPageMargin
+                width: parent.width - x
+                    - Theme.horizontalPageMargin
 
                 spacing: Theme.paddingSmall
 
                 Label {
                     width: parent.width
 
-                    text: modelData.tiploc || ""
+                    text: page.locationName(
+                        stopItem.point.location,
+                        stopItem.point.tiploc)
 
-                    wrapMode: Text.WordWrap
+                    color: stopItem.latestReport
+                        ? Theme.highlightColor
+                        : Theme.primaryColor
+
+                    font.pixelSize: Theme.fontSizeMedium
+                    wrapMode: Text.Wrap
                 }
 
-                DetailItem {
-                    label: qsTr("Scheduled")
-                    value: page.scheduledTime(modelData)
+                Label {
+                    width: parent.width
+
+                    visible: stopItem.latestReport
+                    text: qsTr("Last reported location")
+
+                    color: Theme.highlightColor
+                    font.pixelSize: Theme.fontSizeExtraSmall
                 }
 
-                DetailItem {
-                    label: qsTr("Reported arrival")
+                Label {
+                    width: parent.width
 
-                    value: page.actualTime(
-                        modelData.arrival_report)
+                    visible: text.length > 0
 
-                    visible: value.length > 0
-                }
+                    text: {
+                        var reported = page.reportedPlatform(
+                            stopItem.point)
 
-                DetailItem {
-                    label: qsTr("Reported departure")
+                        var booked = stopItem.point.platform || ""
 
-                    value: page.actualTime(
-                        modelData.departure_report)
+                        if (reported && booked
+                                && reported !== booked)
+                            return qsTr("Platform %1 (booked %2)")
+                                .arg(reported).arg(booked)
 
-                    visible: value.length > 0
-                }
+                        if (reported)
+                            return qsTr("Reported platform %1")
+                                .arg(reported)
 
-                DetailItem {
-                    label: qsTr("Reported passing time")
+                        if (booked)
+                            return qsTr("Booked platform %1")
+                                .arg(booked)
 
-                    value: page.actualTime(
-                        modelData.passing_report)
+                        return ""
+                    }
 
-                    visible: value.length > 0
-                }
-
-                DetailItem {
-                    label: qsTr("Reported platform")
-
-                    value: (
-                        modelData.departure_report
-                        && modelData.departure_report.platform
-                    ) || (
-                        modelData.arrival_report
-                        && modelData.arrival_report.platform
-                    ) || ""
-
-                    visible: value.length > 0
+                    color: Theme.secondaryColor
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    wrapMode: Text.Wrap
                 }
 
                 Repeater {
-                    model: modelData.operational_annotations || []
+                    model: page.eventRows(stopItem.point)
+
+                    Column {
+                        width: stopDetails.width
+                        spacing: Theme.paddingSmall / 2
+
+                        Row {
+                            width: parent.width
+
+                            Label {
+                                width: parent.width * 0.36
+                                text: page.eventName(modelData.field)
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: Theme.secondaryColor
+                            }
+
+                            Label {
+                                width: parent.width * 0.32
+                                text: modelData.booked || "—"
+                                font.pixelSize: Theme.fontSizeSmall
+                            }
+
+                            Label {
+                                width: parent.width * 0.32
+                                text: modelData.actual || "—"
+                                font.pixelSize: Theme.fontSizeSmall
+
+                                color: modelData.actual
+                                    ? Theme.highlightColor
+                                    : Theme.secondaryColor
+                            }
+                        }
+
+                        Label {
+                            width: parent.width
+
+                            visible: text.length > 0
+
+                            text: modelData.variation
+                                ? qsTr("%1 (working timetable)")
+                                    .arg(modelData.variation)
+                                : ""
+
+                            font.pixelSize: Theme.fontSizeExtraSmall
+                            color: Theme.secondaryHighlightColor
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+
+                Repeater {
+                    model: stopItem.point.operational_annotations || []
 
                     Label {
                         width: stopDetails.width
@@ -252,7 +502,7 @@ Page {
 
                         color: Theme.highlightColor
                         font.pixelSize: Theme.fontSizeSmall
-                        wrapMode: Text.WordWrap
+                        wrapMode: Text.Wrap
                     }
                 }
             }

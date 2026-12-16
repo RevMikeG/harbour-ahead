@@ -295,6 +295,33 @@ Item {
         root.nativePageStack.push(Qt.resolvedUrl("screens/ChargingStationPage.qml"), {"station": station})
     }
 
+
+    function openRailwaySearch() {
+        if (!root.nativePageStack) return
+
+        RailwayJourney.clearSearch()
+
+        var page = root.nativePageStack.push(
+            Qt.resolvedUrl("screens/RailwaySearchScreen.qml"))
+
+        if (!page) return
+
+        page.trainChosen.connect(function(trainId, operatingDate) {
+            root.openRailwayJourney(trainId, operatingDate)
+        })
+    }
+
+    function openRailwayJourney(trainId, operatingDate) {
+        if (!root.nativePageStack) return
+
+        var page = root.nativePageStack.push(
+            Qt.resolvedUrl("screens/RailwayJourneyScreen.qml"))
+
+        if (!page) return
+
+        RailwayJourney.openJourney(trainId, operatingDate)
+    }
+
     function openTransitSearch(savedState) {
         if (!root.nativePageStack) return null
         var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitStopSearch.qml"), savedState || {})
@@ -826,6 +853,12 @@ Item {
     function openMenu() {
         if (!root.nativePageStack) return
         var item = root.nativePageStack.push(Qt.resolvedUrl("screens/HomeSheet.qml"))
+        if (item) {
+            item.railwayTapped.connect(function() {
+                root.openRailwaySearch()
+            })
+        }
+
         if (item) {
             // Search and place cards still belong to the shared map stack.
             // Return to that stack before opening them; Settings stays native.

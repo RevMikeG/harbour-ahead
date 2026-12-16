@@ -38,6 +38,7 @@
 #include "SignPacks.h"
 #include "TripPlanner.h"
 #include "TransitBoardController.h"
+#include "RailwayJourneyController.h"
 #include "NavigationSpeech.h"
 
 
@@ -95,6 +96,7 @@ int main(int argc, char *argv[])
         client.setFixtureDir(SailfishApp::pathTo(QStringLiteral("fixtures")).toLocalFile());
     TripPlanner planner(&settings, &client);
     TransitBoardController transitBoard;
+    RailwayJourneyController railwayJourney;
 
     transitBoard.setPrivateTransitConfiguration(
 
@@ -112,8 +114,41 @@ int main(int argc, char *argv[])
                     configured))
                 return {};
 
-            return QUrl(
-                QStringLiteral("https://traffic.thegreens.uk"));
+            return configured;
+        },
+
+        [&settings]() -> QPair<QString, QString> {
+
+            const QUrl configured(
+                settings.privateTrafficUrl());
+
+            if (!settings.privateTrafficConfigured()
+                || !OpenTransitClient::trustedPrivateOrigin(
+                    configured))
+                return {};
+
+            return qMakePair(
+                settings.privateTrafficId(),
+                settings.privateTrafficPassword());
+        });
+
+    railwayJourney.setPrivateTransitConfiguration(
+
+        [&settings]() -> QUrl {
+
+            if (!settings.privateTrafficConfigured()
+                || settings.privateTrafficId().isEmpty()
+                || settings.privateTrafficPassword().isEmpty())
+                return {};
+
+            const QUrl configured(
+                settings.privateTrafficUrl());
+
+            if (!OpenTransitClient::trustedPrivateOrigin(
+                    configured))
+                return {};
+
+            return configured;
         },
 
         [&settings]() -> QPair<QString, QString> {
@@ -155,6 +190,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("AppSettings"), &settings);
     ctx->setContextProperty(QStringLiteral("TripPlanner"), &planner);
     ctx->setContextProperty(QStringLiteral("TransitBoard"), &transitBoard);
+    ctx->setContextProperty(QStringLiteral("RailwayJourney"), &railwayJourney);
     ctx->setContextProperty(QStringLiteral("SearchController"), &search);
     ctx->setContextProperty(QStringLiteral("ChargingStations"), &charging);
     ctx->setContextProperty(QStringLiteral("ChargingMap"), &chargingMap);

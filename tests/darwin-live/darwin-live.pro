@@ -16,3 +16,7 @@ SOURCES += \
 HEADERS += \
     ../../src/OpenTransitParser.h \
     ../../src/OpenTransitClient.h
+
+
+SOURCES += ../../src/RailwayJourneyController.cpp
+HEADERS += ../../src/RailwayJourneyController.h

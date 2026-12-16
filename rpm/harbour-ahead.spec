@@ -2,7 +2,7 @@ Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
 Version:    1.2.4
-Release:    1
+Release:    3
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -181,6 +181,9 @@ fi
 test -s "$appdir/qml/harbour-ahead.qml" || exit 1
 test -s "$appdir/qml/AppRoot.qml" || exit 1
 test -s "$appdir/qml/screens/JourneyManager.qml" || exit 1
+test -s "$appdir/qml/screens/RailwaySearchScreen.qml" || exit 1
+test -s "$appdir/qml/screens/RailwayJourneyScreen.qml" || exit 1
+
 test -s "$appdir/assets/picotts/voices/en-GB_kh0_sg.bin" || exit 1
 test -s "$appdir/assets/picotts/voices/en-GB_ta.bin" || exit 1
 

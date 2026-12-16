@@ -10,6 +10,7 @@ Silica.Page {
     signal searchTapped()
     signal placeTapped(var place)
     signal settingsTapped()
+    signal railwayTapped()
 
 
     Silica.SilicaFlickable {
@@ -26,6 +27,12 @@ Silica.Page {
             flickable: flick
             Silica.MenuItem { text: qsTr("Settings"); onClicked: root.settingsTapped() }
             Silica.MenuItem { text: qsTr("Add place"); onClicked: root.searchTapped() }
+
+            Silica.MenuItem {
+                text: qsTr("Find a train")
+                onClicked: root.railwayTapped()
+            }
+
         }
         Column {
             id: col

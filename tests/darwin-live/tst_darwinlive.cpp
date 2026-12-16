@@ -1,3 +1,4 @@
+#include "RailwayJourneyController.h"
 #include <QtTest>
 #include <QFile>
 #include <QJsonDocument>
@@ -36,6 +37,165 @@ private:
     }
 
 private slots:
+
+    void railwayControllerInitialState()
+    {
+        RailwayJourneyController controller;
+
+        QVERIFY(controller.results().isEmpty());
+        QVERIFY(controller.journey().isEmpty());
+        QVERIFY(!controller.searchBusy());
+        QVERIFY(!controller.journeyBusy());
+        QVERIFY(!controller.searchCompleted());
+        QVERIFY(controller.searchError().isEmpty());
+        QVERIFY(controller.journeyError().isEmpty());
+    }
+
+    void railwayControllerUnavailableSearch()
+    {
+        RailwayJourneyController controller;
+
+        controller.search(
+            "2H19", "2026-12-16");
+
+        QVERIFY(!controller.searchBusy());
+        QVERIFY(!controller.searchCompleted());
+        QVERIFY(!controller.searchError().isEmpty());
+        QVERIFY(controller.results().isEmpty());
+    }
+
+    void railwayControllerUnavailableJourney()
+    {
+        RailwayJourneyController controller;
+
+        controller.openJourney(
+            "092H19MA16", "2026-12-16");
+
+        QVERIFY(!controller.journeyBusy());
+        QVERIFY(!controller.journeyError().isEmpty());
+        QVERIFY(controller.journey().isEmpty());
+    }
+
+    void railwayControllerClearSearch()
+    {
+        RailwayJourneyController controller;
+
+        controller.search(
+            "2H19", "2026-12-16");
+
+        controller.clearSearch();
+
+        QVERIFY(controller.results().isEmpty());
+        QVERIFY(controller.searchError().isEmpty());
+        QVERIFY(!controller.searchBusy());
+        QVERIFY(!controller.searchCompleted());
+        QVERIFY(!controller.truncated());
+    }
+
+    void railwayControllerCloseJourney()
+    {
+        RailwayJourneyController controller;
+
+        controller.openJourney(
+            "092H19MA16", "2026-12-16");
+
+        controller.closeJourney();
+
+        QVERIFY(controller.journey().isEmpty());
+        QVERIFY(controller.journeyError().isEmpty());
+        QVERIFY(!controller.journeyBusy());
+    }
+
+    void railwayControllerRefreshWithoutJourney()
+    {
+        RailwayJourneyController controller;
+
+        controller.refreshJourney();
+
+        QVERIFY(!controller.journeyBusy());
+        QVERIFY(controller.journeyError().isEmpty());
+    }
+
+    void railwayControllerIndependentStates()
+    {
+        RailwayJourneyController controller;
+
+        controller.search(
+            "2H19", "2026-12-16");
+
+        controller.openJourney(
+            "092H19MA16", "2026-12-16");
+
+        QVERIFY(!controller.searchError().isEmpty());
+        QVERIFY(!controller.journeyError().isEmpty());
+
+        controller.clearSearch();
+
+        QVERIFY(controller.searchError().isEmpty());
+        QVERIFY(!controller.journeyError().isEmpty());
+
+        controller.closeJourney();
+
+        QVERIFY(controller.journeyError().isEmpty());
+    }
+
+    void railwayControllerInvalidSearch()
+    {
+        RailwayJourneyController controller;
+
+        controller.setPrivateTransitConfiguration(
+            []() {
+                return QUrl(
+                    "https://traffic.thegreens.uk");
+            },
+            OpenTransitClient::CredentialsProvider());
+
+        controller.search(
+            "../invalid", "2026-12-16");
+
+        QVERIFY(!controller.searchBusy());
+        QVERIFY(!controller.searchError().isEmpty());
+    }
+
+    void railwayControllerInvalidJourney()
+    {
+        RailwayJourneyController controller;
+
+        controller.setPrivateTransitConfiguration(
+            []() {
+                return QUrl(
+                    "https://traffic.thegreens.uk");
+            },
+            OpenTransitClient::CredentialsProvider());
+
+        controller.openJourney(
+            "INVALID", "2026-12-16");
+
+        QVERIFY(!controller.journeyBusy());
+        QVERIFY(!controller.journeyError().isEmpty());
+    }
+
+    void railwayControllerConfigurationReset()
+    {
+        RailwayJourneyController controller;
+
+        controller.search(
+            "2H19", "2026-12-16");
+
+        controller.openJourney(
+            "092H19MA16", "2026-12-16");
+
+        controller.setPrivateTransitConfiguration(
+            std::function<QUrl()>(),
+            OpenTransitClient::CredentialsProvider());
+
+        QVERIFY(controller.searchError().isEmpty());
+        QVERIFY(controller.journeyError().isEmpty());
+        QVERIFY(!controller.searchBusy());
+        QVERIFY(!controller.journeyBusy());
+    }
+
+
 
     void railwaySearchUrl()
     {

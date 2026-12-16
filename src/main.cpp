@@ -95,6 +95,42 @@ int main(int argc, char *argv[])
         client.setFixtureDir(SailfishApp::pathTo(QStringLiteral("fixtures")).toLocalFile());
     TripPlanner planner(&settings, &client);
     TransitBoardController transitBoard;
+
+    transitBoard.setPrivateTransitConfiguration(
+
+        [&settings]() -> QUrl {
+
+            if (!settings.privateTrafficConfigured()
+                || settings.privateTrafficId().isEmpty()
+                || settings.privateTrafficPassword().isEmpty())
+                return {};
+
+            const QUrl configured(
+                settings.privateTrafficUrl());
+
+            if (!OpenTransitClient::trustedPrivateOrigin(
+                    configured))
+                return {};
+
+            return QUrl(
+                QStringLiteral("https://traffic.thegreens.uk"));
+        },
+
+        [&settings]() -> QPair<QString, QString> {
+
+            const QUrl configured(
+                settings.privateTrafficUrl());
+
+            if (!settings.privateTrafficConfigured()
+                || !OpenTransitClient::trustedPrivateOrigin(
+                    configured))
+                return {};
+
+            return qMakePair(
+                settings.privateTrafficId(),
+                settings.privateTrafficPassword());
+        });
+
     SearchController search(&settings, &client);
     ChargingStations charging;
     ChargingStations chargingMap;

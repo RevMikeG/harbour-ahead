@@ -368,7 +368,12 @@ Item {
         if (restorePages && restore) restore()
     }
     function openTransitService(service, boardPage, searchPage) {
-        if (!service || !service.tripId) return
+        if (!service) return
+
+        var validDarwin = service.provider === "darwin" &&
+                          !!service.darwinServiceId
+
+        if (!service.tripId && !validDarwin) return
         TransitBoard.openService(service)
         if (!root.pushTransitService(boardPage, searchPage, {})) TransitBoard.closeService()
     }

@@ -1085,7 +1085,7 @@ bool TransitBoardController::requestLiveRailwayBoard(
     quint64 boardGeneration,
     bool arrivals)
 {
-    if (qgetenv("AHEAD_DARWIN_LIVE") != "1")
+    if (!liveTransitEnabled())
         return false;
 
     const QString stopId =
@@ -1100,11 +1100,7 @@ bool TransitBoardController::requestLiveRailwayBoard(
     const bool development =
         qgetenv("AHEAD_OPEN_TRANSIT_DEVELOPMENT") == "1";
 
-    const auto origin =
-        OpenTransitClient::validatedOrigin(
-            QString::fromUtf8(
-                qgetenv("AHEAD_OPEN_TRANSIT_ORIGIN")),
-            development);
+    const auto origin = liveTransitOrigin();
 
     if (origin.isEmpty())
         return false;
@@ -1380,11 +1376,7 @@ void TransitBoardController::refreshDarwinService()
     const bool development =
         qgetenv("AHEAD_OPEN_TRANSIT_DEVELOPMENT") == "1";
 
-    const auto origin =
-        OpenTransitClient::validatedOrigin(
-            QString::fromUtf8(
-                qgetenv("AHEAD_OPEN_TRANSIT_ORIGIN")),
-            development);
+    const auto origin = liveTransitOrigin();
 
     if (serviceId.isEmpty()
         || stopId.isEmpty()
@@ -1557,20 +1549,13 @@ void TransitBoardController::refreshDarwinService()
 
 bool TransitBoardController::tryIndependentDarwinBoard()
 {
-    if (qgetenv("AHEAD_DARWIN_LIVE") != "1"
+    if (!liveTransitEnabled()
         || !m_requestedCursor.isEmpty()
         || !m_stop.value("stopId").toString()
                .startsWith("gb-national-rail_"))
         return false;
 
-    const bool development =
-        qgetenv("AHEAD_OPEN_TRANSIT_DEVELOPMENT") == "1";
-
-    const auto origin =
-        OpenTransitClient::validatedOrigin(
-            QString::fromUtf8(
-                qgetenv("AHEAD_OPEN_TRANSIT_ORIGIN")),
-            development);
+    const auto origin = liveTransitOrigin();
 
     if (origin.isEmpty())
         return false;
@@ -1644,4 +1629,55 @@ QVariantList TransitBoardController::guardedTransitousRows() const
     }
 
     return result;
+}
+
+
+void TransitBoardController::setPrivateTransitConfiguration(
+    std::function<QUrl()> originProvider,
+    OpenTransitClient::CredentialsProvider credentialsProvider)
+{
+    m_transitOriginProvider = originProvider;
+
+    m_openTransitClient.setCredentialsProvider(
+        credentialsProvider);
+}
+
+
+QUrl TransitBoardController::liveTransitOrigin() const
+{
+    const bool development =
+        qgetenv("AHEAD_OPEN_TRANSIT_DEVELOPMENT") == "1";
+
+    const QString overrideOrigin = QString::fromUtf8(
+        qgetenv("AHEAD_OPEN_TRANSIT_ORIGIN"));
+
+    if (!overrideOrigin.isEmpty()) {
+        return OpenTransitClient::validatedOrigin(
+            overrideOrigin, development);
+    }
+
+    if (m_transitOriginProvider) {
+
+        const auto origin =
+            m_transitOriginProvider();
+
+        if (OpenTransitClient::trustedPrivateOrigin(origin)) {
+            return OpenTransitClient::validatedOrigin(
+                origin.toString());
+        }
+    }
+
+    return {};
+}
+
+
+bool TransitBoardController::liveTransitEnabled() const
+{
+    const QByteArray override =
+        qgetenv("AHEAD_DARWIN_LIVE");
+
+    if (!override.isEmpty())
+        return override == "1";
+
+    return !liveTransitOrigin().isEmpty();
 }

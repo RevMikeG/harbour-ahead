@@ -3,6 +3,8 @@
 
 #include <QObject>
 #include <QNetworkAccessManager>
+#include <QNetworkRequest>
+#include <QPair>
 #include <QNetworkReply>
 #include <QPointer>
 #include <QJsonObject>
@@ -20,6 +22,20 @@ public:
         bool, const QVariantMap &, const QString &)>;
 
     explicit OpenTransitClient(QObject *parent = nullptr);
+
+    using CredentialsProvider =
+        std::function<QPair<QString, QString>()>;
+
+    void setCredentialsProvider(
+        CredentialsProvider provider);
+
+    static bool trustedPrivateOrigin(const QUrl &url);
+
+    static bool applyPrivateAuthentication(
+        QNetworkRequest &request,
+        const QString &clientId,
+        const QString &clientSecret);
+
 
     static QUrl validatedOrigin(
         const QString &input,
@@ -86,6 +102,8 @@ private:
         const QUrl &url,
         JsonCallback callback,
         const QByteArray &body = QByteArray());
+
+    CredentialsProvider m_credentialsProvider;
 
     QNetworkAccessManager m_network;
 };

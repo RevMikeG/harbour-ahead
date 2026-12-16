@@ -39,6 +39,11 @@ class TransitBoardController : public QObject
     Q_PROPERTY(bool railwayEnriched READ railwayEnriched NOTIFY boardChanged)
 public:
     explicit TransitBoardController(QObject *parent = nullptr);
+
+    void setPrivateTransitConfiguration(
+        std::function<QUrl()> originProvider,
+        OpenTransitClient::CredentialsProvider credentialsProvider);
+
     QVariantList nearbyStops() const { return m_nearbyStops; }
     bool nearbyBusy() const { return m_nearbyBusy; }
     QString nearbyError() const { return m_nearbyError; }
@@ -118,6 +123,12 @@ private:
     QString m_searchError;
     TransitousClient m_mapClient;
     TransitousClient m_boardClient;
+
+    std::function<QUrl()> m_transitOriginProvider;
+
+    QUrl liveTransitOrigin() const;
+
+    bool liveTransitEnabled() const;
 
     OpenTransitClient m_openTransitClient;
     QPointer<QNetworkReply> m_enrichmentReply;

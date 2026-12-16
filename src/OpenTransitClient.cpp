@@ -180,6 +180,27 @@ QPointer<QNetworkReply> OpenTransitClient::request(
 
     QNetworkRequest request(url);
 
+    request.setAttribute(
+        QNetworkRequest::CookieLoadControlAttribute,
+        QNetworkRequest::Manual);
+
+    request.setAttribute(
+        QNetworkRequest::CookieSaveControlAttribute,
+        QNetworkRequest::Manual);
+
+    if (m_credentialsProvider
+        && trustedPrivateOrigin(url)) {
+
+        const auto credentials =
+            m_credentialsProvider();
+
+        applyPrivateAuthentication(
+            request,
+            credentials.first,
+            credentials.second);
+    }
+
+
     request.setRawHeader(
         "Accept", "application/json");
 
@@ -703,4 +724,61 @@ QPointer<QNetworkReply> OpenTransitClient::fetchLiveBoard(
 
             callback(true, board, QString());
         });
+}
+
+
+void OpenTransitClient::setCredentialsProvider(
+    CredentialsProvider provider)
+{
+    m_credentialsProvider = provider;
+}
+
+
+bool OpenTransitClient::trustedPrivateOrigin(
+    const QUrl &url)
+{
+    return url.isValid()
+        && url.scheme() == QStringLiteral("https")
+        && url.host() == QStringLiteral("traffic.thegreens.uk")
+        && url.port(443) == 443
+        && url.userInfo().isEmpty()
+        && !url.hasFragment();
+}
+
+
+bool OpenTransitClient::applyPrivateAuthentication(
+    QNetworkRequest &request,
+    const QString &clientId,
+    const QString &clientSecret)
+{
+    if (!trustedPrivateOrigin(request.url())
+        || clientId.isEmpty()
+        || clientSecret.isEmpty()
+        || clientId.size() > 1024
+        || clientSecret.size() > 1024)
+        return false;
+
+    auto valid = [](const QString &value) {
+
+        for (const auto character : value) {
+            if (character.unicode() < 33
+                || character.unicode() > 126)
+                return false;
+        }
+
+        return true;
+    };
+
+    if (!valid(clientId) || !valid(clientSecret))
+        return false;
+
+    request.setRawHeader(
+        "CF-Access-Client-Id",
+        clientId.toUtf8());
+
+    request.setRawHeader(
+        "CF-Access-Client-Secret",
+        clientSecret.toUtf8());
+
+    return true;
 }

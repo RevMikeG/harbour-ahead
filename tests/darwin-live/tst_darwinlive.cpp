@@ -482,6 +482,99 @@ private slots:
             QString("gb-national-rail_910GCONONLY"));
     }
 
+
+    void cloudflareAuthentication()
+    {
+        QNetworkRequest request(
+            QUrl("https://traffic.thegreens.uk/v1/rail/live-board"));
+
+        QVERIFY(OpenTransitClient::applyPrivateAuthentication(
+            request, "TEST-CLIENT", "TEST-SECRET"));
+
+        QCOMPARE(
+            request.rawHeader("CF-Access-Client-Id"),
+            QByteArray("TEST-CLIENT"));
+
+        QCOMPARE(
+            request.rawHeader("CF-Access-Client-Secret"),
+            QByteArray("TEST-SECRET"));
+    }
+
+    void cloudflareUntrustedOrigins_data()
+    {
+        QTest::addColumn<QString>("url");
+
+        QTest::newRow("external")
+            << QString("https://example.com");
+
+        QTest::newRow("insecure")
+            << QString("http://traffic.thegreens.uk");
+
+        QTest::newRow("alternate-port")
+            << QString("https://traffic.thegreens.uk:8443");
+
+        QTest::newRow("lookalike")
+            << QString("https://traffic.thegreens.uk.example.com");
+
+        QTest::newRow("loopback")
+            << QString("http://127.0.0.1:8781");
+
+        QTest::newRow("userinfo")
+            << QString("https://user@traffic.thegreens.uk");
+
+        QTest::newRow("fragment")
+            << QString("https://traffic.thegreens.uk/#test");
+    }
+
+    void cloudflareUntrustedOrigins()
+    {
+        QFETCH(QString, url);
+
+        QNetworkRequest request{QUrl(url)};
+
+        QVERIFY(!OpenTransitClient::applyPrivateAuthentication(
+            request, "TEST-CLIENT", "TEST-SECRET"));
+
+        QVERIFY(!request.hasRawHeader(
+            "CF-Access-Client-Id"));
+
+        QVERIFY(!request.hasRawHeader(
+            "CF-Access-Client-Secret"));
+    }
+
+    void cloudflareMissingCredentials()
+    {
+        QNetworkRequest request(
+            QUrl("https://traffic.thegreens.uk"));
+
+        QVERIFY(!OpenTransitClient::applyPrivateAuthentication(
+            request, "TEST-CLIENT", QString()));
+
+        QVERIFY(!request.hasRawHeader(
+            "CF-Access-Client-Id"));
+    }
+
+    void cloudflareHeaderInjectionRejected()
+    {
+        QNetworkRequest request(
+            QUrl("https://traffic.thegreens.uk"));
+
+        QVERIFY(!OpenTransitClient::applyPrivateAuthentication(
+            request, "TEST-CLIENT", "BAD\r\nHEADER"));
+
+        QVERIFY(!request.hasRawHeader(
+            "CF-Access-Client-Secret"));
+    }
+
+    void cloudflareExplicitHttpsPort()
+    {
+        QNetworkRequest request(
+            QUrl("https://traffic.thegreens.uk:443"));
+
+        QVERIFY(OpenTransitClient::applyPrivateAuthentication(
+            request, "TEST-CLIENT", "TEST-SECRET"));
+    }
+
     void liveNetworkRequest()
     {
         if (qgetenv("AHEAD_DARWIN_LIVE_TEST") != "1")

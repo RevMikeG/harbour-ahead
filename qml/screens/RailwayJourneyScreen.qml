@@ -489,6 +489,11 @@ Page {
                 + 2 * Theme.paddingMedium
 
             property var point: modelData
+            // A station may be passed without a public stop. Also recognise
+            // passenger stops whose TIPLOC has no unambiguous CRS reference.
+            readonly property bool stationPoint:
+                (point.location && /^[A-Z]{3}$/.test(point.location.crs || ""))
+                || page.passengerPoint(point)
             property bool latestReport:
                 page.journey.last_reported_location
                 && page.journey.timing_points
@@ -498,6 +503,7 @@ Page {
                     page.journey.last_reported_location.point_index].sequence
 
             Rectangle {
+                id: timingLine
                 anchors.left: parent.left
                 anchors.leftMargin: Theme.horizontalPageMargin
                 anchors.top: parent.top
@@ -509,21 +515,23 @@ Page {
             }
 
             Rectangle {
-                anchors.left: parent.left
-                anchors.leftMargin:
-                    Theme.horizontalPageMargin
-                    - width / 2 + 1
+                // Circle for stations, smaller diamond for operational points.
+                // Both are centred exactly on the existing journey line.
+                x: timingLine.x + (timingLine.width - width) / 2
+                y: Theme.paddingMedium + (Theme.fontSizeMedium - height) / 2
 
-                y: Theme.paddingMedium
-                    + Theme.fontSizeMedium / 2
-
-                width: Theme.paddingMedium
+                width: Math.max(6, Theme.paddingMedium
+                    * (stopItem.stationPoint ? 1.25 : 0.7))
                 height: width
-                radius: width / 2
+                radius: stopItem.stationPoint ? width / 2 : 0
+                rotation: stopItem.stationPoint ? 0 : 45
 
                 color: stopItem.latestReport
                     ? Theme.highlightColor
                     : Theme.secondaryHighlightColor
+
+                border.width: stopItem.latestReport ? Math.max(1, Theme.paddingSmall / 4) : 0
+                border.color: Theme.primaryColor
             }
 
             Column {

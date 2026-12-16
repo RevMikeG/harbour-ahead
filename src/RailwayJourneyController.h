@@ -21,6 +21,7 @@ class RailwayJourneyController : public QObject
     Q_PROPERTY(bool truncated READ truncated NOTIFY searchChanged)
 
     Q_PROPERTY(QVariantMap journey READ journey NOTIFY journeyChanged)
+    Q_PROPERTY(QVariantList mappedStations READ mappedStations NOTIFY journeyChanged)
     Q_PROPERTY(bool journeyBusy READ journeyBusy NOTIFY journeyChanged)
     Q_PROPERTY(bool cachedJourney READ cachedJourney NOTIFY journeyChanged)
     Q_PROPERTY(QVariantList recentJourneys READ recentJourneys NOTIFY cacheChanged)
@@ -45,6 +46,8 @@ public:
     bool truncated() const { return m_truncated; }
 
     QVariantMap journey() const { return m_journey; }
+    QVariantList mappedStations() const;
+    static QVariantList stationReferences(const QVariantMap &journey);
     bool journeyBusy() const { return m_journeyBusy; }
     QString journeyError() const { return m_journeyError; }
 

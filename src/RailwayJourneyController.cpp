@@ -1,4 +1,7 @@
 #include "RailwayJourneyController.h"
+#include <cmath>
+#include <QMetaType>
+#include <QRegularExpression>
 
 RailwayJourneyController::RailwayJourneyController(
     QObject *parent)
@@ -269,4 +272,69 @@ void RailwayJourneyController::clearJourneyCache()
 {
     m_cache.clear();
     emit cacheChanged();
+}
+
+QVariantList RailwayJourneyController::mappedStations() const
+{
+    return stationReferences(m_journey);
+}
+
+QVariantList RailwayJourneyController::stationReferences(const QVariantMap &journey)
+{
+    QVariantList stations;
+    const QVariantList points = journey.value("timing_points").toList();
+    const QVariantMap last = journey.value("last_reported_location").toMap();
+    bool indexOk = false;
+    const int lastIndex = last.value("point_index").toInt(&indexOk);
+    const static QRegularExpression crsPattern("^[A-Z]{3}$");
+
+    for (int i = 0; i < points.size(); ++i) {
+        const QVariantMap point = points.at(i).toMap();
+        const QVariantMap location = point.value("location").toMap();
+        const QVariantMap coords = location.value("coordinates").toMap();
+        const QString tiploc = point.value("tiploc").toString();
+
+        if (tiploc.isEmpty() || location.value("tiploc").toString() != tiploc
+                || !crsPattern.match(location.value("crs").toString()).hasMatch()
+                || coords.value("source").toString() != "naptan"
+                || coords.value("kind").toString() != "station_reference")
+            continue;
+
+        const QVariant latitude = coords.value("latitude");
+        const QVariant longitude = coords.value("longitude");
+        // Reject strings, booleans, missing and null values.
+        const auto numeric = [](const QVariant &v) {
+            const int type = v.userType();
+            return !v.isNull() && (type == QMetaType::Double
+                || type == QMetaType::Float || type == QMetaType::Int
+                || type == QMetaType::UInt || type == QMetaType::LongLong
+                || type == QMetaType::ULongLong);
+        };
+        if (!numeric(latitude) || !numeric(longitude))
+            continue;
+
+        const double lat = latitude.toDouble();
+        const double lon = longitude.toDouble();
+        if (!std::isfinite(lat) || !std::isfinite(lon)
+                || lat < -90 || lat > 90 || lon < -180 || lon > 180
+                || (lat == 0 && lon == 0))
+            continue;
+
+        QVariantMap station;
+        station["name"] = location.value("name");
+        station["crs"] = location.value("crs");
+        station["tiploc"] = tiploc;
+        station["latitude"] = lat;
+        station["longitude"] = lon;
+        station["point_index"] = i;
+        station["sequence"] = point.value("sequence");
+        station["source"] = "naptan";
+        station["kind"] = "station_reference";
+        station["last_reported"] = indexOk && i == lastIndex
+            && last.value("tiploc").toString() == tiploc
+            && last.value("position_type").toString() == "reported_timing_point";
+        stations.append(station);
+    }
+
+    return stations;
 }

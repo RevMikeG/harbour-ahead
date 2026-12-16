@@ -270,6 +270,59 @@ private slots:
 
 
 
+    void railwayStationReferences()
+    {
+        QVariantMap coords;
+        coords["latitude"] = 53.9;
+        coords["longitude"] = -2.0;
+        coords["source"] = "naptan";
+        coords["kind"] = "station_reference";
+        QVariantMap location;
+        location["name"] = "Test station";
+        location["crs"] = "AAA";
+        location["tiploc"] = "TEST";
+        location["coordinates"] = coords;
+        QVariantMap point;
+        point["tiploc"] = "TEST";
+        point["location"] = location;
+        QVariantMap last;
+        last["point_index"] = 0;
+        last["tiploc"] = "TEST";
+        last["position_type"] = "reported_timing_point";
+        QVariantMap journey;
+        journey["last_reported_location"] = last;
+        journey["timing_points"] = QVariantList() << point;
+        auto stations = RailwayJourneyController::stationReferences(journey);
+        QCOMPARE(stations.size(), 1);
+        QCOMPARE(stations.first().toMap().value("latitude").toDouble(), 53.9);
+        QVERIFY(stations.first().toMap().value("last_reported").toBool());
+
+        QTemporaryDir directory;
+        RailwayJourneyCache cache(directory.path());
+        auto cached = cacheFixture();
+        cached["timing_points"] = journey["timing_points"];
+        QVERIFY(cache.store(cached));
+        QCOMPARE(RailwayJourneyController::stationReferences(
+            cache.load("092H19MA16", "2026-12-16")).size(), 1);
+
+        coords["latitude"] = "53.9";
+        location["coordinates"] = coords;
+        point["location"] = location;
+        journey["timing_points"] = QVariantList() << point;
+        QVERIFY(RailwayJourneyController::stationReferences(journey).isEmpty());
+
+        coords["latitude"] = 91.0;
+        location["coordinates"] = coords;
+        point["location"] = location;
+        journey["timing_points"] = QVariantList() << point;
+        QVERIFY(RailwayJourneyController::stationReferences(journey).isEmpty());
+
+        location.remove("coordinates");
+        point["location"] = location;
+        journey["timing_points"] = QVariantList() << point;
+        QVERIFY(RailwayJourneyController::stationReferences(journey).isEmpty());
+    }
+
     void railwayControllerInitialState()
     {
         RailwayJourneyController controller;

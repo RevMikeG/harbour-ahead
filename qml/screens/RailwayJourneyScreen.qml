@@ -325,6 +325,12 @@ Page {
             }
 
             DetailItem {
+                label: qsTr("Mapped station references")
+                value: String(RailwayJourney.mappedStations.length)
+                visible: !!page.journey.train_id
+            }
+
+            DetailItem {
                 label: qsTr("Train UID")
                 value: page.journey.train_uid || ""
             }

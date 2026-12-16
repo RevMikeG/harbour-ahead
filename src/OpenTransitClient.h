@@ -67,6 +67,14 @@ public:
         bool development = false);
 
 
+    static QUrl liveServiceUrl(const QUrl &origin, const QString &crs,
+        bool arrivals, const QString &serviceId, const QString &scheduledTime,
+        bool development = false);
+
+    QPointer<QNetworkReply> fetchLiveService(const QUrl &origin, const QString &crs,
+        bool arrivals, const QString &serviceId, const QString &scheduledTime,
+        Callback callback, bool development = false);
+
     static QUrl railwaySearchUrl(
         const QUrl &origin,
         const QString &query,

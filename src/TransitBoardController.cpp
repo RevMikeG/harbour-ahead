@@ -94,8 +94,12 @@ void TransitBoardController::openService(const QVariantMap &service)
     syncSelectedService();
 
     if (useFreshDarwinService(m_service)) {
-        m_darwinServiceRefresh.start(30000);
-        emit serviceChanged();
+        if (m_service.value("darwinDetailsOnDemand").toBool()) {
+            refreshService();
+        } else {
+            m_darwinServiceRefresh.start(30000);
+            emit serviceChanged();
+        }
         return;
     }
     refreshService();
@@ -1367,13 +1371,8 @@ void TransitBoardController::refreshDarwinService()
 
     const QPointer<TransitBoardController> guard(this);
 
-    m_serviceReply =
-        m_openTransitClient.fetchLiveBoard(
-            origin,
-            crs,
-            arrivals,
-
-            [guard, generation, serviceId,
+    const bool onDemand = m_service.value("darwinDetailsOnDemand").toBool();
+    auto callback = [guard, generation, serviceId, onDemand,
              stopId, scheduled](
                 bool ok,
                 const QVariantMap &board,
@@ -1443,15 +1442,22 @@ void TransitBoardController::refreshDarwinService()
                     return;
                 }
 
+                // Continue using the selected-service endpoint on refresh.
+                matched["darwinDetailsOnDemand"] = onDemand;
                 if (!self->useFreshDarwinService(matched))
                     self->expireDarwinService();
 
                 self->m_darwinServiceRefresh.start(60000);
 
                 emit self->serviceChanged();
-            },
-
-            development);
+            };
+    if (onDemand)
+        m_serviceReply = m_openTransitClient.fetchLiveService(origin, crs,
+            arrivals, serviceId, details.value("scheduled_time").toString(),
+            callback, development);
+    else
+        m_serviceReply = m_openTransitClient.fetchLiveBoard(origin, crs,
+            arrivals, callback, development);
 }
 
 bool TransitBoardController::tryIndependentDarwinBoard()

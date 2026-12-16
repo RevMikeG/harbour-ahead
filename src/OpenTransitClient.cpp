@@ -1048,3 +1048,47 @@ OpenTransitClient::fetchRailwayJourney(
             callback(true, json.toVariantMap(), QString());
         });
 }
+
+QUrl OpenTransitClient::liveServiceUrl(const QUrl &origin, const QString &crs,
+    bool arrivals, const QString &serviceId, const QString &scheduledTime,
+    bool development)
+{
+    QUrl url = liveBoardUrl(origin, crs, arrivals, development);
+    if (url.isEmpty() || serviceId.isEmpty() || serviceId.size() > 256
+        || scheduledTime.size() > 64
+        || !QDateTime::fromString(scheduledTime, Qt::ISODate).isValid())
+        return {};
+    // IDs are opaque data, not URL paths.
+    QUrlQuery query(url);
+    query.addQueryItem("service_id", QString::fromLatin1(QUrl::toPercentEncoding(serviceId)));
+    query.addQueryItem("scheduled_time", QString::fromLatin1(QUrl::toPercentEncoding(scheduledTime)));
+    url.setQuery(query);
+    return url;
+}
+
+QPointer<QNetworkReply> OpenTransitClient::fetchLiveService(const QUrl &origin,
+    const QString &crs, bool arrivals, const QString &serviceId,
+    const QString &scheduledTime, Callback callback, bool development)
+{
+    const QUrl url = liveServiceUrl(origin, crs, arrivals, serviceId, scheduledTime, development);
+    if (url.isEmpty()) {
+        callback(false, {}, tr("Invalid railway service identity"));
+        return {};
+    }
+    return request(url, [callback, crs, arrivals, serviceId, scheduledTime](
+        bool ok, const QJsonObject &json, const QString &error) {
+        if (!ok) {
+            callback(false, {}, error);
+            return;
+        }
+        const auto board = OpenTransitParser::parseLiveRailBoard(json, crs, arrivals);
+        const auto services = board.value("services").toList();
+        if (board.isEmpty() || !freshBoard(json) || services.size() != 1
+            || services.first().toMap().value("service_id").toString() != serviceId
+            || services.first().toMap().value("scheduled_time").toString() != scheduledTime) {
+            callback(false, {}, tr("Invalid or expired railway service details"));
+            return;
+        }
+        callback(true, board, QString());
+    });
+}

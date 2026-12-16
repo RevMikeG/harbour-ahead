@@ -968,6 +968,20 @@ private slots:
         }
     }
 
+    void selectedDarwinServiceUrl()
+    {
+        const auto url = OpenTransitClient::liveServiceUrl(
+            QUrl("https://traffic.thegreens.uk"), "LDS", false,
+            "TEST+ID/=", "2026-12-16T18:20:00+00:00");
+        QVERIFY(url.isValid());
+        QCOMPARE(url.path(), QString("/v1/rail/live-board"));
+        QUrlQuery query(url);
+        QCOMPARE(query.queryItemValue("service_id", QUrl::FullyDecoded), QString("TEST+ID/="));
+        QCOMPARE(query.queryItemValue("scheduled_time", QUrl::FullyDecoded), QString("2026-12-16T18:20:00+00:00"));
+        QVERIFY(OpenTransitClient::liveServiceUrl(QUrl("https://example.com"),
+            "LDS", false, "TEST", "2026-12-16T18:20:00+00:00").isEmpty());
+    }
+
     void widerRailwayBoard()
     {
         QVariantMap first, later, bus, live;

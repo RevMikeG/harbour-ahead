@@ -636,6 +636,7 @@ QVariantList OpenTransitParser::liveRailRows(
             row["railwayTrackingDate"] = dateText;
         }
 
+        row["darwinDetailsOnDemand"] = board.value("details_on_demand").toBool();
         row["darwinDetails"] = service;
 
         row["darwinGeneratedAt"] =

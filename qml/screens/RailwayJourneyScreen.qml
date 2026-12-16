@@ -10,6 +10,82 @@ Page {
     property bool showTimingPoints: false
     property bool showWorkingTimes: false
 
+    property bool automaticRefresh: true
+
+    property double currentTimeMs:
+        new Date().getTime()
+
+    readonly property double dataAgeSeconds:
+        journey.generated_ms
+            ? Math.max(0,
+                (currentTimeMs - journey.generated_ms) / 1000)
+            : -1
+
+    readonly property bool staleData:
+        dataAgeSeconds > 90
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: page.foreground
+
+        onTriggered:
+            page.currentTimeMs = new Date().getTime()
+    }
+
+
+    onForegroundChanged: {
+        if (!foreground)
+            return
+
+        currentTimeMs = new Date().getTime()
+
+        if (automaticRefresh
+                && journey.train_id
+                && dataAgeSeconds >= 30
+                && !RailwayJourney.journeyBusy) {
+
+            RailwayJourney.refreshJourney()
+        }
+    }
+
+    function updatedText() {
+        if (dataAgeSeconds < 0)
+            return qsTr("Not yet updated")
+
+        if (dataAgeSeconds < 10)
+            return qsTr("Updated just now")
+
+        if (dataAgeSeconds < 60)
+            return qsTr("Updated %1 seconds ago")
+                .arg(Math.floor(dataAgeSeconds))
+
+        return qsTr("Updated %1 minutes ago")
+            .arg(Math.floor(dataAgeSeconds / 60))
+    }
+
+
+
+    readonly property bool foreground:
+        status === PageStatus.Active
+        && Qt.application.state === Qt.ApplicationActive
+
+    Timer {
+        interval: 30000
+        repeat: true
+
+        running: page.automaticRefresh
+            && page.foreground
+            && !!page.journey.train_id
+
+        onTriggered: {
+            if (!RailwayJourney.journeyBusy)
+                RailwayJourney.refreshJourney()
+        }
+    }
+
+
+
 
     function locationName(location, fallback) {
         return location && location.name
@@ -45,8 +121,13 @@ Page {
         if (seconds === null || seconds === undefined)
             return ""
 
+        if (seconds === 0)
+            return qsTr("On time")
+
         if (Math.abs(seconds) < 60)
-            return qsTr("Within 1 minute")
+            return seconds > 0
+                ? qsTr("Less than 1 min late")
+                : qsTr("Less than 1 min early")
 
         var minutes =
             Math.floor(Math.abs(seconds) / 60)
@@ -167,6 +248,21 @@ Page {
         model: page.visiblePoints()
 
         PullDownMenu {
+            MenuItem {
+                text: page.automaticRefresh
+                    ? qsTr("Pause automatic refresh")
+                    : qsTr("Resume automatic refresh")
+
+                onClicked: {
+                    page.automaticRefresh =
+                        !page.automaticRefresh
+
+                    if (page.automaticRefresh
+                            && !RailwayJourney.journeyBusy)
+                        RailwayJourney.refreshJourney()
+                }
+            }
+
             MenuItem {
                 text: page.showWorkingTimes
                     ? qsTr("Show public times")
@@ -315,6 +411,40 @@ Page {
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.secondaryColor
                 }
+            }
+
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width
+                    - 2 * Theme.horizontalPageMargin
+
+                visible: !!page.journey.train_id
+
+                text: RailwayJourney.journeyBusy
+                    ? qsTr("Updating railway information…")
+                    : page.updatedText()
+
+                font.pixelSize: Theme.fontSizeSmall
+                color: page.staleData
+                    ? Theme.highlightColor
+                    : Theme.secondaryColor
+
+                wrapMode: Text.Wrap
+            }
+
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width
+                    - 2 * Theme.horizontalPageMargin
+
+                visible: page.staleData
+
+                text: qsTr(
+                    "Railway information may be out of date")
+
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.highlightColor
+                wrapMode: Text.Wrap
             }
 
             SectionHeader {

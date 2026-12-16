@@ -191,6 +191,19 @@ Page {
                 color: Theme.highlightColor
             }
 
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("View UID timetable")
+                enabled: /^[A-Za-z0-9]{6}$/.test(page.searchText.trim())
+                    && !RailwayJourney.searchBusy
+                onClicked: {
+                    if (resultsView.headerItem)
+                        resultsView.headerItem.dismissKeyboard()
+                    Qt.inputMethod.hide()
+                    page.trainChosen(page.searchText.trim().toUpperCase(), page.dateString())
+                }
+            }
+
             ComboBox {
                 width: parent.width
 

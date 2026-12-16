@@ -878,7 +878,8 @@ QUrl OpenTransitClient::railwayJourneyUrl(
 
     if (url.isEmpty()
         || (!development && !trustedPrivateOrigin(url))
-        || !validRailwayIdentity(normalised, true)
+        || !(validRailwayIdentity(normalised, true)
+            || (normalised.size() == 6 && validRailwayIdentity(normalised, false)))
         || !validRailwayDate(operatingDate)) {
         return QUrl();
     }
@@ -888,6 +889,8 @@ QUrl OpenTransitClient::railwayJourneyUrl(
         + normalised);
 
     QUrlQuery parameters;
+    if (normalised.size() == 6)
+        parameters.addQueryItem("timetable_only", "true");
 
     parameters.addQueryItem(
         QStringLiteral("operating_date"),
@@ -1011,9 +1014,12 @@ OpenTransitClient::fetchRailwayJourney(
 
             if (!validRailwaySchema(json)
                 || json.value("status").toString()
-                    != QStringLiteral("journey_candidate")
-                || json.value("train_id").toString()
+                    != (normalised.size() == 6 ? QStringLiteral("timetable_only")
+                                              : QStringLiteral("journey_candidate"))
+                || json.value(normalised.size() == 6 ? "train_uid" : "train_id").toString()
                     != normalised
+                || (normalised.size() == 6 && !json.value("train_id").isUndefined()
+                    && !json.value("train_id").isNull())
                 || json.value("operating_date").toString()
                     != operatingDate
                 || !json.value("timing_points").isArray()) {

@@ -7,8 +7,10 @@ Page {
     allowedOrientations: Orientation.Portrait
 
     property var journey: RailwayJourney.journey
-    property bool showTimingPoints: false
-    property bool showWorkingTimes: false
+    readonly property bool timetableOnly: journey.status === "timetable_only"
+    property bool showTimingPoints: true
+    property bool showWorkingTimes: true
+    readonly property bool hasJourney: !!journey.train_id || timetableOnly
 
     property bool automaticRefresh: true
 
@@ -22,7 +24,7 @@ Page {
             : -1
 
     readonly property bool staleData:
-        dataAgeSeconds > 90
+        !timetableOnly && dataAgeSeconds > 90
 
     Timer {
         interval: 1000
@@ -249,6 +251,7 @@ Page {
 
         PullDownMenu {
             MenuItem {
+                visible: !page.timetableOnly
                 text: page.automaticRefresh
                     ? qsTr("Pause automatic refresh")
                     : qsTr("Resume automatic refresh")
@@ -316,7 +319,7 @@ Page {
 
                 wrapMode: Text.WordWrap
 
-                visible: !!page.journey.train_id
+                visible: page.hasJourney
             }
 
             DetailItem {
@@ -325,9 +328,10 @@ Page {
             }
 
             DetailItem {
-                label: qsTr("Mapped station references")
-                value: String(RailwayJourney.mappedStations.length)
-                visible: !!page.journey.train_id
+                label: qsTr("Schedule source")
+                value: (page.journey.schedule_provider || "").toUpperCase()
+                    + " · " + (page.journey.schedule_status || "")
+                visible: page.hasJourney
             }
 
             DetailItem {
@@ -337,6 +341,7 @@ Page {
 
             DetailItem {
                 label: qsTr("Last reported location")
+                visible: !page.timetableOnly
 
                 value: page.journey.last_reported_location
                     ? page.locationName(
@@ -351,9 +356,9 @@ Page {
                 width: parent.width
                     - 2 * Theme.horizontalPageMargin
 
-                text: qsTr(
-                    "Experimental railway information. "
-                    + "Reported locations are not live GPS positions.")
+                text: page.timetableOnly
+                    ? qsTr("Timetable only — live running and later schedule changes are not verified.")
+                    : qsTr("Experimental railway information. Reported locations are not live GPS positions.")
 
                 color: Theme.secondaryColor
                 font.pixelSize: Theme.fontSizeSmall
@@ -413,7 +418,7 @@ Page {
 
                 Label {
                     width: parent.width * 0.32
-                    text: qsTr("Actual")
+                    text: page.timetableOnly ? "" : qsTr("Actual")
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.secondaryColor
                 }
@@ -424,7 +429,7 @@ Page {
                 width: parent.width
                     - 2 * Theme.horizontalPageMargin
 
-                visible: !!page.journey.train_id
+                visible: page.hasJourney
 
                 text: RailwayJourney.journeyBusy
                     ? qsTr("Updating railway information…")
@@ -551,6 +556,18 @@ Page {
 
                 Label {
                     width: parent.width
+                    text: (stopItem.point.tiploc || "")
+                        + (stopItem.point.line ? " · " + qsTr("Line %1").arg(stopItem.point.line) : "")
+                        + (stopItem.point.path ? " · " + qsTr("Path %1").arg(stopItem.point.path) : "")
+                        + (stopItem.point.day_offset > 0 ? " · " + qsTr("Day +%1").arg(stopItem.point.day_offset) : "")
+                    visible: text.length > 0
+                    color: Theme.secondaryColor
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    wrapMode: Text.Wrap
+                }
+
+                Label {
+                    width: parent.width
 
                     visible: stopItem.latestReport
                     text: qsTr("Last reported location")
@@ -616,7 +633,7 @@ Page {
 
                             Label {
                                 width: parent.width * 0.32
-                                text: modelData.actual || "—"
+                                text: page.timetableOnly ? "" : (modelData.actual || "—")
                                 font.pixelSize: Theme.fontSizeSmall
 
                                 color: modelData.actual

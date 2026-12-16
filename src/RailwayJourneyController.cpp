@@ -158,8 +158,9 @@ void RailwayJourneyController::openJourney(
     m_trainId = trainId.trimmed().toUpper();
     m_operatingDate = operatingDate;
 
-    m_journey = m_cache.load(
-        m_trainId, m_operatingDate);
+    // Timetable-only records must never enter the live journey cache.
+    if (m_trainId.size() != 6)
+        m_journey = m_cache.load(m_trainId, m_operatingDate);
 
     m_cachedJourney = !m_journey.isEmpty();
 
@@ -228,7 +229,8 @@ void RailwayJourneyController::requestJourney()
                 guard->m_cachedJourney = false;
 
                 const bool saved =
-                    guard->m_cache.store(result);
+                    result.value("status").toString() == "journey_candidate"
+                    && guard->m_cache.store(result);
 
                 if (saved)
                     emit guard->cacheChanged();

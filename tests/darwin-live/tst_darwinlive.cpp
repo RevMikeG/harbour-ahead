@@ -968,6 +968,17 @@ private slots:
         }
     }
 
+    void uidTimetableUrl()
+    {
+        const auto url = OpenTransitClient::railwayJourneyUrl(
+            QUrl("https://traffic.thegreens.uk"), "W39254", "2026-12-16");
+        QCOMPARE(url.path(), QString("/v1/rail/journey/W39254"));
+        QCOMPARE(QUrlQuery(url).queryItemValue("timetable_only"), QString("true"));
+        const auto live = OpenTransitClient::railwayJourneyUrl(
+            QUrl("https://traffic.thegreens.uk"), "301B36MS16", "2026-12-16");
+        QVERIFY(!QUrlQuery(live).hasQueryItem("timetable_only"));
+    }
+
     void selectedDarwinServiceUrl()
     {
         const auto url = OpenTransitClient::liveServiceUrl(

@@ -155,6 +155,11 @@ void RailwayJourneyController::openJourney(
     m_trainId = trainId.trimmed().toUpper();
     m_operatingDate = operatingDate;
 
+    m_journey = m_cache.load(
+        m_trainId, m_operatingDate);
+
+    m_cachedJourney = !m_journey.isEmpty();
+
     requestJourney();
 }
 
@@ -217,6 +222,15 @@ void RailwayJourneyController::requestJourney()
 
                 guard->m_journey = result;
 
+                guard->m_cachedJourney = false;
+
+                const bool saved =
+                    guard->m_cache.store(result);
+
+                if (saved)
+                    emit guard->cacheChanged();
+
+
             } else {
 
                 guard->m_journeyError = error.isEmpty()
@@ -239,6 +253,7 @@ void RailwayJourneyController::closeJourney()
     cancelJourney();
 
     m_journey.clear();
+    m_cachedJourney = false;
     m_journeyError.clear();
 
     m_trainId.clear();
@@ -247,4 +262,11 @@ void RailwayJourneyController::closeJourney()
     m_journeyBusy = false;
 
     emit journeyChanged();
+}
+
+
+void RailwayJourneyController::clearJourneyCache()
+{
+    m_cache.clear();
+    emit cacheChanged();
 }

@@ -447,6 +447,22 @@ Page {
                 wrapMode: Text.Wrap
             }
 
+            Label {
+                x: Theme.horizontalPageMargin
+
+                width: parent.width
+                    - 2 * Theme.horizontalPageMargin
+
+                visible: RailwayJourney.cachedJourney
+
+                text: qsTr(
+                    "Saved journey — live information not yet verified")
+
+                color: Theme.highlightColor
+                font.pixelSize: Theme.fontSizeSmall
+                wrapMode: Text.Wrap
+            }
+
             SectionHeader {
                 text: page.showTimingPoints
                     ? qsTr("Timing points")

@@ -7,6 +7,7 @@ Page {
     allowedOrientations: Orientation.Portrait
 
     property string searchText: ""
+    property string selectedTab: "recent"
     property date operatingDate: new Date()
 
     signal trainChosen(string trainId, string operatingDate)
@@ -21,6 +22,8 @@ Page {
             resultsView.headerItem.dismissKeyboard()
 
         Qt.inputMethod.hide()
+
+        page.selectedTab = "search"
 
         RailwayJourney.search(
             page.searchText.trim(),
@@ -48,13 +51,32 @@ Page {
         return location.name || location.tiploc
     }
 
+    RemorsePopup {
+        id: clearCacheRemorse
+    }
+
     SilicaListView {
         id: resultsView
 
         anchors.fill: parent
-        model: RailwayJourney.results
+        model: page.selectedTab === "recent"
+            ? RailwayJourney.recentJourneys
+            : RailwayJourney.results
 
         PullDownMenu {
+            MenuItem {
+                text: qsTr("Clear saved journeys")
+
+                enabled:
+                    RailwayJourney.recentJourneys.length > 0
+
+                onClicked: clearCacheRemorse.execute(
+                    qsTr("Clearing saved journeys"),
+                    function() {
+                        RailwayJourney.clearJourneyCache()
+                    })
+            }
+
             MenuItem {
                 text: qsTr("Today")
 
@@ -159,7 +181,8 @@ Page {
                 width: parent.width
                     - 2 * Theme.horizontalPageMargin
 
-                text: RailwayJourney.searchError
+                text: page.selectedTab === "search"
+                    ? RailwayJourney.searchError : ""
 
                 visible: text.length > 0
 
@@ -168,10 +191,25 @@ Page {
                 color: Theme.highlightColor
             }
 
-            SectionHeader {
-                text: qsTr("Search results")
+            ComboBox {
+                width: parent.width
 
-                visible: RailwayJourney.searchCompleted
+                label: qsTr("Railway journeys")
+
+                currentIndex:
+                    page.selectedTab === "recent" ? 0 : 1
+
+                menu: ContextMenu {
+                    MenuItem {
+                        text: qsTr("Recent journeys")
+                        onClicked: page.selectedTab = "recent"
+                    }
+
+                    MenuItem {
+                        text: qsTr("Search results")
+                        onClicked: page.selectedTab = "search"
+                    }
+                }
             }
 
             Label {
@@ -180,7 +218,30 @@ Page {
                 width: parent.width
                     - 2 * Theme.horizontalPageMargin
 
-                visible: RailwayJourney.searchCompleted
+                visible: page.selectedTab === "recent"
+                    && RailwayJourney.recentJourneys.length === 0
+
+                text: qsTr("Viewed train journeys will appear here and remain available offline.")
+
+                color: Theme.secondaryColor
+                wrapMode: Text.Wrap
+            }
+
+            SectionHeader {
+                text: qsTr("Search results")
+
+                visible: page.selectedTab === "search"
+                    && RailwayJourney.searchCompleted
+            }
+
+            Label {
+                x: Theme.horizontalPageMargin
+
+                width: parent.width
+                    - 2 * Theme.horizontalPageMargin
+
+                visible: page.selectedTab === "search"
+                    && RailwayJourney.searchCompleted
                     && RailwayJourney.results.length === 0
 
                 text: qsTr("No matching trains found")
@@ -196,7 +257,8 @@ Page {
                 width: parent.width
                     - 2 * Theme.horizontalPageMargin
 
-                visible: RailwayJourney.truncated
+                visible: page.selectedTab === "search"
+                    && RailwayJourney.truncated
 
                 text: qsTr(
                     "Additional matching services are available")
@@ -260,10 +322,23 @@ Page {
                     text: (modelData.reporting_number || "")
                         + " · "
                         + (modelData.train_uid || "")
+                        + (modelData.cached
+                            ? " · " + modelData.operating_date
+                            : "")
 
                     font.pixelSize: Theme.fontSizeExtraSmall
 
                     color: Theme.secondaryHighlightColor
+                }
+                Label {
+                    width: parent.width
+
+                    visible: !!modelData.cached
+
+                    text: qsTr("Available offline")
+
+                    color: Theme.secondaryHighlightColor
+                    font.pixelSize: Theme.fontSizeExtraSmall
                 }
             }
 

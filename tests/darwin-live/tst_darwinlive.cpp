@@ -1,3 +1,8 @@
+
+#include "RailwayJourneyCache.h"
+#include <QTemporaryDir>
+#include <QFile>
+#include <QDir>
 #include "RailwayJourneyController.h"
 #include <QtTest>
 #include <QFile>
@@ -36,7 +41,234 @@ private:
         board.insert("services", services);
     }
 
+private:
+
+
+    QVariantMap cacheFixture(
+        const QString &identity = "092H19MA16",
+        const QString &date = "2026-12-16")
+    {
+        QVariantMap point;
+        point["tiploc"] = "CONONLY";
+        point["departure"] = "0734";
+
+        QVariantList points;
+        points.append(point);
+
+        QVariantMap journey;
+        journey["schema_version"] = 1;
+        journey["experimental"] = true;
+        journey["status"] = "journey_candidate";
+        journey["train_id"] = identity;
+        journey["train_uid"] = "Y43357";
+        journey["operating_date"] = date;
+        journey["reporting_id"] = "2H19M";
+        journey["timing_points"] = points;
+
+        return journey;
+    }
+
 private slots:
+
+
+    void railwayCacheExpiredJourney()
+    {
+        const QString directory =
+            QString::fromLocal8Bit(
+                qgetenv("AHEAD_RAILWAY_EXPIRY_FIXTURE"));
+
+        if (directory.isEmpty())
+            QSKIP("Expiry fixture not configured");
+
+        RailwayJourneyCache cache(directory);
+
+        QVERIFY(cache.load(
+            "092H19MA16", "2026-12-16").isEmpty());
+
+        QVERIFY(cache.recentJourneys().isEmpty());
+
+        cache.prune();
+
+        QVERIFY(!QFile::exists(
+            directory
+            + "/2026-12-16_092H19MA16.json"));
+    }
+
+    void railwayCacheRoundTrip()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+
+        RailwayJourneyCache cache(directory.path());
+
+        QVERIFY(cache.store(cacheFixture()));
+
+        auto result = cache.load(
+            "092H19MA16", "2026-12-16");
+
+        QCOMPARE(
+            result.value("train_uid").toString(),
+            QString("Y43357"));
+
+        QCOMPARE(
+            result.value("timing_points").toList().size(),
+            1);
+    }
+
+    void railwayCachePersistence()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+
+        {
+            RailwayJourneyCache cache(directory.path());
+            QVERIFY(cache.store(cacheFixture()));
+        }
+
+        RailwayJourneyCache reopened(directory.path());
+
+        QVERIFY(!reopened.load(
+            "092H19MA16", "2026-12-16").isEmpty());
+    }
+
+    void railwayCacheDateIsolation()
+    {
+        QTemporaryDir directory;
+        RailwayJourneyCache cache(directory.path());
+
+        QVERIFY(cache.store(cacheFixture()));
+
+        QVERIFY(cache.load(
+            "092H19MA16", "2026-12-15").isEmpty());
+
+        QVERIFY(cache.store(cacheFixture(
+            "092H19MA16", "2026-12-15")));
+
+        QCOMPARE(cache.recentJourneys().size(), 2);
+    }
+
+    void railwayCacheIdentityIsolation()
+    {
+        QTemporaryDir directory;
+        RailwayJourneyCache cache(directory.path());
+
+        QVERIFY(cache.store(cacheFixture()));
+
+        QVERIFY(cache.load(
+            "092H20MA16", "2026-12-16").isEmpty());
+    }
+
+    void railwayCacheInvalidIdentity()
+    {
+        QTemporaryDir directory;
+        RailwayJourneyCache cache(directory.path());
+
+        QVERIFY(!cache.store(cacheFixture(
+            "../INVALID")));
+
+        QVERIFY(cache.recentJourneys().isEmpty());
+    }
+
+    void railwayCacheInvalidDate()
+    {
+        QTemporaryDir directory;
+        RailwayJourneyCache cache(directory.path());
+
+        QVERIFY(!cache.store(cacheFixture(
+            "092H19MA16", "invalid")));
+    }
+
+    void railwayCacheInvalidSchema()
+    {
+        QTemporaryDir directory;
+        RailwayJourneyCache cache(directory.path());
+
+        auto journey = cacheFixture();
+        journey["schema_version"] = 99;
+
+        QVERIFY(!cache.store(journey));
+    }
+
+    void railwayCacheCorruptFile()
+    {
+        QTemporaryDir directory;
+        RailwayJourneyCache cache(directory.path());
+
+        QFile file(directory.path()
+            + "/2026-12-16_092H19MA16.json");
+
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("{invalid json");
+        file.close();
+
+        QVERIFY(cache.load(
+            "092H19MA16", "2026-12-16").isEmpty());
+
+        QVERIFY(cache.recentJourneys().isEmpty());
+
+        cache.prune();
+
+        QVERIFY(!file.exists());
+    }
+
+    void railwayCacheReplacement()
+    {
+        QTemporaryDir directory;
+        RailwayJourneyCache cache(directory.path());
+
+        auto journey = cacheFixture();
+        QVERIFY(cache.store(journey));
+
+        journey["generated_ms"] = 123456;
+        QVERIFY(cache.store(journey));
+
+        QCOMPARE(cache.load(
+            "092H19MA16", "2026-12-16")
+            .value("generated_ms").toInt(), 123456);
+
+        QCOMPARE(cache.recentJourneys().size(), 1);
+    }
+
+    void railwayCacheClear()
+    {
+        QTemporaryDir directory;
+        RailwayJourneyCache cache(directory.path());
+
+        QVERIFY(cache.store(cacheFixture()));
+
+        cache.clear();
+
+        QVERIFY(cache.recentJourneys().isEmpty());
+
+        QVERIFY(cache.load(
+            "092H19MA16", "2026-12-16").isEmpty());
+    }
+
+    void railwayCacheCapacity()
+    {
+        QTemporaryDir directory;
+        RailwayJourneyCache cache(directory.path());
+
+        for (int i = 0; i < 55; ++i) {
+
+            const QString identity =
+                QString("%1").arg(
+                    i, 10, 10, QChar('0'));
+
+            QVERIFY(cache.store(
+                cacheFixture(identity)));
+        }
+
+        QCOMPARE(cache.recentJourneys().size(), 50);
+
+        QCOMPARE(
+            QDir(directory.path()).entryList(
+                QStringList() << "*.json",
+                QDir::Files).size(),
+            50);
+    }
+
+
 
     void railwayControllerInitialState()
     {

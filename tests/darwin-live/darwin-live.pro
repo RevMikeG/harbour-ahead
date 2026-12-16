@@ -20,3 +20,6 @@ HEADERS += \
 
 SOURCES += ../../src/RailwayJourneyController.cpp
 HEADERS += ../../src/RailwayJourneyController.h
+
+SOURCES += ../../src/RailwayJourneyCache.cpp
+HEADERS += ../../src/RailwayJourneyCache.h

@@ -59,18 +59,18 @@ class ValhallaTests : public QObject {
 private slots:
     void downloadedStyle()
     {
-        const QByteArray input = R"JSON({
-            "version":8,
-            "sprite":"https://example.invalid/sprite",
-            "glyphs":"https://example.invalid/fonts",
-            "imports":[{"url":"https://example.invalid/style"}],
-            "sources":{"osmscout":{"type":"vector","url":"https://example.invalid/tiles"}},
-            "layers":[
-                {"id":"background","type":"background"},
-                {"id":"road","type":"symbol","source":"osmscout","source-layer":"transportation_name"},
-                {"id":"poi","type":"symbol","source":"osmscout","source-layer":"poi"}
-            ]
-        })JSON";
+        const QByteArray input = "{"
+            "\"version\":8,"
+            "\"sprite\":\"https://example.invalid/sprite\","
+            "\"glyphs\":\"https://example.invalid/fonts\","
+            "\"imports\":[{\"url\":\"https://example.invalid/style\"}],"
+            "\"sources\":{\"osmscout\":{\"type\":\"vector\",\"url\":\"https://example.invalid/tiles\"}},"
+            "\"layers\":["
+            "{\"id\":\"background\",\"type\":\"background\"},"
+            "{\"id\":\"road\",\"type\":\"symbol\",\"source\":\"osmscout\",\"source-layer\":\"transportation_name\"},"
+            "{\"id\":\"poi\",\"type\":\"symbol\",\"source\":\"osmscout\",\"source-layer\":\"poi\"}"
+            "]"
+            "}";
         const auto url = LocalMapStyle::styleUrl(false);
         QCOMPARE(url.host(), QString("127.0.0.1"));
         QCOMPARE(url.port(), 8553);

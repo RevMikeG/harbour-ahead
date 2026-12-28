@@ -13,6 +13,7 @@
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QNetworkProxy>
 #include <QNetworkRequest>
 #include <QObject>
 #include <QQuickWindow>
@@ -26,6 +27,7 @@
 #include "TrafficTileManager.h"
 
 #include "AppVersion.h"
+#include "LocalMapStyle.h"
 
 // ---- 3D (vector) driving style helpers -------------------------------
 // Flips the lightness of one CSS-style colour string (hsl/hsla/rgb/rgba/#hex)
@@ -101,6 +103,7 @@ public:
         : QObject(parent), m_settings(settings), m_fixtures(fixtures), m_devScreen(devScreen), m_devDark(devDark), m_devLight(devLight), m_dp(dp), m_trafficTiles(settings, !fixtures)
     {
         connect(&m_trafficTiles, &TrafficTileManager::providerChanged, this, &AppTools::trafficOverlayProviderChanged);
+        m_localMapNetwork.setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
     }
 
     QString trafficOverlayProvider() const { return m_trafficTiles.provider(); }
@@ -264,6 +267,41 @@ public:
         });
     }
 
+    Q_INVOKABLE QString blankLocalMapStyle(bool night) const
+    {
+        return LocalMapStyle::blank(night);
+    }
+
+    Q_INVOKABLE void cancelLocalMapStyle() { ++m_localMapGeneration; }
+
+    Q_INVOKABLE void requestLocalMapStyle(bool night)
+    {
+        ++m_styleGeneration; // invalidate any in-flight online style response
+        const int generation = ++m_localMapGeneration;
+        const QString density = m_settings->mapLabels();
+        QNetworkRequest request(LocalMapStyle::styleUrl(night));
+#if QT_VERSION >= QT_VERSION_CHECK(5, 9, 0)
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+#else
+        request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, false);
+#endif
+        request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+        QNetworkReply *reply = m_localMapNetwork.get(request);
+        connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64 total) {
+            if (received > 2 * 1024 * 1024 || total > 2 * 1024 * 1024)
+                reply->abort();
+        });
+        QTimer::singleShot(8000, reply, [reply]() { if (reply->isRunning()) reply->abort(); });
+        connect(reply, &QNetworkReply::finished, this, [this, reply, generation, night, density]() {
+            reply->deleteLater();
+            if (generation != m_localMapGeneration || m_settings->mapProvider() != "local")
+                return;
+            const bool ok = reply->error() == QNetworkReply::NoError &&
+                    reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200;
+            emit localMapStyleReady(ok ? LocalMapStyle::normalize(reply->readAll(), night, density) : QString());
+        });
+    }
+
     // Called by MapView once the map is idle, when --dev-grab=<path> was passed.
     Q_INVOKABLE void grabAndQuit(QQuickWindow *window, const QString &path)
     {
@@ -278,6 +316,7 @@ public:
 
 signals:
     void style3dReady(const QString &json);
+    void localMapStyleReady(const QString &json);
     void trafficOverlayProviderChanged();
 
 private:
@@ -426,6 +465,8 @@ private:
     }
 
     QNetworkAccessManager m_nam;
+    QNetworkAccessManager m_localMapNetwork;
+    int m_localMapGeneration = 0;
     QJsonObject m_ofmStyle;
     int m_styleGeneration = 0;
     AppSettings *m_settings;

@@ -312,7 +312,8 @@ QString AppSettings::mapProvider() const
 }
 void AppSettings::setMapProvider(const QString &provider)
 {
-    if (provider != QLatin1String("openfreemap") && provider != QLatin1String("here") && provider != QLatin1String("auto")) return;
+    if (provider != QLatin1String("openfreemap") && provider != QLatin1String("here") && provider != QLatin1String("auto")
+            && provider != QLatin1String("local")) return;
     if (provider == mapProvider()) return;
     m_s.setValue(QStringLiteral("map/provider"), provider);
     m_s.sync();

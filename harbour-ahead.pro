@@ -37,6 +37,7 @@ HEADERS += \
     src/TrafficIncidents.h \
     src/AppVersion.h \
     src/AppTools.h \
+    src/LocalMapStyle.h \
     src/AppSettings.h \
     src/HereClient.h \
     src/HereUrls.h \

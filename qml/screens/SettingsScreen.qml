@@ -389,11 +389,12 @@ Silica.Page {
                 Silica.ComboBox {
                     width: parent.width
                     label: qsTr("Map provider")
-                    currentIndex: AppSettings.mapProvider === "here" ? 1 : AppSettings.mapProvider === "auto" ? 2 : 0
+                    currentIndex: AppSettings.mapProvider === "local" ? 3 : AppSettings.mapProvider === "here" ? 1 : AppSettings.mapProvider === "auto" ? 2 : 0
                     menu: Silica.ContextMenu {
                         Silica.MenuItem { text: qsTr("OpenFreeMap"); onClicked: AppSettings.mapProvider = "openfreemap" }
                         Silica.MenuItem { text: qsTr("HERE"); onClicked: AppSettings.mapProvider = "here" }
                         Silica.MenuItem { text: qsTr("Automatic"); onClicked: AppSettings.mapProvider = "auto" }
+                        Silica.MenuItem { text: qsTr("Downloaded maps (local)"); onClicked: AppSettings.mapProvider = "local" }
                     }
                 }
                 Silica.ComboBox {
@@ -412,12 +413,17 @@ Silica.Page {
                     font.pixelSize: Silica.Theme.fontSizeExtraSmall
                     color: Silica.Theme.secondaryColor
                     wrapMode: Text.WordWrap
-                    text: qsTr("OpenFreeMap uses free vector tiles. Minimal reduces repeated road labels and hides points of interest. Traffic uses the selected driving provider and its API key. Automatic uses HERE in flat view and OpenFreeMap in 3D.")
+                    text: AppSettings.mapProvider === "local"
+                        ? qsTr("Download vector maps in OSM Scout Server and start its local server. Detailed shows points of interest and road labels. No online basemap fallback is used.")
+                        : qsTr("OpenFreeMap uses free vector tiles. Minimal reduces repeated road labels and hides points of interest. Traffic uses the selected driving provider and its API key. Automatic uses HERE in flat view and OpenFreeMap in 3D.")
                 }
                 Silica.TextSwitch {
                     width: parent.width
                     text: qsTr("Traffic map overlay")
-                    description: qsTr("Show live traffic on the map using the selected driving provider.")
+                    enabled: AppSettings.mapProvider !== "local"
+                    description: AppSettings.mapProvider === "local"
+                        ? qsTr("Not available on downloaded maps.")
+                        : qsTr("Show live traffic on the map using the selected driving provider.")
                     checked: AppSettings.traffic
                     onClicked: AppSettings.traffic = checked
                 }

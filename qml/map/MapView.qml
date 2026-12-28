@@ -192,18 +192,45 @@ Item {
     // flat HERE/OpenFreeMap style.
     property bool view3d: false
 
-    readonly property bool vectorMap: AppSettings.mapProvider === "openfreemap"
-        || !AppSettings.hasHereKey || (AppSettings.mapProvider === "auto" && root.view3d)
+    readonly property bool localMap: AppSettings.mapProvider === "local"
+    readonly property bool vectorMap: !localMap && (AppSettings.mapProvider === "openfreemap"
+        || !AppSettings.hasHereKey || (AppSettings.mapProvider === "auto" && root.view3d))
+    onLocalMapChanged: root.applyStyle()
+    property string localStyleKey: ""
+    property string localMapState: ""
+
+    function retryLocalMap() {
+        if (!root.localMap || !mapLoader.item || root.localMapState === "loading") return
+        root.localStyleKey = ""
+        root.applyStyle()
+    }
 
     // Raster traffic tiles become excessively wide in the pitched view.
     // Route-specific congestion segments are independent of this setting.
-    readonly property bool showTrafficOverlay: AppSettings.traffic && !root.view3d
+    readonly property bool showTrafficOverlay: !root.localMap && AppSettings.traffic && !root.view3d
         && !root.navigating && root.visible && Qt.application.active
     onShowTrafficOverlayChanged: root.applyStyle()
 
     function applyStyle() {
         if (!mapLoader.item) return
         nhOverlayRefresh.restart()
+
+        if (root.localMap) {
+            var key = (M.dark ? "night" : "day") + ":" + AppSettings.mapLabels
+            if (root.localStyleKey === key) return
+            // Never leave an online basemap active while switching to local.
+            if (root.localMapState !== "ready")
+                mapLoader.item.setStyleJson(AppTools.blankLocalMapStyle(M.dark))
+            root.localStyleKey = key
+            root.localMapState = "loading"
+            AppTools.requestLocalMapStyle(M.dark)
+            return
+        }
+        if (root.localMapState !== "") {
+            AppTools.cancelLocalMapStyle()
+            root.localStyleKey = ""
+            root.localMapState = ""
+        }
 
         if (root.vectorMap) {
             AppTools.request3dStyle(root.showTrafficOverlay, M.dark, root.view3d)
@@ -827,14 +854,33 @@ Item {
     Connections {
         target: AppTools
         onTrafficOverlayProviderChanged: root.applyStyle()
+        onLocalMapStyleReady: {
+            if (!root.localMap || !mapLoader.item) return
+            if (json.length > 0) {
+                mapLoader.item.setStyleJson(json)
+                root.localMapState = "ready"
+            } else {
+                mapLoader.item.setStyleJson(AppTools.blankLocalMapStyle(M.dark))
+                root.localMapState = "unavailable"
+            }
+        }
         onStyle3dReady: {
-            if (!root.vectorMap || !mapLoader.item)
+            if (root.localMap || !root.vectorMap || !mapLoader.item)
                 return
             if (json.length > 0)
                 mapLoader.item.setStyleJson(json)
             else
                 mapLoader.item.setStyleUrl("https://tiles.openfreemap.org/styles/liberty")
         }
+    }
+
+    // Recover if the local service has not finished starting yet.
+    Timer {
+        interval: 15000
+        repeat: true
+        running: root.localMap && root.localMapState === "unavailable"
+                 && root.visible && Qt.application.active
+        onTriggered: root.retryLocalMap()
     }
 
     Loader {
@@ -880,7 +926,11 @@ Item {
             id: attribution
             anchors.centerIn: parent
             font.pixelSize: 10 * M.dp
-            text: (root.vectorMap ? "© OpenMapTiles · © OpenStreetMap" : "© HERE")
+            text: (root.localMap ? "© OpenStreetMap · OSM Scout Server"
+                : root.vectorMap ? "© OpenMapTiles · © OpenStreetMap" : "© HERE")
+                + (root.localMap && root.localMapState === "loading" ? "\n" + qsTr("Loading local map…") : "")
+                + (root.localMap && root.localMapState === "unavailable"
+                   ? "\n" + qsTr("Local map unavailable — tap to retry") : "")
                 + (root.showTrafficOverlay && AppTools.trafficOverlayProvider === "tomtom" ? " · © TomTom" : "")
                 + (root.vectorMap && root.showTrafficOverlay && AppTools.trafficOverlayProvider === "here" ? " · © HERE" : "")
                 + (root.showNhOverlays &&
@@ -894,7 +944,12 @@ Item {
         }
         MouseArea {
             anchors.fill: parent
-            onClicked: Qt.openUrlExternally("https://www.openstreetmap.org/copyright")
+            onClicked: {
+                if (root.localMap && root.localMapState === "unavailable")
+                    root.retryLocalMap()
+                else
+                    Qt.openUrlExternally("https://www.openstreetmap.org/copyright")
+            }
         }
     }
 

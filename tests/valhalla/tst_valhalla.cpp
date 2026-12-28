@@ -5,6 +5,7 @@
 #include <QUrlQuery>
 #include "HereUrls.h"
 #include "ItineraryParser.h"
+#include "LocalMapStyle.h"
 
 namespace {
 const QJsonArray a{-2.0, 53.0};
@@ -56,6 +57,53 @@ QVariantMap parsed(const QJsonObject &turnStep)
 class ValhallaTests : public QObject {
     Q_OBJECT
 private slots:
+    void downloadedStyle()
+    {
+        const QByteArray input = R"JSON({
+            "version":8,
+            "sprite":"https://example.invalid/sprite",
+            "glyphs":"https://example.invalid/fonts",
+            "imports":[{"url":"https://example.invalid/style"}],
+            "sources":{"osmscout":{"type":"vector","url":"https://example.invalid/tiles"}},
+            "layers":[
+                {"id":"background","type":"background"},
+                {"id":"road","type":"symbol","source":"osmscout","source-layer":"transportation_name"},
+                {"id":"poi","type":"symbol","source":"osmscout","source-layer":"poi"}
+            ]
+        })JSON";
+        const auto url = LocalMapStyle::styleUrl(false);
+        QCOMPARE(url.host(), QString("127.0.0.1"));
+        QCOMPARE(url.port(), 8553);
+        QCOMPARE(QUrlQuery(url).queryItemValue("style"), QString("osmbright"));
+        QCOMPARE(QUrlQuery(LocalMapStyle::styleUrl(true)).queryItemValue("style"), QString("mc"));
+        const auto day = LocalMapStyle::normalize(input, false, "minimal");
+        QVERIFY(!day.isEmpty());
+        QVERIFY(!day.contains("example.invalid"));
+        const auto style = QJsonDocument::fromJson(day.toUtf8()).object();
+        QCOMPARE(style.value("sprite").toString(), QString("http://127.0.0.1:8553/v1/mbgl/sprite"));
+        QCOMPARE(style.value("glyphs").toString(), QString("http://127.0.0.1:8553/v1/mbgl/glyphs?stack={fontstack}&range={range}"));
+        const auto tiles = style.value("sources").toObject().value("osmscout").toObject().value("tiles").toArray();
+        QCOMPARE(tiles.first().toString(), QString("http://127.0.0.1:8553/v1/mbgl/tile?z={z}&x={x}&y={y}"));
+        const auto layers = style.value("layers").toArray();
+        QCOMPARE(layers.at(2).toObject().value("layout").toObject().value("visibility").toString(), QString("none"));
+        const auto detail = QJsonDocument::fromJson(LocalMapStyle::normalize(input, true, "detailed").toUtf8()).object();
+        QVERIFY(detail.value("sprite").toString().endsWith("sprite_mc"));
+        QVERIFY(!detail.value("layers").toArray().at(2).toObject().value("layout").toObject().contains("visibility"));
+        QVERIFY(LocalMapStyle::normalize("{}", false, "normal").isEmpty());
+        QVERIFY(LocalMapStyle::normalize("invalid", false, "normal").isEmpty());
+        QByteArray bad = input;
+        bad.replace("\"source\":\"osmscout\"", "\"source\":\"unknown\"");
+        QVERIFY(LocalMapStyle::normalize(bad, false, "normal").isEmpty());
+        bad = input;
+        bad.replace("\"type\":\"symbol\"", "\"type\":\"raster\"");
+        QVERIFY(LocalMapStyle::normalize(bad, false, "normal").isEmpty());
+        QVERIFY(LocalMapStyle::normalize(QByteArray(2*1024*1024+1, 'x'), false, "normal").isEmpty());
+        const auto blank = QJsonDocument::fromJson(LocalMapStyle::blank(false).toUtf8()).object();
+        QVERIFY(blank.value("sources").toObject().isEmpty());
+        QVERIFY(!blank.contains("glyphs"));
+        QVERIFY(!blank.contains("sprite"));
+    }
+
     void localRequest()
     {
         const auto url = HereUrls::valhallaDriving({53,-2}, {54,-1}, {{53.5,-1.5}}, "en-GB", 2, 90);

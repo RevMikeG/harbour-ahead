@@ -7,7 +7,7 @@ CONFIG += sailfishapp c++14
 # One standard build; traffic access is configured at runtime.
 QT += network positioning multimedia concurrent
 
-VERSION = 1.2.4
+VERSION = 1.3.0
 
 SOURCES += \
     src/TrafficTileManager.cpp \

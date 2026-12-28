@@ -47,6 +47,7 @@ TripPlanner::TripPlanner(AppSettings *settings, HereClient *client, QObject *par
         // reply to the newly selected provider. Replan only on an explicit action.
         clear();
     });
+    connect(m_settings, &AppSettings::drivingProviderChanged, this, [this]() { clear(); });
 }
 
 bool TripPlanner::setTransitTime(const QDateTime &time, bool arriveBy)
@@ -241,10 +242,12 @@ void TripPlanner::requestIfNeeded(const QString &mode)
             && m_settings->transitProvider() == QLatin1String("transitous") && !m_client->fixtureMode();
     const bool tomtom = mode == QLatin1String("car")
             && m_settings->drivingProvider() == QLatin1String("tomtom") && !m_client->fixtureMode();
+    const bool valhalla = mode == QLatin1String("car")
+            && m_settings->drivingProvider() == QLatin1String("valhalla") && !m_client->fixtureMode();
     if (tomtom && m_settings->tomtomApiKey().isEmpty()) {
         m_status[mode] = QStringLiteral("error");
         m_errors[mode] = tr("Add your TomTom API key in Settings to plan driving routes.");
-    } else if (!tomtom && !transitous && !m_client->fixtureMode() && !m_settings->hasHereKey()) {
+    } else if (!tomtom && !valhalla && !transitous && !m_client->fixtureMode() && !m_settings->hasHereKey()) {
         m_status[mode] = QStringLiteral("error");
         m_errors[mode] = tr("Add your HERE API key in Settings to plan routes.");
     } else {
@@ -300,6 +303,7 @@ void TripPlanner::noteTolls(const QVariantList &items)
 
 void TripPlanner::setAvoidToll(const QString &country, bool avoid)
 {
+    if (m_settings->drivingProvider() == QLatin1String("valhalla")) return;
     if (avoid == m_avoidTolls.contains(country))
         return;
     if (avoid)
@@ -450,6 +454,20 @@ void TripPlanner::request(const QString &mode)
     }
     if (mode == QLatin1String("bicycle")) {
         requestBicycle();
+        return;
+    }
+    if (mode == QLatin1String("car") && m_settings->drivingProvider() == QLatin1String("valhalla") && !m_client->fixtureMode()) {
+        const int gen = m_generation;
+        resetTolls();
+        const auto url = HereUrls::valhallaDriving(navPoint(m_from), navPoint(m_to),
+                        navVias(m_vias), m_settings->lang(), 2);
+        m_pending.append(m_client->get(url, QStringLiteral("route_valhalla"),
+                [this, gen, mode](bool ok, const QJsonObject &json, const QString &err) {
+            if (gen != m_generation) return;
+            const auto items = ok ? ItineraryParser::parseValhallaDriving(json) : QVariantList();
+            finish(mode, ok && !items.isEmpty(), items,
+                   ok && items.isEmpty() ? tr("Valhalla returned no usable driving route.") : err);
+        }));
         return;
     }
     if (mode == QLatin1String("car") && m_settings->drivingProvider() == QLatin1String("tomtom") && !m_client->fixtureMode()) {

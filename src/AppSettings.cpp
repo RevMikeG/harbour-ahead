@@ -106,7 +106,8 @@ QString AppSettings::trafficOverlayProvider() const
         return key && trafficBudgetAvailable(b.value(QStringLiteral("used")).toLongLong(),
                                             b.value(QStringLiteral("limit")).toLongLong());
     };
-    const QString preferred = automaticTrafficSwitch() ? QStringLiteral("tomtom") : drivingProvider();
+    const QString preferred = automaticTrafficSwitch() ? QStringLiteral("tomtom")
+        : drivingProvider() == QLatin1String("valhalla") ? QStringLiteral("here") : drivingProvider();
     if (available(preferred)) return preferred;
     if (!automaticTrafficSwitch()) return {};
     const QString fallback = preferred == QLatin1String("tomtom") ? QStringLiteral("here") : QStringLiteral("tomtom");
@@ -256,12 +257,14 @@ void AppSettings::setTransitProvider(const QString &provider)
 
 QString AppSettings::drivingProvider() const
 {
-    return m_s.value(QStringLiteral("nav/drivingProvider")).toString() == QLatin1String("tomtom")
-            ? QStringLiteral("tomtom") : QStringLiteral("here");
+    const QString provider = m_s.value(QStringLiteral("nav/drivingProvider")).toString();
+    return provider == QLatin1String("tomtom") || provider == QLatin1String("valhalla")
+            ? provider : QStringLiteral("here");
 }
 void AppSettings::setDrivingProvider(const QString &provider)
 {
-    if (provider != QLatin1String("here") && provider != QLatin1String("tomtom")) return;
+    if (provider != QLatin1String("here") && provider != QLatin1String("tomtom")
+            && provider != QLatin1String("valhalla")) return;
     if (provider == drivingProvider()) return;
     m_s.setValue(QStringLiteral("nav/drivingProvider"), provider);
     m_s.sync();

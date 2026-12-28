@@ -135,6 +135,34 @@ QUrl HereUrls::route(const QString &key, const QString &mode, LatLng from, LatLn
     return QUrl::fromEncoded(encoded,QUrl::StrictMode);
 }
 
+QUrl HereUrls::valhallaDriving(LatLng from, LatLng to, const QVector<LatLng> &vias,
+                               const QString &lang, int alternatives, int courseDegrees)
+{
+    auto location = [](LatLng p) {
+        return QJsonObject{{"lat", p.lat}, {"lon", p.lng}, {"type", "break"}};
+    };
+    auto origin = location(from);
+    if (courseDegrees >= 0 && courseDegrees < 360)
+        origin["heading"] = courseDegrees;
+    QJsonArray locations{origin};
+    for (const auto &via : vias) locations.append(location(via));
+    locations.append(location(to));
+    // OSRM output exposes Valhalla's actual turn lanes at intersections.
+    // GeoJSON avoids precision ambiguity when assembling step geometry.
+    const QJsonObject request{
+        {"locations", locations}, {"costing", "auto"}, {"format", "osrm"},
+        {"shape_format", "geojson"}, {"directions_type", "instructions"},
+        {"language", lang}, {"units", "kilometers"},
+        {"alternates", vias.isEmpty() ? qBound(0, alternatives, 2) : 0}
+    };
+    QUrl url(QStringLiteral("http://127.0.0.1:8553/v2/route"));
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("json"),
+                       QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact)));
+    url.setQuery(query);
+    return url;
+}
+
 QUrl HereUrls::valhallaBicycle(LatLng from, LatLng to, const QVector<LatLng> &vias, const QString &lang, const QString &units)
 {
     auto loc = [](LatLng p, const char *type) {

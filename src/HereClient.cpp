@@ -69,11 +69,19 @@ QPointer<QNetworkReply> HereClient::send(const QUrl &url, const QByteArray &body
             return;
         }
         if (status == 0 && reply->error() != QNetworkReply::NoError) {
-            cb(false, json, QCoreApplication::translate("HereClient", "No connection"));
+            cb(false, json, url.host() == QLatin1String("127.0.0.1") && url.port() == 8553
+                ? QCoreApplication::translate("HereClient", "Start OSM Scout Server and download routing data.")
+                : QCoreApplication::translate("HereClient", "No connection"));
             return;
         }
         if (url.host() == QLatin1String("api.tomtom.com") && (reply->error() != QNetworkReply::NoError || status >= 400)) {
             cb(false, json, QCoreApplication::translate("HereClient", "TomTom request failed (HTTP %1). Check your key and service access.").arg(status));
+            return;
+        }
+        if (url.host() == QLatin1String("127.0.0.1") &&
+            url.port() == 8553 && (reply->error() != QNetworkReply::NoError || status != 200)) {
+            cb(false, json, QCoreApplication::translate("HereClient",
+                "Local Valhalla request failed. Check OSM Scout Server and downloaded routing data."));
             return;
         }
         if (status == 401 || status == 403) {

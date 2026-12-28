@@ -539,6 +539,196 @@ QVariantList ItineraryParser::parseValhalla(const QJsonObject &root, const QStri
     return QVariantList{it};
 }
 
+namespace {
+
+QGeoCoordinate valhallaCoordinate(const QJsonValue &value)
+{
+    const auto point = value.toArray();
+    if (point.size() != 2 || !point.at(0).isDouble() || !point.at(1).isDouble())
+        return {};
+    return QGeoCoordinate(point.at(1).toDouble(), point.at(0).toDouble());
+}
+
+QString valhallaLaneDirection(const QString &value, const QString &side)
+{
+    static const QMap<QString, QString> directions{
+        {"left", "LEFT"}, {"right", "RIGHT"}, {"straight", "STRAIGHT"},
+        {"slight left", "SLIGHT_LEFT"}, {"slight right", "SLIGHT_RIGHT"},
+        {"sharp left", "SHARP_LEFT"}, {"sharp right", "SHARP_RIGHT"}
+    };
+    if (value == QLatin1String("uturn")) {
+        if (side == QLatin1String("left")) return QStringLiteral("UTURN_RIGHT");
+        if (side == QLatin1String("right")) return QStringLiteral("UTURN_LEFT");
+        return {};
+    }
+    return directions.value(value);
+}
+
+QVariantList valhallaLanes(const QJsonObject &step, const QGeoCoordinate &anchor)
+{
+    // Valhalla emits lanes on the incoming edge at an intersection.
+    // Only consume the first intersection at this maneuver's exact anchor;
+    // later intersections in the same step may belong to different junctions.
+    const auto intersections = step.value("intersections").toArray();
+    if (intersections.isEmpty()) return {};
+    const auto intersection = intersections.first().toObject();
+    const auto location = valhallaCoordinate(intersection.value("location"));
+    if (!location.isValid() || location.distanceTo(anchor) > 1.0) return {};
+    const auto lanes = intersection.value("lanes").toArray();
+    if (lanes.isEmpty() || lanes.size() > 8) return {};
+    const auto side = step.value("driving_side").toString();
+    QVariantList result;
+    bool anyActive = false;
+    for (const auto &entry : lanes) {
+        const auto lane = entry.toObject();
+        if (!lane.value("active").isBool() || !lane.value("valid").isBool()) return {};
+        QVariantList directions;
+        for (const auto &indication : lane.value("indications").toArray()) {
+            const auto direction = valhallaLaneDirection(indication.toString(), side);
+            if (direction.isEmpty()) return {};
+            if (!directions.contains(direction)) directions.append(direction);
+        }
+        if (directions.isEmpty()) return {};
+        QString follow;
+        if (lane.value("active").toBool()) {
+            if (!lane.value("valid").toBool()) return {};
+            follow = valhallaLaneDirection(lane.value("valid_indication").toString(), side);
+            if (follow.isEmpty() || !directions.contains(follow)) return {};
+            anyActive = true;
+        }
+        result.append(QVariantMap{{"directions", directions}, {"follow", follow}});
+    }
+    return anyActive ? result : QVariantList();
+}
+
+QString valhallaStepAction(const QString &type, const QString &modifier, QString &direction)
+{
+    static const QMap<QString, QString> modifiers{
+        {"left", "left"}, {"right", "right"}, {"slight left", "slightLeft"},
+        {"slight right", "slightRight"}, {"sharp left", "sharpLeft"}, {"sharp right", "sharpRight"}
+    };
+    direction = modifiers.value(modifier);
+    if (type == QLatin1String("depart") || type == QLatin1String("arrive")) return type;
+    if (type == QLatin1String("roundabout") || type == QLatin1String("rotary") ||
+        type == QLatin1String("roundabout turn")) return QStringLiteral("roundaboutEnter");
+    if (type == QLatin1String("exit roundabout") || type == QLatin1String("exit rotary"))
+        return QStringLiteral("roundaboutExit");
+    if (modifier == QLatin1String("uturn")) return QStringLiteral("uTurn");
+    if (type == QLatin1String("off ramp")) return QStringLiteral("exit");
+    if (type == QLatin1String("on ramp")) return QStringLiteral("rampProceed");
+    if (type == QLatin1String("fork")) return QStringLiteral("fork");
+    if (!direction.isEmpty()) return QStringLiteral("turn");
+    return QStringLiteral("continue");
+}
+
+bool valhallaMetric(const QJsonValue &value, double maximum, int &result)
+{
+    const double number = value.toDouble(-1);
+    if (!value.isDouble() || !std::isfinite(number) || number < 0 || number > maximum) return false;
+    result = qRound(number);
+    return true;
+}
+
+} // namespace
+
+QVariantList ItineraryParser::parseValhallaDriving(const QJsonObject &root)
+{
+    if (root.value("code").toString() != QLatin1String("Ok")) return {};
+    QVariantList output;
+    const auto routes = root.value("routes").toArray();
+    if (routes.isEmpty() || routes.size() > 3) return {};
+    for (const auto &value : routes) {
+        const auto route = value.toObject();
+        int duration = 0, length = 0;
+        if (!valhallaMetric(route.value("duration"), 86400 * 30, duration) ||
+            !valhallaMetric(route.value("distance"), 40000000, length) ||
+            duration <= 0 || length <= 0) continue;
+        const auto legs = route.value("legs").toArray();
+        if (legs.isEmpty() || legs.size() > 6) continue;
+        QVariantList coordinates, actions, laneSections, stopOffsets;
+        bool valid = true;
+        for (int li = 0; valid && li < legs.size(); ++li) {
+            const auto steps = legs.at(li).toObject().value("steps").toArray();
+            if (steps.size() < 2) { valid = false; break; }
+            for (int si = 0; valid && si < steps.size(); ++si) {
+                const auto step = steps.at(si).toObject();
+                const auto maneuver = step.value("maneuver").toObject();
+                const auto type = maneuver.value("type").toString();
+                const auto modifier = maneuver.value("modifier").toString();
+                const auto instruction = maneuver.value("instruction").toString().trimmed();
+                const auto anchor = valhallaCoordinate(maneuver.value("location"));
+                const auto geometry = step.value("geometry").toObject();
+                const auto points = geometry.value("coordinates").toArray();
+                int seconds = 0, meters = 0;
+                if (type.isEmpty() || instruction.isEmpty() || !anchor.isValid() ||
+                    (si == 0) != (type == QLatin1String("depart")) ||
+                    (si == steps.size() - 1) != (type == QLatin1String("arrive")) ||
+                    geometry.value("type").toString() != QLatin1String("LineString") ||
+                    points.isEmpty() ||
+                    !valhallaMetric(step.value("duration"), 86400 * 30, seconds) ||
+                    !valhallaMetric(step.value("distance"), 40000000, meters)) {
+                    valid = false; break;
+                }
+                const auto first = valhallaCoordinate(points.first());
+                if (!first.isValid() || first.distanceTo(anchor) > 1.0 ||
+                    (!coordinates.isEmpty() &&
+                     coordinates.last().value<QGeoCoordinate>().distanceTo(first) > 1.0)) {
+                    valid = false; break;
+                }
+                const int offset = coordinates.isEmpty() ? 0 : coordinates.size() - 1;
+                const int skip = coordinates.isEmpty() ? 0 : 1;
+                for (int pi = skip; pi < points.size(); ++pi) {
+                    const auto coordinate = valhallaCoordinate(points.at(pi));
+                    if (!coordinate.isValid()) { valid = false; break; }
+                    if (coordinates.isEmpty() || coordinates.last().value<QGeoCoordinate>() != coordinate)
+                        coordinates.append(QVariant::fromValue(coordinate));
+                }
+                if (!valid) break;
+                QString direction;
+                const auto action = valhallaStepAction(type, modifier, direction);
+                // A leg's intermediate arrival remains an arrival (the Navigator
+                // uses it to recognise user stops). Do not invent a lane at it.
+                QVariantMap guidance{{"ref", step.value("ref").toString()},
+                    {"roadName", step.value("name").toString()},
+                    {"destinations", step.value("destinations").toString()},
+                    {"exitNo", step.value("exits").toString()}};
+                if (action == QLatin1String("roundaboutEnter")) {
+                    const int exit = maneuver.value("exit").toInt();
+                    if (exit > 0 && exit <= 30) guidance["roundaboutExit"] = exit;
+                    const auto side = step.value("driving_side").toString();
+                    if (side == QLatin1String("left") || side == QLatin1String("right"))
+                        guidance["roundaboutClockwise"] = side == QLatin1String("left");
+                }
+                actions.append(QVariantMap{{"action", action}, {"direction", direction},
+                    {"instruction", instruction}, {"offset", offset}, {"duration", seconds},
+                    {"length", meters}, {"junctionGuidance", guidance}});
+                if (si > 0 && si + 1 < steps.size()) {
+                    const auto lanes = valhallaLanes(step, anchor);
+                    if (!lanes.isEmpty())
+                        laneSections.append(QVariantMap{{"startPointIndex", offset},
+                            {"endPointIndex", offset}, {"lanes", lanes}});
+                }
+            }
+            if (valid && li + 1 < legs.size()) stopOffsets.append(coordinates.size() - 1);
+        }
+        if (!valid || coordinates.size() < 2 || actions.size() < 2) continue;
+        const auto departure = QDateTime::currentDateTime();
+        const auto arrival = departure.addSecs(duration);
+        const QVariantMap leg{{"type", "car"}, {"duration", duration}, {"length", length},
+            {"coordinates", coordinates}, {"actions", actions}};
+        const QVariantMap attribution{{"text", QStringLiteral("Routing: Valhalla · Map data © OpenStreetMap contributors")}};
+        output.append(QVariantMap{{"provider", "valhalla"}, {"mode", "car"},
+            {"duration", duration}, {"baseDuration", duration}, {"trafficDelay", 0},
+            {"length", length}, {"departureTime", departure.toString(Qt::ISODate)},
+            {"arrivalTime", arrival.toString(Qt::ISODate)}, {"departureText", departure.toString("hh:mm")},
+            {"arrivalText", arrival.toString("hh:mm")}, {"transfers", 0}, {"walkDuration", 0},
+            {"coordinates", coordinates}, {"actions", actions}, {"legs", QVariantList{leg}},
+            {"stopOffsets", stopOffsets}, {"laneSections", laneSections},
+            {"attributions", QVariantList{attribution}}});
+    }
+    return output;
+}
+
 QString ItineraryParser::timeText(const QString &iso)
 {
     static const QRegularExpression re(QStringLiteral("^\\d{4}-\\d{2}-\\d{2}T(\\d{2}:\\d{2})"));

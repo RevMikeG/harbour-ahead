@@ -129,10 +129,12 @@ Silica.Page {
                 Silica.ComboBox {
                     width: parent.width
                     label: qsTr("Driving route provider")
-                    currentIndex: AppSettings.drivingProvider === "tomtom" ? 1 : 0
+                    currentIndex: AppSettings.drivingProvider === "tomtom" ? 1 :
+                                  AppSettings.drivingProvider === "valhalla" ? 2 : 0
                     menu: Silica.ContextMenu {
                         Silica.MenuItem { text: qsTr("HERE"); onClicked: AppSettings.drivingProvider = "here" }
                         Silica.MenuItem { text: qsTr("TomTom"); onClicked: AppSettings.drivingProvider = "tomtom" }
+                        Silica.MenuItem { text: qsTr("Valhalla (local)"); onClicked: AppSettings.drivingProvider = "valhalla" }
                     }
                 }
                 Silica.TextField {
@@ -163,7 +165,17 @@ Silica.Page {
                     font.pixelSize: Silica.Theme.fontSizeExtraSmall
                     color: Silica.Theme.secondaryColor
                     wrapMode: Text.WordWrap
+                    visible: AppSettings.drivingProvider !== "valhalla"
                     text: qsTr("TomTom supports driving routes and traffic. Lane guidance is experimental. HERE remains in use for search. Country-specific toll avoidance is not available with TomTom.")
+                }
+                Silica.Label {
+                    visible: AppSettings.drivingProvider === "valhalla"
+                    x: Silica.Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    color: Silica.Theme.secondaryColor
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Valhalla uses OSM Scout Server on this phone. Download routing data there first. Lane guidance depends on map data. Live traffic rerouting and country-specific toll avoidance are not available. Search and maps are unchanged.")
                 }
             }
 

@@ -1,8 +1,8 @@
 Name:       harbour-ahead
 
 Summary:    Ahead navigation and trip planner
-Version:    1.2.4
-Release:    13
+Version:    1.3.0
+Release:    1
 License:    GPL-3.0-or-later
 URL:        https://github.com/RevMikeG/harbour-ahead
 Source0:    %{name}-%{version}.tar.bz2
@@ -158,6 +158,13 @@ make clean
 rm -f tst_driver
 %make_build
 ./tst_driver
+
+mkdir -p .build/valhalla-tests
+pushd .build/valhalla-tests
+%qmake5 ../../tests/valhalla/valhalla.pro
+%make_build
+./tst_valhalla
+popd
 
 
 # Normalise installed application resource permissions.

@@ -92,13 +92,15 @@ QVariantMap Navigator::junctionGuidance() const
 QString Navigator::routingProvider() const
 {
     if (transitousJourney()) return QStringLiteral("Transitous");
-    return m_itinerary.value(QStringLiteral("provider")).toString() == QLatin1String("tomtom")
-            ? QStringLiteral("TomTom") : QStringLiteral("HERE");
+    const QString provider = m_itinerary.value(QStringLiteral("provider")).toString();
+    if (provider == QLatin1String("valhalla")) return QStringLiteral("Valhalla");
+    return provider == QLatin1String("tomtom") ? QStringLiteral("TomTom") : QStringLiteral("HERE");
 }
 
 QVariantList Navigator::upcomingLanes() const
 {
-    if (m_mode != QLatin1String("car") || routingProvider() != QLatin1String("TomTom")
+    if (m_mode != QLatin1String("car") ||
+        (routingProvider() != QLatin1String("TomTom") && routingProvider() != QLatin1String("Valhalla"))
         || m_state != QLatin1String("guiding") || !m_snapped || m_offRoute || m_rerouting)
         return {};
     // A nearby lane section may belong to a later junction. Only show
@@ -923,6 +925,7 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
                            && m_lastAccuracy >= 0 && m_lastAccuracy <= 20
                            && headingDeg >= 0 && headingDeg < 360) ? int(headingDeg) : -1;
     const bool tomtom = m_mode == QLatin1String("car") && m_itinerary.value(QStringLiteral("provider")).toString() == QLatin1String("tomtom");
+    const bool valhalla = m_mode == QLatin1String("car") && routingProvider() == QLatin1String("Valhalla");
     // Alternate an unconstrained retry with the preferred heading-aware
     // request following failures; never change TomTom's course argument.
     const int hereCourse = (m_failedReroutes % 2 == 1) ? -1 : courseArg;
@@ -938,7 +941,7 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
         emit stateChanged();
         return;
     }
-    if (!m_client->fixtureMode() && (tomtom ? m_settings->tomtomApiKey().isEmpty() : !m_settings->hasHereKey())) {
+    if (!m_client->fixtureMode() && !valhalla && (tomtom ? m_settings->tomtomApiKey().isEmpty() : !m_settings->hasHereKey())) {
         m_rerouting = false;
         dropFailedStop();
         cancelJourneyEdit();
@@ -962,22 +965,32 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
     const QString variant = mode == QStringLiteral("bicycle") && m_variant == QStringLiteral("green")
             ? QStringLiteral("fast") : m_variant;
     qInfo("Navigation: %s reroute, moving=%d, heading constraint=%d, failures=%d",
-          tomtom ? "TomTom" : "HERE", int(m_lastSpeed >= 4.0),
+          qPrintable(routingProvider()), int(m_lastSpeed >= 4.0),
           int((tomtom ? courseArg : hereCourse) >= 0), m_failedReroutes);
-    const QUrl url = tomtom ? HereUrls::tomtomRoute(m_settings->tomtomApiKey(), from, to, m_settings->lang(), 0, courseArg, vias)
+    const QUrl url = valhalla ? HereUrls::valhallaDriving(from, to, vias, m_settings->lang(), 0, hereCourse)
+            : tomtom ? HereUrls::tomtomRoute(m_settings->tomtomApiKey(), from, to, m_settings->lang(), 0, courseArg, vias)
             : HereUrls::route(m_settings->hereApiKey(), mode, from, to, m_settings->lang(), m_settings->units(),
                               0, hereCourse, vias,
                               mode == QStringLiteral("bicycle") && variant == QStringLiteral("short")
                                       ? QStringLiteral("short") : QString());
-    const bool avoiding = !tomtom && mode == QStringLiteral("car") && !m_avoidSegments.isEmpty();
+    const bool avoiding = !valhalla && !tomtom && mode == QStringLiteral("car") && !m_avoidSegments.isEmpty();
     const QString fixture = mode == QStringLiteral("bicycle") && !variant.isEmpty() && variant != QStringLiteral("fast")
             ? QStringLiteral("route_bicycle_") + variant
             : avoiding ? QStringLiteral("route_car_avoid") : QStringLiteral("route_") + mode;
-    auto reroutedCb = [this, gen, mode, variant, tomtom, lat, lng, tsMs](bool ok, const QJsonObject &json, const QString &) {
+    auto reroutedCb = [this, gen, mode, variant, tomtom, valhalla, lat, lng, tsMs](bool ok, const QJsonObject &json, const QString &) {
         if (gen != m_rerouteGeneration)
             return;
         QVariantList items = !ok ? QVariantList()
+                : valhalla ? ItineraryParser::parseValhallaDriving(json)
                 : tomtom ? ItineraryParser::parseTomtom(json) : ItineraryParser::parseRoutes(json, mode);
+        if (valhalla) {
+            // A reroute must retain all pending stops in order.
+            const auto pending = m_editingJourney ? m_proposedStops : m_stops;
+            QVariantList requested;
+            for (const auto &stop : pending) requested.append(stop);
+            if (!items.isEmpty() && !ItineraryParser::matchesVias(items.first().toMap(), requested))
+                items.clear();
+        }
         if (!items.isEmpty()) {
             QVariantMap first = items.first().toMap();
             first[QStringLiteral("variant")] = variant;
@@ -988,7 +1001,7 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
                 && items.first().toMap().value(QStringLiteral("coordinates")).toList().size() >= 2;
         if (!usable)
             qWarning("Navigation: %s reroute returned %s",
-                     tomtom ? "TomTom" : "HERE", ok ? "no usable route" : "request failure");
+                     qPrintable(routingProvider()), ok ? "no usable route" : "request failure");
         qInfo("Navigation: reroute response usable=%d, elapsed=%lld ms, vehicle movement=%.1f m",
               int(usable), static_cast<long long>(qMax(qint64(0), now()-tsMs)),
               double(NavGeo::metersBetween(lat,lng,m_lastLat,m_lastLng)));
@@ -1049,6 +1062,8 @@ void Navigator::maybeCheckTraffic(qint64 ts)
             || m_settings->trafficReroute() == QLatin1String("off")
             || m_mode != QLatin1String("car") || m_state != QLatin1String("guiding") || !m_stops.isEmpty())
         return;
+    // Valhalla has no comparable live traffic feed in this configuration.
+    if (routingProvider() == QLatin1String("Valhalla")) return;
     const bool tomtom = routingProvider() == QLatin1String("TomTom");
     if (tomtom ? m_settings->tomtomApiKey().isEmpty() : !m_settings->hasHereKey()) return;
     if (m_lastTrafficCheck < 0) { m_lastTrafficCheck = ts; return; }
@@ -1304,9 +1319,9 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
         if (m_mode == QLatin1String("car") && m_lastRerouteMs >= 0
                 && m_coords.size() >= 2) {
             const qreal deviation = matchPositionToRoute(m_lastLat, m_lastLng);
-            const bool here = routingProvider() == QLatin1String("HERE");
+            const bool rematch = routingProvider() != QLatin1String("TomTom");
             replacementMatches = deviation >= 0 && deviation <= offRouteThreshold(m_lastAccuracy);
-            if (here && replacementMatches && m_lastSpeed >= 4.0 &&
+            if (rematch && replacementMatches && m_lastSpeed >= 4.0 &&
                     m_lastAccuracy >= 0 && m_lastAccuracy <= 20 &&
                     m_lastHeading >= 0 && m_lastHeading < 360 &&
                     deviation > 5 && NavGeo::angleDiff(m_lastHeading,m_snappedHeading)>120)
@@ -1315,17 +1330,17 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
                 // A moving vehicle may have passed the new route's first
                 // junction while the request was in flight. Retry promptly
                 // from its next fresh fix, not the obsolete request origin.
-                const qint64 delay = here && m_lastSpeed >= 1.0 ? 3000 : 30000;
+                const qint64 delay = rematch && m_lastSpeed >= 1.0 ? 3000 : 30000;
                 m_retryAfterMs = now() + delay;
                 m_routeRetryPending = true;
-                if (here) {
+                if (rematch) {
                     m_offRoute = true;
                     m_offRouteSinceMs = now();
                 }
                 qInfo("Navigation: replacement route outside matching corridor, deviation %.1f m; retry delay %lld ms",
                       double(deviation), static_cast<long long>(delay));
             }
-            if (here && replacementMatches) {
+            if (rematch && replacementMatches) {
                 // Keep the matched progress at response time, not the
                 // request's origin. Never repeat a maneuver already passed.
                 m_snapped = true;
@@ -1337,7 +1352,7 @@ void Navigator::applyRerouteResult(bool ok, const QVariantList &items)
                 m_traveled = 0;
                 m_lastMatchPoint = 0;
             }
-            if (here) emit snappedChanged();
+            if (rematch) emit snappedChanged();
             else replacementMatches = true; // retain the existing TomTom announcement behavior
         }
         m_state = QStringLiteral("guiding");

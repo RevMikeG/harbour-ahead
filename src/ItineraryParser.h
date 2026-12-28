@@ -20,6 +20,8 @@ QVariantList parseTomtom(const QJsonObject &root);
 QVariantList parseRoutes(const QJsonObject &root, const QString &mode);
 // Valhalla (OpenStreetMap) /route response -> the same itinerary shape (one result).
 QVariantList parseValhalla(const QJsonObject &root, const QString &mode);
+// OSRM-format Valhalla driving routes, including explicitly recommended lanes.
+QVariantList parseValhallaDriving(const QJsonObject &root);
 QVariantList parseTransit(const QJsonObject &root);
 QVariantList parseTransitous(const QJsonObject &root);
 QVariantList parseTransitousStops(const QJsonObject &root);

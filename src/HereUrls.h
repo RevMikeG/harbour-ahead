@@ -39,6 +39,9 @@ QByteArray avoidSegmentsBody(const QStringList &segments);
 // Greenest-route alternative for cycling: the public Valhalla (OpenStreetMap)
 // server, which can prefer bike paths and quiet streets (HERE cannot).
 // vias are passed through without stopping. No key needed.
+// Local OSM Scout Server's Valhalla-compatible OSRM endpoint. No API key.
+QUrl valhallaDriving(LatLng from, LatLng to, const QVector<LatLng> &vias,
+                     const QString &lang, int alternatives = 0, int courseDegrees = -1);
 QUrl valhallaBicycle(LatLng from, LatLng to, const QVector<LatLng> &vias, const QString &lang, const QString &units);
 QUrl transit(const QString &key, LatLng from, LatLng to, const QString &lang,
              const QString &units, int alternatives);

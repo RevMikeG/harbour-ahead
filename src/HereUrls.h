@@ -41,7 +41,15 @@ QByteArray avoidSegmentsBody(const QStringList &segments);
 // vias are passed through without stopping. No key needed.
 // Local OSM Scout Server's Valhalla-compatible OSRM endpoint. No API key.
 QUrl valhallaDriving(LatLng from, LatLng to, const QVector<LatLng> &vias,
-                     const QString &lang, int alternatives = 0, int courseDegrees = -1);
+                     const QString &lang, int alternatives = 0, int courseDegrees = -1,
+                     const QStringList &avoidances = QStringList());
+inline QStringList normalizedValhallaAvoidances(const QStringList &avoidances)
+{
+    QStringList result;
+    for (const QString &option : QStringList{"highways", "tolls", "ferries", "unpaved"})
+        if (avoidances.contains(option)) result.append(option);
+    return result;
+}
 QUrl valhallaBicycle(LatLng from, LatLng to, const QVector<LatLng> &vias, const QString &lang, const QString &units);
 QUrl transit(const QString &key, LatLng from, LatLng to, const QString &lang,
              const QString &units, int alternatives);

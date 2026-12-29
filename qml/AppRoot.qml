@@ -34,6 +34,9 @@ Item {
     property var planningDetails: null
     property bool routeMapPreview: false
     property var routePreviewState: null
+    readonly property var routePreviewAlternatives: TripPlanner.selected.provider === "valhalla"
+        && TripPlanner.selectedMode === "car" ? (TripPlanner.results.car || []) : []
+    readonly property bool compareRoutesOnMap: routePreviewAlternatives.length > 1
     function closeRouteMapPreview(restore) {
         var saved = root.routePreviewState
         root.routePreviewState = null
@@ -56,8 +59,17 @@ Item {
         } else if (root.plannerPage) root.returnToMapPage()
         root.routeMapPreview=true
         mapView.setFollowMe(false,false)
-        mapView.showRoutes([it],0)
-        mapView.fitInRect(it.coordinates,0, M.topInset+88*M.dp,root.width,Math.max(80*M.dp,root.height-M.topInset-190*M.dp))
+        var coords = it.coordinates
+        if (root.compareRoutesOnMap) {
+            mapView.showRoutes(root.routePreviewAlternatives, TripPlanner.selectedIndex)
+            coords = []
+            for (var i=0; i<root.routePreviewAlternatives.length; ++i) {
+                var points = root.routePreviewAlternatives[i].coordinates
+                for (var j=0; j<points.length; ++j) coords.push(points[j])
+            }
+        } else mapView.showRoutes([it],0)
+        mapView.fitInRect(coords,0,M.topInset+88*M.dp,root.width,
+            Math.max(80*M.dp,root.height-M.topInset-(root.compareRoutesOnMap ? 265 : 190)*M.dp))
     }
 
     function meAsPlace() {
@@ -1055,7 +1067,14 @@ Item {
     Connections {
         target: TripPlanner
         onResultsChanged: { if (root.routeMapPreview) root.closeRouteMapPreview(true); root.updateRoutePreview() }
-        onSelectionChanged: { if (root.routeMapPreview) root.closeRouteMapPreview(true); root.updateRoutePreview() }
+        onSelectionChanged: {
+            if (root.routeMapPreview && root.compareRoutesOnMap) {
+                mapView.showRoutes(root.routePreviewAlternatives, TripPlanner.selectedIndex)
+                return
+            }
+            if (root.routeMapPreview) root.closeRouteMapPreview(true)
+            root.updateRoutePreview()
+        }
     }
 
     // Layer requests are independent: do not imply that the base map or
@@ -1166,9 +1185,42 @@ Item {
         z:35
         anchors.bottom:parent.bottom; anchors.left:parent.left; anchors.right:parent.right
         anchors.margins:M.spacingM
-        height:72*M.dp
+        height:(root.compareRoutesOnMap ? 145 : 72)*M.dp
+        Row {
+            visible: root.compareRoutesOnMap
+            anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
+            anchors.margins: M.spacingS
+            height: 65*M.dp
+            spacing: M.spacingS
+            Silica.Button {
+                width: 90*M.dp
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Previous")
+                enabled: TripPlanner.selectedIndex > 0
+                onClicked: TripPlanner.selectedIndex = TripPlanner.selectedIndex - 1
+            }
+            Silica.Label {
+                width: parent.width - 180*M.dp - 2*parent.spacing
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                font.pixelSize: Silica.Theme.fontSizeSmall
+                text: qsTr("Route %1 of %2").arg(TripPlanner.selectedIndex+1).arg(root.routePreviewAlternatives.length)
+                    + "\n" + Fmt.duration(TripPlanner.selected.duration || 0) + " · "
+                    + Fmt.distance(TripPlanner.selected.length || 0, AppSettings.units)
+            }
+            Silica.Button {
+                width: 90*M.dp
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Next")
+                enabled: TripPlanner.selectedIndex + 1 < root.routePreviewAlternatives.length
+                onClicked: TripPlanner.selectedIndex = TripPlanner.selectedIndex + 1
+            }
+        }
         PrimaryButton {
-            anchors.centerIn:parent
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: M.spacingS
             text:TripPlanner.selected.previewOnly ? qsTr("Preview only") : root.provisional(TripPlanner.from) || root.provisional(TripPlanner.to) ? qsTr("Waiting for GPS") : qsTr("Start navigation")
             enabled:!TripPlanner.selected.previewOnly && !root.provisional(TripPlanner.from) && !root.provisional(TripPlanner.to)
             iconName:"navigation"

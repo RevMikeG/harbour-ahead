@@ -1,6 +1,7 @@
 #include "NavGeo.h"
 
 #include <cmath>
+#include <algorithm>
 
 namespace {
 constexpr double kEarthRadius = 6371000.0;
@@ -71,6 +72,34 @@ NavGeo::Projection NavGeo::projectOntoSegment(double lat, double lng,
     const double dx = px - cx, dy = py - cy;
     result.perpDistance = std::sqrt(dx * dx + dy * dy);
     return result;
+}
+
+NavGeo::Projection NavGeo::projectOntoWindow(double lat, double lng,
+        double aLat, double aLng, double bLat, double bLng,
+        double start, double end, double lo, double hi)
+{
+    const double length = end - start;
+    if (length <= 0.0)
+        return projectOntoSegment(lat, lng, aLat, aLng, bLat, bLng);
+    const auto fraction = [&](double distance) {
+        return std::max(0.0, std::min(1.0, (distance - start) / length));
+    };
+    const double first = fraction(lo), last = fraction(hi);
+    auto p = projectOntoSegment(lat, lng,
+        aLat + (bLat - aLat) * first, aLng + (bLng - aLng) * first,
+        aLat + (bLat - aLat) * last, aLng + (bLng - aLng) * last);
+    p.t = first + (last - first) * p.t;
+    p.distanceFromStart = length * p.t;
+    return p;
+}
+
+double NavGeo::routeMatchScore(double perpendicular, double along, double progress,
+                              double courseDifference, bool reliableCourse)
+{
+    const double continuity = std::min(6.0, std::max(0.0, std::abs(along - progress) - 30.0) * 0.02);
+    const double course = reliableCourse
+        ? std::min(12.0, std::max(0.0, courseDifference - 45.0) * 0.16) : 0.0;
+    return perpendicular + continuity + course;
 }
 
 bool NavGeo::isDaylight(double lat, double lng, const QDateTime &time)

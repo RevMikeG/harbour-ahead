@@ -4,6 +4,7 @@
 #include <QJsonDocument>
 #include <QUrlQuery>
 #include "HereUrls.h"
+#include "NavGeo.h"
 #include "ItineraryParser.h"
 #include "LocalMapStyle.h"
 #include "LocalMapPoi.h"
@@ -463,6 +464,63 @@ private slots:
         QCOMPARE(locations.first().toObject().value("heading").toInt(-1), 90);
         QCOMPARE(locations.at(1).toObject().value("type").toString(), QString("break"));
         QVERIFY(!request.contains("api_key"));
+    }
+    void routePreferences()
+    {
+        const QStringList choices{"tolls","ferries","unpaved","highways","tolls","unknown"};
+        QCOMPARE(HereUrls::normalizedValhallaAvoidances(choices),
+                 (QStringList{"highways","tolls","ferries","unpaved"}));
+        auto json = [](const QUrl &url) {
+            return QJsonDocument::fromJson(QUrlQuery(url).queryItemValue("json", QUrl::FullyDecoded).toUtf8()).object();
+        };
+        const auto defaults = json(HereUrls::valhallaDriving({53,-2},{54,-1},{},"en-GB",2));
+        QVERIFY(!defaults.contains("costing_options"));
+        QCOMPARE(defaults.value("alternates").toInt(), 2);
+        const auto planned = json(HereUrls::valhallaDriving({53,-2},{54,-1},{},"en-GB",2,-1,choices));
+        const auto autoOptions = planned.value("costing_options").toObject().value("auto").toObject();
+        QCOMPARE(autoOptions.size(), 4);
+        QCOMPARE(autoOptions.value("use_highways").toDouble(-1), 0.0);
+        QCOMPARE(autoOptions.value("use_tolls").toDouble(-1), 0.0);
+        QCOMPARE(autoOptions.value("use_ferry").toDouble(-1), 0.0);
+        QVERIFY(autoOptions.value("exclude_unpaved").toBool());
+        const auto reroute = json(HereUrls::valhallaDriving({53,-2},{54,-1},{{53.5,-1.5}},"en-GB",0,90,choices));
+        QCOMPARE(reroute.value("costing_options"), planned.value("costing_options"));
+        QCOMPARE(reroute.value("alternates").toInt(-1), 0);
+        QCOMPARE(reroute.value("locations").toArray().size(), 3);
+        QCOMPARE(reroute.value("locations").toArray().first().toObject().value("heading").toInt(), 90);
+    }
+    void alternativeRoutes()
+    {
+        auto root = response(QJsonArray{leg(QJsonArray{step("depart", a, b), turn(), step("arrive", c, c)})});
+        auto routes = root.value("routes").toArray();
+        auto alternative = response(QJsonArray{leg(QJsonArray{step("depart", a, d),
+                    step("turn", d, c), step("arrive", c, c)})}).value("routes").toArray().first().toObject();
+        alternative["duration"] = 45;
+        routes.append(alternative);
+        routes.append(QJsonObject()); // malformed alternative does not hide good routes
+        root["routes"] = routes;
+        const auto result = ItineraryParser::parseValhallaDriving(root);
+        QCOMPARE(result.size(), 2);
+        QCOMPARE(result.at(1).toMap().value("duration").toInt(), 45);
+        QVERIFY(result.at(0).toMap().value("coordinates") != result.at(1).toMap().value("coordinates"));
+    }
+    void progressWindowAndCourse()
+    {
+        const double length = NavGeo::metersBetween(53,-2,53.02,-2);
+        // A long edge must not let a nearby but far-ahead fix jump the window.
+        auto p = NavGeo::projectOntoWindow(53.015,-2,53,-2,53.02,-2,0,length,0,600);
+        QVERIFY(qAbs(p.distanceFromStart-600) < 0.01);
+        QVERIFY(p.perpDistance > 1000);
+        // Once progress advances along that same edge, the next fix can match.
+        p = NavGeo::projectOntoWindow(53.015,-2,53,-2,53.02,-2,0,length,1200,1850);
+        QVERIFY(p.perpDistance < 0.1);
+        QVERIFY(p.distanceFromStart > 1600);
+        const double forward = NavGeo::routeMatchScore(7,100,100,0,true);
+        const double reverse = NavGeo::routeMatchScore(4,100,100,180,true);
+        QVERIFY(forward < reverse);
+        QVERIFY(NavGeo::routeMatchScore(4,100,100,180,false) < forward);
+        QVERIFY(NavGeo::routeMatchScore(5,120,100,0,false) <
+                NavGeo::routeMatchScore(5,500,100,0,false));
     }
     void lanes()
     {

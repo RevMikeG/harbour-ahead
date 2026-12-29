@@ -13,6 +13,7 @@ Silica.Page {
     signal mapRequested()
     signal dismissed()
     property bool preserveJourney: false
+    property bool showRoutingPreferences: false
     property real savedScroll: 0
     property alias scrollPosition: flick.contentY
     Component.onDestruction: if (!preserveJourney) dismissed()
@@ -34,6 +35,11 @@ Silica.Page {
         Silica.PullDownMenu {
             flickable: flick
             Silica.MenuItem { text: qsTr("Swap start and destination"); onClicked: TripPlanner.swap() }
+            Silica.MenuItem {
+                text: root.showRoutingPreferences ? qsTr("Hide routing preferences") : qsTr("Routing preferences")
+                visible: TripPlanner.selectedMode === "car" && AppSettings.drivingProvider === "valhalla"
+                onClicked: root.showRoutingPreferences = !root.showRoutingPreferences
+            }
             Silica.MenuItem { text: qsTr("Travel time"); visible: TripPlanner.selectedMode === "transit"; onClicked: root.transitTimeRequested() }
             Silica.MenuItem { text: qsTr("Transport preferences"); visible: TripPlanner.selectedMode === "transit"; onClicked: root.transitPreferencesRequested() }
         }
@@ -86,6 +92,33 @@ Silica.Page {
                 wrapMode: Text.Wrap; color: Silica.Theme.secondaryColor
                 visible: TripPlanner.from.locationSource === "cached" || TripPlanner.to.locationSource === "cached"
                 text: qsTr("Provisional route from saved location. Updating when GPS is ready.")
+            }
+            Column {
+                width: body.width
+                visible: root.showRoutingPreferences && TripPlanner.selectedMode === "car" && AppSettings.drivingProvider === "valhalla"
+                Silica.SectionHeader { text: qsTr("Offline routing preferences") }
+                Repeater {
+                    model: [
+                        {key: "highways", label: qsTr("Prefer fewer motorways and major roads")},
+                        {key: "tolls", label: qsTr("Avoid toll roads where possible")},
+                        {key: "ferries", label: qsTr("Avoid ferries where possible")},
+                        {key: "unpaved", label: qsTr("Avoid unpaved roads")}
+                    ]
+                    delegate: Silica.TextSwitch {
+                        width: body.width
+                        text: modelData.label
+                        checked: AppSettings.valhallaAvoidances.indexOf(modelData.key) >= 0
+                        onClicked: AppSettings.setValhallaAvoidance(modelData.key, checked)
+                    }
+                }
+                Silica.Label {
+                    x: Silica.Theme.horizontalPageMargin
+                    width: parent.width - 2*x
+                    color: Silica.Theme.secondaryColor
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Preferences depend on downloaded map data and may not be possible on every journey.")
+                }
             }
             Row {
                 id: modeRow

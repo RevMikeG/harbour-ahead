@@ -34,6 +34,15 @@ struct Projection {
 Projection projectOntoSegment(double lat, double lng,
                               double aLat, double aLng, double bLat, double bLng);
 
+// Restrict projection to the part of a segment within a route-progress window.
+Projection projectOntoWindow(double lat, double lng,
+                             double aLat, double aLng, double bLat, double bLng,
+                             double start, double end, double lo, double hi);
+// Ranking among nearby, geometrically plausible candidates. Never expands
+// the caller's snap corridor; course is advisory and only used when reliable.
+double routeMatchScore(double perpendicular, double along, double progress,
+                       double courseDifference, bool reliableCourse);
+
 }
 
 #endif

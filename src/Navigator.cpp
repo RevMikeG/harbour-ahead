@@ -713,7 +713,11 @@ qreal Navigator::matchPositionToRoute(double lat, double lng)
     // 600 m ahead of the last match, so a long route stays cheap to match
     // against and a stale match can't jump to a far-away, coincidentally
     // close bit of the route (e.g. a road the route crosses twice).
-    const qreal lastDist = m_cumDist.isEmpty() ? 0 : m_cumDist[qBound(0, m_lastMatchPoint, m_cumDist.size() - 1)];
+    const bool local = m_mode == QLatin1String("car") && routingProvider() == QLatin1String("Valhalla");
+    const qreal lastDist = local ? m_traveled : m_cumDist.isEmpty() ? 0 : m_cumDist[qBound(0, m_lastMatchPoint, m_cumDist.size() - 1)];
+    const bool courseReliable = local && m_lastSpeed >= 4.0 && m_lastAccuracy >= 0
+        && m_lastAccuracy <= 20 && m_lastHeading >= 0 && m_lastHeading < 360;
+    const qreal threshold = offRouteThreshold(m_lastAccuracy);
     const qreal winLo = qMax(qreal(0), lastDist - 50);
     const qreal winHi = lastDist + 600.0;
 
@@ -732,13 +736,28 @@ qreal Navigator::matchPositionToRoute(double lat, double lng)
         hiIdx = loIdx;
 
     qreal bestPerp = -1, bestDistAlong = m_traveled;
+    double bestScore = -1;
     double bestLat = lat, bestLng = lng;
     int bestSeg = m_lastMatchPoint;
     for (int i = loIdx; i <= hiIdx && i < m_coords.size() - 1; ++i) {
-        const auto proj = NavGeo::projectOntoSegment(lat, lng,
-                m_coords[i].first, m_coords[i].second, m_coords[i + 1].first, m_coords[i + 1].second);
+        const auto &a = m_coords[i], &b = m_coords[i+1];
+        const auto proj = local
+            ? NavGeo::projectOntoWindow(lat, lng, a.first, a.second, b.first, b.second,
+                                        m_cumDist[i], m_cumDist[i+1], winLo, winHi)
+            : NavGeo::projectOntoSegment(lat, lng, a.first, a.second, b.first, b.second);
         const qreal distAlong = m_cumDist[i] + proj.distanceFromStart;
-        if (bestPerp < 0 || proj.perpDistance < bestPerp) {
+        const bool hasBearing = m_cumDist[i+1] - m_cumDist[i] > 0.5;
+        const double angle = courseReliable && hasBearing
+            ? NavGeo::angleDiff(m_lastHeading, NavGeo::bearingDegrees(a.first, a.second,b.first,b.second)) : 0.0;
+        const double score = local && proj.perpDistance <= threshold
+            ? NavGeo::routeMatchScore(proj.perpDistance, distAlong, m_traveled, angle, courseReliable && hasBearing)
+            : proj.perpDistance;
+        // A preference must never select a point outside the corridor instead
+        // of an eligible point inside it.
+        const bool inside = proj.perpDistance <= threshold;
+        const bool bestInside = bestPerp >= 0 && bestPerp <= threshold;
+        if (bestPerp < 0 || (local && inside != bestInside ? inside : score < bestScore)) {
+            bestScore = score;
             bestPerp = proj.perpDistance;
             bestDistAlong = distAlong;
             bestLat = proj.lat;
@@ -967,7 +986,9 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
     qInfo("Navigation: %s reroute, moving=%d, heading constraint=%d, failures=%d",
           qPrintable(routingProvider()), int(m_lastSpeed >= 4.0),
           int((tomtom ? courseArg : hereCourse) >= 0), m_failedReroutes);
-    const QUrl url = valhalla ? HereUrls::valhallaDriving(from, to, vias, m_settings->lang(), 0, hereCourse)
+    // Keep the preferences of the route being driven, not new settings.
+    const auto avoidances = m_itinerary.value("valhallaAvoidances").toStringList();
+    const QUrl url = valhalla ? HereUrls::valhallaDriving(from, to, vias, m_settings->lang(), 0, hereCourse, avoidances)
             : tomtom ? HereUrls::tomtomRoute(m_settings->tomtomApiKey(), from, to, m_settings->lang(), 0, courseArg, vias)
             : HereUrls::route(m_settings->hereApiKey(), mode, from, to, m_settings->lang(), m_settings->units(),
                               0, hereCourse, vias,
@@ -977,7 +998,7 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
     const QString fixture = mode == QStringLiteral("bicycle") && !variant.isEmpty() && variant != QStringLiteral("fast")
             ? QStringLiteral("route_bicycle_") + variant
             : avoiding ? QStringLiteral("route_car_avoid") : QStringLiteral("route_") + mode;
-    auto reroutedCb = [this, gen, mode, variant, tomtom, valhalla, lat, lng, tsMs](bool ok, const QJsonObject &json, const QString &) {
+    auto reroutedCb = [this, gen, mode, variant, tomtom, valhalla, avoidances, to, lat, lng, tsMs](bool ok, const QJsonObject &json, const QString &) {
         if (gen != m_rerouteGeneration)
             return;
         QVariantList items = !ok ? QVariantList()
@@ -988,13 +1009,21 @@ void Navigator::maybeReroute(double lat, double lng, double headingDeg, qint64 t
             const auto pending = m_editingJourney ? m_proposedStops : m_stops;
             QVariantList requested;
             for (const auto &stop : pending) requested.append(stop);
-            if (!items.isEmpty() && !ItineraryParser::matchesVias(items.first().toMap(), requested))
-                items.clear();
+            if (!items.isEmpty()) {
+                const auto route = items.first().toMap();
+                const auto coords = route.value("coordinates").toList();
+                const auto end = coords.isEmpty() ? QGeoCoordinate() : coords.last().value<QGeoCoordinate>();
+                const QGeoCoordinate destination(to.lat, to.lng);
+                if (!ItineraryParser::matchesVias(route, requested) || !end.isValid()
+                        || !destination.isValid() || destination.distanceTo(end) > 150)
+                    items.clear();
+            }
         }
         if (!items.isEmpty()) {
             QVariantMap first = items.first().toMap();
             first[QStringLiteral("variant")] = variant;
             first[QStringLiteral("avoidSegments")] = m_avoidSegments;
+            if (valhalla) first["valhallaAvoidances"] = avoidances;
             items[0] = first;
         }
         const bool usable = ok && !items.isEmpty()

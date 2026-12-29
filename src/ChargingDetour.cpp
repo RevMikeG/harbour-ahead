@@ -55,7 +55,7 @@ void ChargingDetour::clear()
 
 void ChargingDetour::preview(const QVariantMap &from,const QVariantMap &destination,
     const QVariantList &stops,const QVariantMap &charger,const QString &provider,
-    const QStringList &avoidSegments)
+    const QStringList &avoidSegments, const QStringList &valhallaAvoidances)
 {
     clear();
     HereUrls::LatLng a,b,c;
@@ -77,7 +77,7 @@ void ChargingDetour::preview(const QVariantMap &from,const QVariantMap &destinat
     auto withCharger=vias; withCharger.append(c);
     auto proposed=stops; proposed.append(charger);
     const auto url=[&](const QVector<HereUrls::LatLng> &points) {
-        return valhalla ? HereUrls::valhallaDriving(a,b,points,m_settings->lang()) :
+        return valhalla ? HereUrls::valhallaDriving(a,b,points,m_settings->lang(),0,-1,valhallaAvoidances) :
             tomtom ? HereUrls::tomtomRoute(key,a,b,m_settings->lang(),0,-1,points) :
             HereUrls::route(key,QStringLiteral("car"),a,b,m_settings->lang(),m_settings->units(),0,-1,points);
     };

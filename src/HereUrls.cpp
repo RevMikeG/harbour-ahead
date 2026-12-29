@@ -136,7 +136,8 @@ QUrl HereUrls::route(const QString &key, const QString &mode, LatLng from, LatLn
 }
 
 QUrl HereUrls::valhallaDriving(LatLng from, LatLng to, const QVector<LatLng> &vias,
-                               const QString &lang, int alternatives, int courseDegrees)
+                               const QString &lang, int alternatives, int courseDegrees,
+                               const QStringList &avoidances)
 {
     auto location = [](LatLng p) {
         return QJsonObject{{"lat", p.lat}, {"lon", p.lng}, {"type", "break"}};
@@ -149,12 +150,19 @@ QUrl HereUrls::valhallaDriving(LatLng from, LatLng to, const QVector<LatLng> &vi
     locations.append(location(to));
     // OSRM output exposes Valhalla's actual turn lanes at intersections.
     // GeoJSON avoids precision ambiguity when assembling step geometry.
-    const QJsonObject request{
+    QJsonObject request{
         {"locations", locations}, {"costing", "auto"}, {"format", "osrm"},
         {"shape_format", "geojson"}, {"directions_type", "instructions"},
         {"language", lang}, {"units", "kilometers"},
         {"alternates", vias.isEmpty() ? qBound(0, alternatives, 2) : 0}
     };
+    QJsonObject options;
+    if (avoidances.contains("highways")) options["use_highways"] = 0.0;
+    if (avoidances.contains("tolls")) options["use_tolls"] = 0.0;
+    if (avoidances.contains("ferries")) options["use_ferry"] = 0.0;
+    if (avoidances.contains("unpaved")) options["exclude_unpaved"] = true;
+    if (!options.isEmpty())
+        request["costing_options"] = QJsonObject{{"auto", options}};
     QUrl url(QStringLiteral("http://127.0.0.1:8553/v2/route"));
     QUrlQuery query;
     query.addQueryItem(QStringLiteral("json"),

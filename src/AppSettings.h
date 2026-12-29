@@ -15,6 +15,7 @@ class AppSettings : public QObject
     Q_PROPERTY(QString tomtomApiKey READ tomtomApiKey WRITE setTomtomApiKey NOTIFY tomtomApiKeyChanged)
     Q_PROPERTY(QString transitProvider READ transitProvider WRITE setTransitProvider NOTIFY transitProviderChanged)
     Q_PROPERTY(QString drivingProvider READ drivingProvider WRITE setDrivingProvider NOTIFY drivingProviderChanged)
+    Q_PROPERTY(QStringList valhallaAvoidances READ valhallaAvoidances NOTIFY valhallaAvoidancesChanged)
     Q_PROPERTY(QString chargingApiKey READ chargingApiKey WRITE setChargingApiKey NOTIFY chargingChanged)
     Q_PROPERTY(bool transitStopLayer READ transitStopLayer WRITE setTransitStopLayer NOTIFY transitStopLayerChanged)
     Q_PROPERTY(bool chargingLayer READ chargingLayer WRITE setChargingLayer NOTIFY chargingChanged)
@@ -70,6 +71,8 @@ public:
     void setTransitProvider(const QString &provider);
     QString drivingProvider() const;
     void setDrivingProvider(const QString &provider);
+    QStringList valhallaAvoidances() const;
+    Q_INVOKABLE void setValhallaAvoidance(const QString &option, bool avoid);
     QString chargingApiKey() const;
     void setChargingApiKey(const QString &key);
     bool transitStopLayer() const;
@@ -169,6 +172,7 @@ signals:
     void tomtomApiKeyChanged();
     void transitProviderChanged();
     void drivingProviderChanged();
+    void valhallaAvoidancesChanged();
     void transitStopLayerChanged();
     void chargingChanged();
     void hereApiKeyChanged();

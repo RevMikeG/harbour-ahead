@@ -361,12 +361,39 @@ using a map-selected origin initially to avoid cold GPS acquisition:
 - Do not assume a successful connection means all regional tiles or
   routing graphs are present.
 
+## 1.3.0-12 — route comparison and offline rerouting
+
+Combined the planned -11 and -12 milestones. The car planner exposes
+routing preferences in its pulley menu for Valhalla only. Preferences are
+saved locally and sent as Valhalla auto costing options; road, toll and
+ferry avoidance is preferential, not a guarantee. Unpaved road avoidance
+also depends on map classification and endpoint accessibility. The chosen
+route retains its settings for offline reroutes and charging detour
+comparisons, including pending intermediate stops. No online fallback.
+The map preview shows available alternatives and lets the user change
+the selected route before starting guidance; via-point routing still
+requests a single route.
+
+Valhalla driving projects within a window based on actual route progress,
+including on very long segments, and ranks nearby candidates with bounded
+course/continuity penalties without widening the snap corridor. Rejected
+fixes still cannot advance navigation. A local replacement must retain
+pending stops and end within 150 m of the requested destination; journey
+editing also keeps its established tighter limit.
+
+SDK/device verification required: change each preference and compare
+alternatives; confirm the selected route starts correctly; turn off Wi-Fi
+and mobile data (keep GPS and downloaded Scout data active); safely test
+a missed turn, parallel roads, roundabouts, long segments, a lost/recovered
+GPS fix and a local server interruption. Verify reroute retains pending
+stops and preferences; verify charging detour, other providers, existing
+offline speed limits, and lane guidance.
+
 ## Remaining 1.3.0 development roadmap
 
 | Build | Scope |
 | --- | --- |
-| 1.3.0-11 | Alternative routes and routing preferences |
-| 1.3.0-12 | Offline rerouting and improved GPS map matching |
+| 1.3.0-12 | Combined alternatives, preferences, offline rerouting and GPS matching — device verification pending |
 | 1.3.0-13 | POIs along the planned route |
 | 1.3.0-14 | Map styling, road visibility and optional 3D buildings |
 | 1.3.0-15 | Complete offline driving tests and performance improvements |

@@ -48,6 +48,11 @@ TripPlanner::TripPlanner(AppSettings *settings, HereClient *client, QObject *par
         clear();
     });
     connect(m_settings, &AppSettings::drivingProviderChanged, this, [this]() { clear(); });
+    connect(m_settings, &AppSettings::valhallaAvoidancesChanged, this, [this]() {
+        if (m_settings->drivingProvider() != QLatin1String("valhalla")) return;
+        if (m_planning) plan();
+        else clear();
+    });
 }
 
 bool TripPlanner::setTransitTime(const QDateTime &time, bool arriveBy)
@@ -459,12 +464,18 @@ void TripPlanner::request(const QString &mode)
     if (mode == QLatin1String("car") && m_settings->drivingProvider() == QLatin1String("valhalla") && !m_client->fixtureMode()) {
         const int gen = m_generation;
         resetTolls();
+        const auto avoidances = m_settings->valhallaAvoidances();
         const auto url = HereUrls::valhallaDriving(navPoint(m_from), navPoint(m_to),
-                        navVias(m_vias), m_settings->lang(), 2);
+                        navVias(m_vias), m_settings->lang(), 2, -1, avoidances);
         m_pending.append(m_client->get(url, QStringLiteral("route_valhalla"),
-                [this, gen, mode](bool ok, const QJsonObject &json, const QString &err) {
+                [this, gen, mode, avoidances](bool ok, const QJsonObject &json, const QString &err) {
             if (gen != m_generation) return;
-            const auto items = ok ? ItineraryParser::parseValhallaDriving(json) : QVariantList();
+            auto items = ok ? ItineraryParser::parseValhallaDriving(json) : QVariantList();
+            for (auto &item : items) {
+                auto route = item.toMap();
+                route["valhallaAvoidances"] = avoidances;
+                item = route;
+            }
             finish(mode, ok && !items.isEmpty(), items,
                    ok && items.isEmpty() ? tr("Valhalla returned no usable driving route.") : err);
         }));

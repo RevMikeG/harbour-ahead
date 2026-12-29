@@ -1,4 +1,5 @@
 #include "AppSettings.h"
+#include "HereUrls.h"
 #include "NavGeo.h"
 #include "LocalPoiGroups.h"
 
@@ -270,6 +271,25 @@ void AppSettings::setDrivingProvider(const QString &provider)
     m_s.setValue(QStringLiteral("nav/drivingProvider"), provider);
     m_s.sync();
     emit drivingProviderChanged();
+}
+
+QStringList AppSettings::valhallaAvoidances() const
+{
+    return HereUrls::normalizedValhallaAvoidances(
+        m_s.value(QStringLiteral("nav/valhallaAvoidances")).toStringList());
+}
+
+void AppSettings::setValhallaAvoidance(const QString &option, bool avoid)
+{
+    const auto previous = valhallaAvoidances();
+    auto next = previous;
+    next.removeAll(option);
+    if (avoid) next.append(option);
+    next = HereUrls::normalizedValhallaAvoidances(next);
+    if (next == previous) return;
+    m_s.setValue(QStringLiteral("nav/valhallaAvoidances"), next);
+    m_s.sync();
+    emit valhallaAvoidancesChanged();
 }
 
 QString AppSettings::chargingApiKey() const { return m_s.value("charging/apiKey").toString().trimmed(); }

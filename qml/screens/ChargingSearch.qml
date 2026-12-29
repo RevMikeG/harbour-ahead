@@ -21,7 +21,9 @@ Silica.Page {
         ChargingDetour.preview(origin, activeJourney ? Navigator.destination : TripPlanner.to,
             activeJourney ? Navigator.stops : TripPlanner.vias, selected,
             activeJourney ? Navigator.routingProvider : (TripPlanner.selected.provider || AppSettings.drivingProvider),
-            activeJourney ? Navigator.drivingAvoidSegments() : (TripPlanner.selected.avoidSegments || []))
+            activeJourney ? Navigator.drivingAvoidSegments() : (TripPlanner.selected.avoidSegments || []),
+            activeJourney ? Navigator.drivingValhallaAvoidances() :
+                (TripPlanner.selected.valhallaAvoidances || AppSettings.valhallaAvoidances))
     }
     onSelectedChanged: ChargingDetour.clear()
     Connections {

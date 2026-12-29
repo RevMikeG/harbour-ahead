@@ -23,7 +23,7 @@ public:
     Q_INVOKABLE void clear();
     Q_INVOKABLE void preview(const QVariantMap &from,const QVariantMap &destination,
         const QVariantList &stops,const QVariantMap &charger,const QString &provider,
-        const QStringList &avoidSegments);
+        const QStringList &avoidSegments, const QStringList &valhallaAvoidances = QStringList());
 signals:
     void changed();
 private:

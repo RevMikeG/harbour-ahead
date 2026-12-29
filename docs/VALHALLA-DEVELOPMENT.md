@@ -248,3 +248,48 @@ EV and transit layers, and driving navigation remain unchanged. Regression
 tests cover the common classification and preservation of both POI layers'
 filters, unrelated layers and the local tile picker. Actual renderer
 evaluation, persistence and SDK builds still require verification.
+
+## 1.3.0-8 — experimental offline map manager
+
+Settings > Maps and appearance > Manage offline maps opens a native page
+for the OSM Scout Server catalogue. The documented HTTP API does not
+expose management; this optional integration uses the local session
+D-Bus manager interface used by the server's GUI in version 3.1.7.
+References (interface/behaviour only, no upstream source incorporated):
+https://github.com/rinigus/osmscout-server/blob/3.1.7/gui/src/mapmanager.h
+and https://github.com/rinigus/osmscout-server/blob/3.1.7/server/src/mapmanager.cpp.
+
+The page reads the manager's status and merges its available, subscribed,
+provided and reported-update lists by ID. It distinguishes regions the
+server reports available on device from subscribed but incomplete
+downloads. Dataset sizes are server estimates in MiB, not actual on-disk
+usage and not necessarily remaining download bytes. The catalogue can be
+filtered by name. Explicit Subscribe, Download subscribed maps, Check for
+map updates and Download reported updates actions use server-managed
+operations. No automatic downloads, direct file access, storage
+configuration, external commands or deletion are implemented. The
+server owns and may share these maps with other apps; unsubscription and
+physical deletion remain in its own Map Manager. Geographic coverage
+cannot be inferred from a region name or a successful style response.
+
+Calls are asynchronous, serialized and fail closed. The page reports an
+unavailable or incompatible interface rather than changing sandbox
+permissions or falling back to guessing local files. Progress and errors
+are reported by the server. Status polls only while this page is
+foregrounded and the server is reported busy with a download/deletion;
+manual refresh is always available. Existing local HTTP map, search and
+routing requests are unchanged. Do not disable Sailjail to make this
+work: app-to-app D-Bus may be restricted on the target device. Initial
+storage/data-profile setup is still performed in the server GUI.
+
+Device verification: open the page with the server running, verify
+installed and subscribed regions against its GUI, and check the
+catalogue filter, estimates, and update status. If the D-Bus interface is
+blocked, record the displayed error. Only if it connects, try subscribing
+to a small desired region and explicitly downloading it over Wi-Fi.
+Observe progress, leave/re-enter the page, and verify the region after
+completion. Stop the server and verify the failure state; recheck existing
+local/online maps, search and navigation. Removal and coverage validation
+are deferred. Parser regression tests exercise the distinct response
+shapes, overlapping IDs, updates and invalid data; SDK build and actual
+D-Bus access require device verification.

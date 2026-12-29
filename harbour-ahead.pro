@@ -5,11 +5,12 @@ TARGET = harbour-ahead
 CONFIG += sailfishapp c++14
 
 # One standard build; traffic access is configured at runtime.
-QT += network positioning multimedia concurrent
+QT += network positioning multimedia concurrent dbus
 
 VERSION = 1.3.0
 
 SOURCES += \
+    src/OfflineMapController.cpp \
     src/TrafficTileManager.cpp \
     src/TrafficIncidents.cpp \
     src/main.cpp \
@@ -33,6 +34,8 @@ SOURCES += \
     src/NavigationSpeech.cpp
 
 HEADERS += \
+    src/OfflineMapController.h \
+    src/OfflineMapCatalog.h \
     src/TrafficTileManager.h \
     src/TrafficIncidents.h \
     src/AppVersion.h \

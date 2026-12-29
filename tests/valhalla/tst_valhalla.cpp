@@ -8,6 +8,7 @@
 #include "LocalMapStyle.h"
 #include "LocalMapPoi.h"
 #include "LocalPlaceSearch.h"
+#include "OfflineMapCatalog.h"
 
 namespace {
 const QJsonArray a{-2.0, 53.0};
@@ -88,6 +89,39 @@ QByteArray poiTile(const QByteArray &layerName, int rank, int type = 1)
 class ValhallaTests : public QObject {
     Q_OBJECT
 private slots:
+    void offlineMapCatalogue()
+    {
+        const QString installed = R"({"countries":[{"id":"gb","name":"Europe / Great Britain"},{"id":"fr","name":"Europe / France"}],"current":0})";
+        const QString subscribed = R"({"type":"dir","name":"World","children":[{"type":"non-dir","id":"gb","name":"Europe / Great Britain","size":"1,400"},{"type":"non-dir","id":"de","name":"Europe / Germany","size":"2,000"}]})";
+        const QString provided = R"({"type":"dir","name":"World","children":[{"type":"dir","name":"Europe","children":[{"type":"non-dir","id":"gb","name":"Great Britain","size":"1,500"},{"type":"non-dir","id":"de","name":"Germany","size":"2,000"},{"type":"non-dir","id":"it","name":"Italy","size":"800"}]}]})";
+        const QString updates = R"([{"id":"gb","name":"Europe / Great Britain","size":"1,500"}])";
+        QVariantList rows;
+        QVERIFY(OfflineMapCatalog::merge(installed, subscribed, provided, updates, rows));
+        QCOMPARE(rows.size(), 4);
+        QMap<QString, QVariantMap> byId;
+        for (const auto &v : rows) byId.insert(v.toMap().value("id").toString(), v.toMap());
+        QVERIFY(byId.value("gb").value("installed").toBool());
+        QVERIFY(byId.value("gb").value("subscribed").toBool());
+        QVERIFY(byId.value("gb").value("update").toBool());
+        QCOMPARE(byId.value("gb").value("size").toString(), QString("1,400"));
+        QVERIFY(byId.value("fr").value("installed").toBool());
+        QVERIFY(!byId.value("fr").value("provided").toBool());
+        QVERIFY(byId.value("de").value("subscribed").toBool());
+        QVERIFY(!byId.value("de").value("installed").toBool());
+        QVERIFY(byId.value("it").value("provided").toBool());
+        QVERIFY(!byId.value("it").value("subscribed").toBool());
+        QCOMPARE(byId.value("it").value("name").toString(), QString("Europe / Italy"));
+        const auto before = rows;
+        QVERIFY(!OfflineMapCatalog::merge("{}", subscribed, provided, updates, rows));
+        QVERIFY(!OfflineMapCatalog::merge(installed, subscribed, "[]", updates, rows));
+        QVERIFY(!OfflineMapCatalog::merge(installed, subscribed, provided, "{}", rows));
+        QVERIFY(rows == before); // failed snapshot never replaces successful rows
+        QVERIFY(!OfflineMapCatalog::validId("../outside"));
+        QVERIFY(!OfflineMapCatalog::validId("/absolute"));
+        QVERIFY(!OfflineMapCatalog::validId(""));
+        QVERIFY(OfflineMapCatalog::validId("europe/great-britain"));
+    }
+
     void downloadedStyle()
     {
         const QByteArray input = "{"

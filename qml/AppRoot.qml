@@ -938,6 +938,10 @@ Item {
         if (item) {
             item.aboutRequested.connect(function() { root.openAbout() })
             item.signDataRequested.connect(function() { root.openSignPacks() })
+            item.offlineMapsRequested.connect(function() {
+                if (!root.navItem && !mapView.freeDriving)
+                    root.nativePageStack.push(Qt.resolvedUrl("screens/OfflineMapsScreen.qml"))
+            })
         }
     }
 

@@ -27,6 +27,7 @@
 
 #include "AppSettings.h"
 #include "AppTools.h"
+#include "OfflineMapController.h"
 #include "HereClient.h"
 #include "HereUrls.h"
 #include "Navigator.h"
@@ -184,6 +185,7 @@ int main(int argc, char *argv[])
     const qreal dp = shortSide / 360.0;
     AppTools tools(&settings, fixtures, devScreen, devDark, devLight, dp);
 
+    OfflineMapController offlineMaps;
     NavigationSpeech speech;
     QQmlContext *ctx = view->rootContext();
     ctx->setContextProperty(QStringLiteral("NavigationSpeech"), &speech);
@@ -198,6 +200,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("Navigator"), &navigator);
     ctx->setContextProperty(QStringLiteral("TrafficIncidents"), &incidents);
     ctx->setContextProperty(QStringLiteral("AppTools"), &tools);
+    ctx->setContextProperty(QStringLiteral("OfflineMaps"), &offlineMaps);
     ctx->setContextProperty(QStringLiteral("SignPacks"), &signPacks);
     ctx->setContextProperty(QStringLiteral("RoadAlerts"), &roadAlerts);
     ctx->setContextProperty(QStringLiteral("devGrabPath"), devGrab);

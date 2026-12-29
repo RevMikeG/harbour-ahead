@@ -8,6 +8,7 @@ Silica.Page {
     id: root
     signal signDataRequested()
     signal aboutRequested()
+    signal offlineMapsRequested()
     property string openSection: ""
     function toggleSection(key, section) {
         openSection = openSection === key ? "" : key
@@ -414,6 +415,11 @@ Silica.Page {
                         Silica.MenuItem { text: qsTr("Automatic"); onClicked: AppSettings.mapProvider = "auto" }
                         Silica.MenuItem { text: qsTr("Downloaded maps (local)"); onClicked: AppSettings.mapProvider = "local" }
                     }
+                }
+                Silica.Button {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTr("Manage offline maps")
+                    onClicked: root.offlineMapsRequested()
                 }
                 Silica.ComboBox {
                     width: parent.width

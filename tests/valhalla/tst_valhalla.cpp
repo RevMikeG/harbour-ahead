@@ -6,6 +6,7 @@
 #include "HereUrls.h"
 #include "ItineraryParser.h"
 #include "LocalMapStyle.h"
+#include "LocalPlaceSearch.h"
 
 namespace {
 const QJsonArray a{-2.0, 53.0};
@@ -102,6 +103,63 @@ private slots:
         QVERIFY(blank.value("sources").toObject().isEmpty());
         QVERIFY(!blank.contains("glyphs"));
         QVERIFY(!blank.contains("sprite"));
+    }
+
+    void localSearchUrls()
+    {
+        const QString query = QString::fromUtf8("Café + car & park %2B");
+        const auto url = LocalPlaceSearch::textUrl(query, 25, QGeoCoordinate(53.9, -2.0));
+        QCOMPARE(url.host(), QString("127.0.0.1"));
+        QCOMPARE(url.port(), 8553);
+        QCOMPARE(url.path(), QString("/v2/search"));
+        const QUrlQuery params(url);
+        QCOMPARE(params.queryItemValue("search", QUrl::FullyDecoded), query);
+        QCOMPARE(params.queryItemValue("limit"), QString("20"));
+        QVERIFY(url.toEncoded().contains("%2B"));
+        QVERIFY(params.hasQueryItem("lat"));
+        const QUrlQuery noBias(LocalPlaceSearch::textUrl("Skipton", 8, QGeoCoordinate()));
+        QVERIFY(!noBias.hasQueryItem("lat"));
+        QVERIFY(!noBias.hasQueryItem("lng"));
+        QVERIFY(LocalPlaceSearch::textUrl(QString(257, 'x'), 8, QGeoCoordinate()).isEmpty());
+        const auto guide = LocalPlaceSearch::nearbyUrl("amenity_fuel", QGeoCoordinate(53.9, -2.0));
+        QCOMPARE(guide.path(), QString("/v1/guide"));
+        QCOMPARE(QUrlQuery(guide).queryItemValue("radius"), QString("10000"));
+        QVERIFY(LocalPlaceSearch::nearbyUrl("amenity_fuel", QGeoCoordinate()).isEmpty());
+        QVERIFY(LocalPlaceSearch::nearbyUrl("https://example.invalid", QGeoCoordinate(53.9,-2)).isEmpty());
+    }
+
+    void localSearchResults()
+    {
+        const QJsonObject place{{"title", "Station"}, {"admin_region", "Station, Skipton"},
+            {"postal_code", "BD23"}, {"lat", 53.96}, {"lng", -2.02}, {"type", "amenity_station"}};
+        QJsonObject invalid = place;
+        invalid["lat"] = 91;
+        QJsonObject missing = place;
+        missing.remove("lng");
+        bool valid = false;
+        const auto result = LocalPlaceSearch::parse(
+            QJsonObject{{"result", QJsonArray{place, invalid, missing, place}}},
+            false, QGeoCoordinate(53.9,-2), &valid);
+        QVERIFY(valid);
+        QCOMPARE(result.size(), 1);
+        const QVariantMap item = result.first().toMap();
+        QCOMPARE(item.value("provider").toString(), QString("osmscout"));
+        QCOMPARE(item.value("address").toString(), QString("Skipton, BD23"));
+        QCOMPARE(item.value("lat"), item.value("navLat"));
+        QCOMPARE(item.value("lng"), item.value("navLng"));
+        QVERIFY(item.value("distance").toDouble() > 0);
+        const auto guide = LocalPlaceSearch::parse(
+            QJsonObject{{"results", QJsonArray{place}}}, true, QGeoCoordinate(), &valid);
+        QVERIFY(valid);
+        QCOMPARE(guide.first().toMap().value("distance").toDouble(), -1.0);
+        QVERIFY(LocalPlaceSearch::parse(QJsonObject{{"result", QJsonArray{}}}, false,
+                                        QGeoCoordinate(), &valid).isEmpty());
+        QVERIFY(valid);
+        QVERIFY(LocalPlaceSearch::parse(QJsonObject{{"result", QJsonArray{invalid, missing}}}, false,
+                                        QGeoCoordinate(), &valid).isEmpty());
+        QVERIFY(!valid);
+        QVERIFY(LocalPlaceSearch::parse(QJsonObject{}, false, QGeoCoordinate(), &valid).isEmpty());
+        QVERIFY(!valid);
     }
 
     void localRequest()

@@ -89,3 +89,49 @@ The existing Valhalla test executable now also checks local map URL
 construction, style normalization, label filtering, invalid styles and the
 blank fallback. The SDK and rendering tests still require the maintainer's
 build and device. No new map packages are redistributed by Ahead.
+
+## 1.3.0-3 — offline address and POI search
+
+In Settings > Routing and API keys, select Address and place search:
+- **Automatic (follow maps)** (default): local search with downloaded maps,
+  otherwise HERE, preserving the previous behaviour for online maps.
+- **Downloaded search (local)**: always use OSM Scout Server search.
+- **HERE (online)**: use the existing configured HERE key and country scopes.
+
+In OSM Scout Server enable the geocoding/search component (Geocoder-NLP where
+available) and download its search databases for the desired regions. These
+are separate from the vector tiles and Valhalla routing graphs. Open Ahead's
+normal Search page and type a town, street, postcode, address or named POI.
+Results depend on the coverage of the downloaded OpenStreetMap search data;
+addresses/postcodes are not guaranteed to be complete. Use the nearby
+category menu to search within 10 km of the last known map/GPS location,
+including fuel, static EV chargepoint locations, parking, restaurants, cafes,
+supermarkets and pharmacies. A saved GPS fix is needed for proximity search;
+free-text searches work without one. Separate online EV charging details,
+live availability and route detour services remain unchanged.
+
+The documented v2/search and v1/guide APIs are called on 127.0.0.1:8553 using
+a separate network manager with no proxy or redirects, bounded response
+sizes and timeouts. A failed local request does not fall back to HERE.
+Changing provider clears the previous query; no query is replayed online.
+The local provider covers all installed search regions; the online country
+selector is hidden in local mode. A result's coordinates are used for pin
+placement and Valhalla routing; no separate entrance is inferred. Named
+results participate in the existing saved places, recent destinations, map
+preview and route planner. Local reverse geocoding is not yet implemented:
+map taps use coordinate pins, and the HERE reverse-geocoded road-name
+fallback is suppressed in local mode (route-supplied street names remain).
+Other online services remain independent.
+
+Verification:
+- Search for a town, address, postcode and named POI with downloaded data.
+- Choose a nearby category with a known location and inspect distances.
+- Open a result, plan a Valhalla route, and save/reopen the destination.
+- Repeat in flight mode; test no matches and an unavailable server.
+- Switch to HERE explicitly and test country scopes and search results.
+- Check changing providers or editing a query cannot show stale results.
+
+New deterministic tests cover URL escaping, location bias, nearby categories,
+invalid and empty responses, coordinate validation and duplicate results.
+The Sailfish SDK/device build and actual search database behaviour require
+maintainer verification.

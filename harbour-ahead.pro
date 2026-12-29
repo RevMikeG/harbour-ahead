@@ -47,6 +47,7 @@ HEADERS += \
     src/TransitousClient.h \
     src/TripPlanner.h \
     src/SearchController.h \
+    src/LocalPlaceSearch.h \
     src/ChargingStations.h \
     src/ChargingDetour.h \
     src/NavGeo.h \

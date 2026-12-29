@@ -319,6 +319,18 @@ void AppSettings::setMapProvider(const QString &provider)
     m_s.sync();
     emit mapProviderChanged();
 }
+QString AppSettings::searchProvider() const
+{
+    return m_s.value(QStringLiteral("search/provider"), QStringLiteral("auto")).toString();
+}
+void AppSettings::setSearchProvider(const QString &provider)
+{
+    if (provider != "auto" && provider != "local" && provider != "here") return;
+    if (provider == searchProvider()) return;
+    m_s.setValue(QStringLiteral("search/provider"), provider);
+    m_s.sync();
+    emit searchProviderChanged();
+}
 QString AppSettings::mapLabels() const
 {
     return m_s.value(QStringLiteral("map/labels"), QStringLiteral("minimal")).toString();

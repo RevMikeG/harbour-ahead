@@ -137,6 +137,24 @@ Silica.Page {
                         Silica.MenuItem { text: qsTr("Valhalla (local)"); onClicked: AppSettings.drivingProvider = "valhalla" }
                     }
                 }
+                Silica.ComboBox {
+                    width: parent.width
+                    label: qsTr("Address and place search")
+                    currentIndex: AppSettings.searchProvider === "local" ? 1 : AppSettings.searchProvider === "here" ? 2 : 0
+                    menu: Silica.ContextMenu {
+                        Silica.MenuItem { text: qsTr("Automatic (follow maps)"); onClicked: AppSettings.searchProvider = "auto" }
+                        Silica.MenuItem { text: qsTr("Downloaded search (local)"); onClicked: AppSettings.searchProvider = "local" }
+                        Silica.MenuItem { text: qsTr("HERE (online)"); onClicked: AppSettings.searchProvider = "here" }
+                    }
+                }
+                Silica.Label {
+                    x: Silica.Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    color: Silica.Theme.secondaryColor
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Local search requires downloaded geocoding data in OSM Scout Server. Automatic uses local search with downloaded maps; otherwise it uses HERE. There is no online fallback in local mode.")
+                }
                 Silica.TextField {
                     id: tomtomKeyField
                     width: parent.width
@@ -166,7 +184,7 @@ Silica.Page {
                     color: Silica.Theme.secondaryColor
                     wrapMode: Text.WordWrap
                     visible: AppSettings.drivingProvider !== "valhalla"
-                    text: qsTr("TomTom supports driving routes and traffic. Lane guidance is experimental. HERE remains in use for search. Country-specific toll avoidance is not available with TomTom.")
+                    text: qsTr("TomTom supports driving routes and traffic. Lane guidance is experimental. Search uses the selected search provider. Country-specific toll avoidance is not available with TomTom.")
                 }
                 Silica.Label {
                     visible: AppSettings.drivingProvider === "valhalla"
@@ -175,7 +193,7 @@ Silica.Page {
                     font.pixelSize: Silica.Theme.fontSizeExtraSmall
                     color: Silica.Theme.secondaryColor
                     wrapMode: Text.WordWrap
-                    text: qsTr("Valhalla uses OSM Scout Server on this phone. Download routing data there first. Lane guidance depends on map data. Live traffic rerouting and country-specific toll avoidance are not available. Search and maps are unchanged.")
+                    text: qsTr("Valhalla uses OSM Scout Server on this phone. Download routing data there first. Lane guidance depends on map data. Live traffic rerouting and country-specific toll avoidance are not available. Maps and search have separate provider settings.")
                 }
             }
 
@@ -543,7 +561,7 @@ Silica.Page {
                 Silica.TextSwitch {
                     width: parent.width
                     text: qsTr("Current road name")
-                    description: qsTr("Show the road you are driving on. Uses HERE lookups when route data is unavailable.")
+                    description: qsTr("Show the road you are driving on. Online HERE search can look up road names when route data is unavailable.")
                     checked: AppSettings.currentRoadPanel
                     onClicked: AppSettings.currentRoadPanel = checked
                 }

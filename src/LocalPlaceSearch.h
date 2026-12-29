@@ -1,0 +1,94 @@
+#pragma once
+
+#include <QGeoCoordinate>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QSet>
+#include <QUrl>
+#include <QVariantList>
+
+// OSM Scout Server v2/search and v1/guide. No external endpoint or API key.
+// Use explicit percent encoding (including '+', '&' and Unicode).
+namespace LocalPlaceSearch {
+
+inline QUrl textUrl(const QString &query, int limit, const QGeoCoordinate &center)
+{
+    if (query.trimmed().isEmpty() || query.size() > 256)
+        return {};
+    QByteArray url("http://127.0.0.1:8553/v2/search?limit=");
+    url += QByteArray::number(qBound(1, limit, 20));
+    url += "&search=" + QUrl::toPercentEncoding(query.trimmed());
+    if (center.isValid()) {
+        url += "&lat=" + QByteArray::number(center.latitude(), 'f', 6);
+        url += "&lng=" + QByteArray::number(center.longitude(), 'f', 6);
+    }
+    return QUrl::fromEncoded(url);
+}
+
+inline bool supportedCategory(const QString &type)
+{
+    return type == "amenity_fuel" || type == "amenity_parking" ||
+           type == "amenity_cafe" || type == "amenity_restaurant" ||
+           type == "shop_supermarket" || type == "amenity_pharmacy" ||
+           type == "amenity_charging_station";
+}
+
+inline QUrl nearbyUrl(const QString &type, const QGeoCoordinate &center)
+{
+    if (!center.isValid() || !supportedCategory(type))
+        return {};
+    QByteArray url("http://127.0.0.1:8553/v1/guide?radius=10000&limit=20&poitype=");
+    url += QUrl::toPercentEncoding(type);
+    url += "&lat=" + QByteArray::number(center.latitude(), 'f', 6);
+    url += "&lng=" + QByteArray::number(center.longitude(), 'f', 6);
+    return QUrl::fromEncoded(url);
+}
+
+inline QVariantList parse(const QJsonObject &root, bool nearby,
+                          const QGeoCoordinate &center, bool *valid)
+{
+    *valid = false;
+    const QJsonValue value = root.value(nearby ? "results" : "result");
+    if (!value.isArray())
+        return {};
+    const QJsonArray rows = value.toArray();
+    QVariantList out;
+    QSet<QString> seen;
+    for (const QJsonValue &v : rows) {
+        if (!v.isObject()) continue;
+        const auto item = v.toObject();
+        const auto lat = item.value("lat"), lng = item.value("lng");
+        if (!lat.isDouble() || !lng.isDouble()) continue;
+        const QGeoCoordinate pos(lat.toDouble(), lng.toDouble());
+        if (!pos.isValid()) continue;
+        const QString title = item.value("title").toString().trimmed();
+        if (title.isEmpty() || title.size() > 512) continue;
+        QString address = item.value("admin_region").toString().trimmed().left(1024);
+        if (address.startsWith(title + ", "))
+            address = address.mid(title.size() + 2);
+        const QString postcode = item.value("postal_code").toString().trimmed().left(32);
+        if (!postcode.isEmpty() && !address.contains(postcode, Qt::CaseInsensitive))
+            address += (address.isEmpty() ? QString() : QStringLiteral(", ")) + postcode;
+        const QString type = item.value("type").toString().left(128);
+        const QString lower = type.toLower();
+        const QString kind = lower == "address" || lower == "building"
+                ? QStringLiteral("houseNumber")
+                : lower == "road" || lower.startsWith("highway_")
+                    ? QStringLiteral("street") : QStringLiteral("place");
+        const QString id = QStringLiteral("osmscout:%1:%2:%3").arg(pos.latitude(), 0, 'f', 6)
+                .arg(pos.longitude(), 0, 'f', 6).arg(title);
+        if (seen.contains(id)) continue;
+        seen.insert(id);
+        // OSM Scout does not supply a routable entrance coordinate here.
+        // Use the reported map point; let the routing engine snap it.
+        const double distance = center.isValid() ? center.distanceTo(pos) : -1;
+        out.append(QVariantMap{{"id", id}, {"provider", "osmscout"}, {"title", title},
+            {"address", address}, {"resultType", kind}, {"category", type},
+            {"lat", pos.latitude()}, {"lng", pos.longitude()},
+            {"navLat", pos.latitude()}, {"navLng", pos.longitude()}, {"distance", distance}});
+        if (out.size() == 20) break;
+    }
+    *valid = rows.isEmpty() || !out.isEmpty();
+    return out;
+}
+}

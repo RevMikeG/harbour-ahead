@@ -23,6 +23,7 @@ class AppSettings : public QObject
     Q_PROPERTY(QString hereApiKey READ hereApiKey WRITE setHereApiKey NOTIFY hereApiKeyChanged)
     Q_PROPERTY(bool hasHereKey READ hasHereKey NOTIFY hereApiKeyChanged)
     Q_PROPERTY(QString mapProvider READ mapProvider WRITE setMapProvider NOTIFY mapProviderChanged)
+    Q_PROPERTY(QString searchProvider READ searchProvider WRITE setSearchProvider NOTIFY searchProviderChanged)
     Q_PROPERTY(QString mapLabels READ mapLabels WRITE setMapLabels NOTIFY mapLabelsChanged)
     Q_PROPERTY(QString mapStyle READ mapStyle WRITE setMapStyle NOTIFY mapStyleChanged)
     Q_PROPERTY(bool privateTrafficEnabled READ privateTrafficEnabled WRITE setPrivateTrafficEnabled NOTIFY privateTrafficChanged)
@@ -83,6 +84,8 @@ public:
     bool hasHereKey() const { return !hereApiKey().isEmpty(); }
     QString mapProvider() const;
     void setMapProvider(const QString &provider);
+    QString searchProvider() const;
+    void setSearchProvider(const QString &provider);
     QString mapLabels() const;
     void setMapLabels(const QString &density);
     QString mapStyle() const;
@@ -166,6 +169,7 @@ signals:
     void chargingChanged();
     void hereApiKeyChanged();
     void mapProviderChanged();
+    void searchProviderChanged();
     void mapLabelsChanged();
     void mapStyleChanged();
     void privateTrafficChanged();

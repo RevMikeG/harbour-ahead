@@ -2,6 +2,7 @@
 #define SEARCHCONTROLLER_H
 
 #include <QNetworkReply>
+#include <QNetworkAccessManager>
 #include <QHash>
 #include <QByteArray>
 #include <QObject>
@@ -17,6 +18,7 @@ class HereClient;
 class SearchController : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(bool localSearch READ localSearch NOTIFY localSearchChanged)
     Q_PROPERTY(QString countryScope READ countryScope WRITE setCountryScope NOTIFY countryScopeChanged)
     Q_PROPERTY(QString detectedCountry READ detectedCountry NOTIFY countryScopeChanged)
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
@@ -38,7 +40,9 @@ public:
     bool busy() const { return m_busy; }
     QString error() const { return m_error; }
 
-    Q_INVOKABLE void setCenter(double lat, double lng) { m_lat = lat; m_lng = lng; }
+    bool localSearch() const;
+    Q_INVOKABLE void setCenter(double lat, double lng);
+    Q_INVOKABLE void searchNearby(const QString &type, const QString &label);
     Q_INVOKABLE void submit();
     Q_INVOKABLE void reverse(double lat, double lng);
     Q_INVOKABLE void reverseForSelection(double lat, double lng, int requestId);
@@ -48,6 +52,7 @@ public:
     Q_INVOKABLE void clearCurrentRoad();
 
 signals:
+    void localSearchChanged();
     void countryScopeChanged();
     void currentRoadChanged();
     void queryChanged();
@@ -59,6 +64,8 @@ signals:
 
 private:
     void run(bool discover);
+    void runLocal(bool discover);
+    void searchProviderChanged();
     void invalidateSearch();
     struct SearchCacheEntry {
         QVariantList results;
@@ -79,6 +86,9 @@ private:
     QVariantList m_results;
     bool m_busy = false;
     double m_lat = 52.52, m_lng = 13.405;
+    QGeoCoordinate m_localCenter;
+    QString m_nearbyType;
+    QNetworkAccessManager m_localNetwork;
     QTimer m_debounce;
     QPointer<QNetworkReply> m_reply;
     int m_generation = 0;

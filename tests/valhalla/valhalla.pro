@@ -12,6 +12,7 @@ SOURCES += tst_valhalla.cpp \
     ../../src/NavGeo.cpp
 HEADERS += ../../src/HereUrls.h \
     ../../src/LocalMapStyle.h \
+    ../../src/LocalPlaceSearch.h \
     ../../src/ItineraryParser.h \
     ../../src/FlexiblePolyline.h \
     ../../src/NavGeo.h

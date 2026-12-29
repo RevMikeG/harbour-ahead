@@ -3,7 +3,11 @@
 #include "HereClient.h"
 #include "HereUrls.h"
 #include "ItineraryParser.h"
+#include "LocalPlaceSearch.h"
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QNetworkProxy>
+#include <QNetworkRequest>
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QCryptographicHash>
@@ -15,6 +19,44 @@ SearchController::SearchController(AppSettings *settings, HereClient *client, QO
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(300);
     connect(&m_debounce, &QTimer::timeout, this, [this]() { run(false); });
+    m_localNetwork.setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
+    connect(m_settings, &AppSettings::searchProviderChanged, this, &SearchController::searchProviderChanged);
+    connect(m_settings, &AppSettings::mapProviderChanged, this, [this]() {
+        if (m_settings->searchProvider() == "auto") searchProviderChanged();
+    });
+}
+
+bool SearchController::localSearch() const
+{
+    return !m_client->fixtureMode() && (m_settings->searchProvider() == "local" ||
+            (m_settings->searchProvider() == "auto" && m_settings->mapProvider() == "local"));
+}
+
+void SearchController::setCenter(double lat, double lng)
+{
+    const QGeoCoordinate center(lat, lng);
+    if (!center.isValid()) return;
+    m_lat = lat;
+    m_lng = lng;
+    m_localCenter = center;
+}
+
+void SearchController::searchProviderChanged()
+{
+    m_debounce.stop();
+    invalidateSearch();
+    m_nearbyType.clear();
+    m_results.clear();
+    m_error.clear();
+    clearCurrentRoad();
+    // Do not replay an offline query against an online provider on a
+    // settings change. The next explicit search starts a fresh request.
+    if (!m_query.isEmpty()) {
+        m_query.clear();
+        emit queryChanged();
+    }
+    emit resultsChanged();
+    emit localSearchChanged();
 }
 
 void SearchController::invalidateSearch()
@@ -33,23 +75,28 @@ void SearchController::setCountryScope(const QString &value)
             && !QRegularExpression(QStringLiteral("^[A-Z]{3}$")).match(code).hasMatch()) return;
     if (code == m_countryScope) return;
     m_countryScope = code;
+    if (localSearch()) {
+        emit countryScopeChanged();
+        return;
+    }
     invalidateSearch();
     m_results.clear();
     m_error.clear();
     emit countryScopeChanged();
     emit resultsChanged();
-    if (m_query.trimmed().size() >= 3) m_debounce.start();
+    if (!localSearch() && m_query.trimmed().size() >= 3) m_debounce.start(300);
 }
 
 void SearchController::refreshSearchCountry()
 {
-    if (m_client->fixtureMode() || !m_settings->hasHereKey()) return;
+    if (m_client->fixtureMode()) return;
     const auto saved = m_settings->lastLocation();
     if (!saved.contains(QStringLiteral("lat")) || !saved.contains(QStringLiteral("lng"))) return;
     const QGeoCoordinate pos(saved.value(QStringLiteral("lat")).toDouble(),
                              saved.value(QStringLiteral("lng")).toDouble());
     if (!pos.isValid()) return;
     setCenter(pos.latitude(), pos.longitude());
+    if (localSearch() || !m_settings->hasHereKey()) return;
     if (m_countryPending) return;
     if (m_countryTimer.isValid() && m_countryTimer.elapsed() < 30000) return;
     if (m_countryRequested.isValid() && m_countryRequested.distanceTo(pos) < 1000
@@ -61,7 +108,7 @@ void SearchController::refreshSearchCountry()
                                          {pos.latitude(), pos.longitude()}, m_settings->lang());
     m_client->get(url, QStringLiteral("revgeocode"), [this](bool ok, const QJsonObject &json, const QString &) {
         m_countryPending = false;
-        if (!ok) return;
+        if (!ok || localSearch()) return;
         const auto items = json.value(QStringLiteral("items")).toArray();
         if (items.isEmpty()) return;
         const QString code = items.first().toObject().value(QStringLiteral("address")).toObject()
@@ -75,7 +122,7 @@ void SearchController::refreshSearchCountry()
         m_results.clear();
         m_error.clear();
         emit resultsChanged();
-        if (m_query.trimmed().size() >= 3) m_debounce.start();
+        if (m_query.trimmed().size() >= 3) m_debounce.start(300);
     });
 }
 
@@ -83,6 +130,7 @@ void SearchController::setQuery(const QString &q)
 {
     if (q == m_query) return;
     m_query = q;
+    m_nearbyType.clear();
     emit queryChanged();
     invalidateSearch();
     m_results.clear();
@@ -92,7 +140,7 @@ void SearchController::setQuery(const QString &q)
         m_debounce.stop();
         return;
     }
-    m_debounce.start();
+    m_debounce.start(localSearch() ? 650 : 300);
 }
 
 void SearchController::submit()
@@ -106,6 +154,10 @@ void SearchController::submit()
 
 void SearchController::run(bool discover)
 {
+    if (localSearch()) {
+        runLocal(discover);
+        return;
+    }
     if (!m_client->fixtureMode() && !m_settings->hasHereKey()) {
         m_results.clear();
         m_error = tr("Add your HERE API key in Settings to search.");
@@ -161,8 +213,89 @@ void SearchController::run(bool discover)
     });
 }
 
+void SearchController::searchNearby(const QString &type, const QString &label)
+{
+    if (!localSearch() || !LocalPlaceSearch::supportedCategory(type)) return;
+    m_debounce.stop();
+    invalidateSearch();
+    // Set the category before notifying the bound text field.
+    m_nearbyType = type;
+    m_query = label;
+    emit queryChanged();
+    m_results.clear();
+    m_error.clear();
+    emit resultsChanged();
+    refreshSearchCountry();
+    runLocal(true);
+}
+
+void SearchController::runLocal(bool discover)
+{
+    const int generation = m_generation;
+    const QGeoCoordinate center = m_localCenter;
+    const bool nearby = !m_nearbyType.isEmpty();
+    const QUrl url = nearby ? LocalPlaceSearch::nearbyUrl(m_nearbyType, center)
+                            : LocalPlaceSearch::textUrl(m_query, discover ? 20 : 8, center);
+    if (url.isEmpty()) {
+        m_results.clear();
+        m_error = nearby ? tr("A last known location is required to search nearby.")
+                         : tr("Enter a search term of up to 256 characters.");
+        emit resultsChanged();
+        return;
+    }
+    QNetworkRequest request(url);
+#if QT_VERSION >= QT_VERSION_CHECK(5, 9, 0)
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+#else
+    request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, false);
+#endif
+    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+    request.setRawHeader("Accept", "application/json");
+    QNetworkReply *reply = m_localNetwork.get(request);
+    m_reply = reply;
+    setBusy(true);
+    QTimer::singleShot(15000, reply, [reply]() { if (reply->isRunning()) reply->abort(); });
+    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64 total) {
+        if (received > 2*1024*1024 || total > 2*1024*1024) reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, generation, center, nearby]() {
+        reply->deleteLater();
+        if (generation != m_generation || !localSearch()) return;
+        m_reply.clear();
+        setBusy(false);
+        m_results.clear();
+        m_error.clear();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (reply->error() != QNetworkReply::NoError || status != 200) {
+            m_error = tr("Local search unavailable. Start OSM Scout Server and check downloaded search data.");
+        } else {
+            const QByteArray body = reply->readAll();
+            QJsonParseError error;
+            const auto json = body.size() <= 2*1024*1024 ? QJsonDocument::fromJson(body, &error) : QJsonDocument();
+            bool valid = false;
+            if (json.isObject() && error.error == QJsonParseError::NoError)
+                m_results = LocalPlaceSearch::parse(json.object(), nearby, center, &valid);
+            if (!valid) m_error = tr("Invalid response from local search.");
+            else if (m_results.isEmpty()) m_error = tr("No matches in downloaded search data.");
+        }
+        emit resultsChanged();
+    });
+}
+
 void SearchController::reverse(double lat, double lng)
 {
+    if (localSearch()) {
+        const QGeoCoordinate pos(lat, lng);
+        if (!pos.isValid()) {
+            emit reverseFinished(QVariantMap(), tr("Invalid map position."));
+            return;
+        }
+        // OSM Scout's search API is not reverse geocoding. Do not call HERE
+        // using a user's coordinates when local search is selected.
+        emit reverseFinished(QVariantMap{{"title", tr("Dropped pin")}, {"address", QString()},
+            {"lat", lat}, {"lng", lng}, {"navLat", lat}, {"navLng", lng}}, QString());
+        return;
+    }
     if (!m_client->fixtureMode() && !m_settings->hasHereKey()) {
         emit reverseFinished(QVariantMap(), tr("Add your HERE API key in Settings to look up places."));
         return;
@@ -170,6 +303,7 @@ void SearchController::reverse(double lat, double lng)
     const HereUrls::LatLng at{lat, lng};
     const QUrl url = HereUrls::revgeocode(m_settings->hereApiKey(), at, m_settings->lang());
     m_client->get(url, QStringLiteral("revgeocode"), [this, lat, lng](bool ok, const QJsonObject &json, const QString &err) {
+        if (localSearch()) return;
         if (!ok) {
             emit reverseFinished(QVariantMap(), err);
             return;
@@ -189,13 +323,17 @@ void SearchController::reverse(double lat, double lng)
 
 void SearchController::reverseForSelection(double lat, double lng, int requestId)
 {
+    if (localSearch()) {
+        emit selectionReverseFinished(QVariantMap(), requestId);
+        return;
+    }
     if (!m_client->fixtureMode() && !m_settings->hasHereKey()) {
         emit selectionReverseFinished(QVariantMap(), requestId);
         return;
     }
     const QUrl url = HereUrls::revgeocode(m_settings->hereApiKey(), {lat,lng}, m_settings->lang());
     m_client->get(url, QStringLiteral("revgeocode"), [this,requestId](bool ok, const QJsonObject &json, const QString &) {
-        const QVariantList places = ok ? ItineraryParser::parsePlaces(json) : QVariantList();
+        const QVariantList places = ok && !localSearch() ? ItineraryParser::parsePlaces(json) : QVariantList();
         emit selectionReverseFinished(places.isEmpty() ? QVariantMap() : places.first().toMap(),requestId);
     });
 }
@@ -232,7 +370,7 @@ void SearchController::clearCurrentRoad()
 void SearchController::updateCurrentRoad(double lat, double lng)
 {
     const QGeoCoordinate pos(lat, lng);
-    if (!pos.isValid() || (!m_client->fixtureMode() && !m_settings->hasHereKey())) {
+    if (localSearch() || !pos.isValid() || (!m_client->fixtureMode() && !m_settings->hasHereKey())) {
         clearCurrentRoad();
         return;
     }

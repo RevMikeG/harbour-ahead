@@ -156,6 +156,7 @@ Silica.Page {
                 width: list.width
                 Silica.ComboBox {
                     width: parent.width
+                    visible: !SearchController.localSearch
                     label: qsTr("Search country")
                     value: root.scopeLabel()
                     menu: Silica.ContextMenu {
@@ -176,6 +177,48 @@ Silica.Page {
                 Silica.Label {
                     x: Silica.Theme.horizontalPageMargin
                     width: parent.width - 2*x
+                    visible: SearchController.localSearch
+                    font.pixelSize: Silica.Theme.fontSizeSmall
+                    text: qsTr("Downloaded search · OpenStreetMap") + "\n" + qsTr("Nearby searches use your last known location.")
+                    color: Silica.Theme.secondaryColor
+                    wrapMode: Text.WordWrap
+                }
+                Silica.ComboBox {
+                    width: parent.width
+                    visible: SearchController.localSearch
+                    label: qsTr("Nearby places (10 km)")
+                    value: qsTr("Choose a category")
+                    menu: Silica.ContextMenu {
+                        Repeater {
+                            model: [
+                                {type: "amenity_fuel", name: qsTr("Petrol stations")},
+                                {type: "amenity_charging_station", name: qsTr("EV charging points")},
+                                {type: "amenity_parking", name: qsTr("Parking")},
+                                {type: "amenity_cafe", name: qsTr("Cafés")},
+                                {type: "amenity_restaurant", name: qsTr("Restaurants")},
+                                {type: "shop_supermarket", name: qsTr("Supermarkets")},
+                                {type: "amenity_pharmacy", name: qsTr("Pharmacies")}
+                            ]
+                            delegate: Silica.MenuItem {
+                                text: modelData.name
+                                onClicked: {
+                                    pill.focus = false
+                                    Qt.inputMethod.hide()
+                                    SearchController.searchNearby(modelData.type, modelData.name)
+                                }
+                            }
+                        }
+                    }
+                }
+                Silica.BusyIndicator {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    size: Silica.BusyIndicatorSize.Small
+                    running: SearchController.busy
+                    visible: running
+                }
+                Silica.Label {
+                    x: Silica.Theme.horizontalPageMargin
+                    width: parent.width - 2*x
                     visible: SearchController.query.length > 0 && SearchController.error.length > 0
                     height: visible ? implicitHeight : 0
                     text: SearchController.error
@@ -188,6 +231,7 @@ Silica.Page {
                          && SearchController.results.length === 0
                          && SearchController.error.length === 0
                          && !SearchController.busy
+                         && !SearchController.localSearch
                          && SearchController.countryScope !== "all"
                     height: visible ? implicitHeight : 0
                     text: qsTr("Search worldwide")

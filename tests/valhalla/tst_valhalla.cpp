@@ -146,6 +146,66 @@ private slots:
         QVERIFY(!blank.contains("sprite"));
     }
 
+    void localPoiCategoryFilters()
+    {
+        using namespace LocalPoiGroups;
+        QCOMPARE(group("fuel", "charging_station"), QString("charging"));
+        QCOMPARE(group("fuel", ""), QString("fuel"));
+        QCOMPARE(group("shop", "pharmacy"), QString("health"));
+        QCOMPARE(group("shop", "convenience"), QString("groceries"));
+        QCOMPARE(group("grocery", "supermarket"), QString("groceries"));
+        QCOMPARE(group("cafe", ""), QString("food"));
+        QCOMPARE(group("bus", "bus_stop"), QString("transport"));
+        QCOMPARE(group("place_of_worship", "christian"), QString("worship"));
+        QCOMPARE(group("unknown", ""), QString("other"));
+        QCOMPARE(group("", ""), QString("other"));
+        QCOMPARE(canonical(QStringList{"other", "fuel", "fuel", "invalid"}),
+                 (QStringList{"fuel", "other"}));
+        QVERIFY(filter(QStringList{"invalid"}).isEmpty());
+
+        // Both real OSM Scout palettes have a low-zoom POI layer without
+        // a filter and a high-zoom layer with a rank expression.
+        const QJsonArray rank{"any", QJsonArray{">", QJsonArray{"zoom"}, 18},
+            QJsonArray{"<=", QJsonArray{"number", QJsonArray{"get", "rank"}, 100},
+                       QJsonArray{"^", 4, QJsonArray{"-", QJsonArray{"zoom"}, 14}}}};
+        const QJsonObject low{{"id", "poi-low-zoom"}, {"type", "symbol"},
+            {"source", "osmscout"}, {"source-layer", "poi"}};
+        QJsonObject high = low;
+        high["id"] = "poi";
+        high["filter"] = rank;
+        const QJsonObject road{{"id", "road"}, {"type", "line"},
+            {"source", "osmscout"}, {"source-layer", "transportation"}};
+        const QByteArray input = QJsonDocument(QJsonObject{{"version", 8},
+            {"sources", QJsonObject{{"osmscout", QJsonObject{{"type", "vector"}}}}},
+            {"layers", QJsonArray{low, high, road}}}).toJson();
+        for (bool night : {false, true}) {
+            auto layers = [&](const QString &density, const QStringList &disabled) {
+                return QJsonDocument::fromJson(
+                    LocalMapStyle::normalize(input, night, density, disabled).toUtf8())
+                    .object().value("layers").toArray();
+            };
+            const auto all = layers("normal", {});
+            QCOMPARE(all.size(), 3);
+            QVERIFY(!all.at(0).toObject().contains("filter"));
+            QVERIFY(all.at(1).toObject().value("filter").toArray() == rank);
+            const auto hidden = layers("normal", {"food", "fuel"});
+            QCOMPARE(hidden.size(), 3);
+            const auto category = filter(QStringList{"food", "fuel"});
+            QVERIFY(hidden.at(0).toObject().value("filter").toArray() == category);
+            QVERIFY(hidden.at(1).toObject().value("filter").toArray() ==
+                    (QJsonArray{"all", rank, category}));
+            QVERIFY(hidden.at(2).toObject() == road);
+            const auto hideAll = layers("normal", ids());
+            const auto minimal = layers("minimal", {"food"});
+            for (int i = 0; i < 2; ++i) {
+                QCOMPARE(hideAll.at(i).toObject().value("layout").toObject()
+                         .value("visibility").toString(), QString("none"));
+                QCOMPARE(minimal.at(i).toObject().value("layout").toObject()
+                         .value("visibility").toString(), QString("none"));
+            }
+        }
+    }
+
     void localSearchUrls()
     {
         const QString query = QString::fromUtf8("Café + car & park %2B");
@@ -278,6 +338,13 @@ private slots:
         QVERIFY(place.value("mapPoi").toBool());
         QVERIFY(place.value("tapDistance").toDouble() < 0.01);
         QCOMPARE(LocalMapPoi::candidates(hits + hits).size(), 1);
+        QVERIFY(LocalMapPoi::parse(poiTile("poi", 1), tile, center, 10, 16,
+                                   &decoded, QStringList{"food"}).isEmpty());
+        QVERIFY(decoded);
+        QCOMPARE(LocalMapPoi::parse(poiTile("poi", 1), tile, center, 10, 16,
+                                    &decoded, QStringList{"fuel"}).size(), 1);
+        QVERIFY(LocalMapPoi::parse(poiTile("poi", 1), tile, center, 10, 16,
+                                   &decoded, LocalPoiGroups::ids()).isEmpty());
         QVERIFY(LocalMapPoi::parse(poiTile("roads", 1), tile, center, 10, 16).isEmpty());
         QVERIFY(LocalMapPoi::parse(poiTile("poi", 100), tile, center, 10, 16).isEmpty());
         QCOMPARE(LocalMapPoi::parse(poiTile("poi", 100), tile, center, 10, 19).size(), 1);

@@ -279,6 +279,7 @@ public:
         ++m_styleGeneration; // invalidate any in-flight online style response
         const int generation = ++m_localMapGeneration;
         const QString density = m_settings->mapLabels();
+        const QStringList disabled = m_settings->disabledMapPoiGroups();
         QNetworkRequest request(LocalMapStyle::styleUrl(night));
 #if QT_VERSION >= QT_VERSION_CHECK(5, 9, 0)
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
@@ -292,13 +293,13 @@ public:
                 reply->abort();
         });
         QTimer::singleShot(8000, reply, [reply]() { if (reply->isRunning()) reply->abort(); });
-        connect(reply, &QNetworkReply::finished, this, [this, reply, generation, night, density]() {
+        connect(reply, &QNetworkReply::finished, this, [this, reply, generation, night, density, disabled]() {
             reply->deleteLater();
             if (generation != m_localMapGeneration || m_settings->mapProvider() != "local")
                 return;
             const bool ok = reply->error() == QNetworkReply::NoError &&
                     reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200;
-            emit localMapStyleReady(ok ? LocalMapStyle::normalize(reply->readAll(), night, density) : QString());
+            emit localMapStyleReady(ok ? LocalMapStyle::normalize(reply->readAll(), night, density, disabled) : QString());
         });
     }
 

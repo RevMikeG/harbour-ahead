@@ -25,6 +25,7 @@ class AppSettings : public QObject
     Q_PROPERTY(QString mapProvider READ mapProvider WRITE setMapProvider NOTIFY mapProviderChanged)
     Q_PROPERTY(QString searchProvider READ searchProvider WRITE setSearchProvider NOTIFY searchProviderChanged)
     Q_PROPERTY(QString mapLabels READ mapLabels WRITE setMapLabels NOTIFY mapLabelsChanged)
+    Q_PROPERTY(QStringList disabledMapPoiGroups READ disabledMapPoiGroups NOTIFY disabledMapPoiGroupsChanged)
     Q_PROPERTY(QString mapStyle READ mapStyle WRITE setMapStyle NOTIFY mapStyleChanged)
     Q_PROPERTY(bool privateTrafficEnabled READ privateTrafficEnabled WRITE setPrivateTrafficEnabled NOTIFY privateTrafficChanged)
     Q_PROPERTY(QString privateTrafficUrl READ privateTrafficUrl NOTIFY privateTrafficChanged)
@@ -88,6 +89,9 @@ public:
     void setSearchProvider(const QString &provider);
     QString mapLabels() const;
     void setMapLabels(const QString &density);
+    QStringList disabledMapPoiGroups() const;
+    Q_INVOKABLE void setMapPoiGroupEnabled(const QString &group, bool enabled);
+    Q_INVOKABLE void setAllMapPoiGroupsEnabled(bool enabled);
     QString mapStyle() const;
     void setMapStyle(const QString &s);
     bool privateTrafficEnabled() const;
@@ -171,6 +175,7 @@ signals:
     void mapProviderChanged();
     void searchProviderChanged();
     void mapLabelsChanged();
+    void disabledMapPoiGroupsChanged();
     void mapStyleChanged();
     void privateTrafficChanged();
     void openIncidentsOnlyChanged();

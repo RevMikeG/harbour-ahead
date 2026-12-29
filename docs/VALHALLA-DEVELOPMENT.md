@@ -220,3 +220,31 @@ transit, charging and navigation gestures. Synthetic regression tests
 cover MVT point decoding, ranks, unrelated layers, malformed messages,
 tile boundaries, deduplication and strict geocoder association. SDK
 compilation and actual renderer/tile responses require device verification.
+
+## 1.3.0-7 — downloaded-map POI category filters
+
+The Layers screen (Map appearance) now offers saved switches for petrol,
+downloaded-map EV charging, parking, food and drink, groceries, other shops,
+healthcare, transport, accommodation, attractions, worship and other POIs.
+Show all and Hide all update all categories together. New installations
+and upgrades start with all categories enabled; the existing minimal
+label density still hides all POIs. These preferences apply to downloaded
+maps only, not offline/online search, Open Charge Map or live transit
+overlays. The settings remain available in minimal mode for later use.
+
+A common OpenMapTiles classifier drives both the symbol-layer style filter
+and the local MVT tap picker. It considers class and subclass (EV charging
+takes precedence over fuel), retains the supplied rank filter and leaves
+road/non-POI layers untouched. Requests in flight when filters change are
+cancelled. Unrecognised types belong to Other; classification depends on
+the tags supplied by the downloaded dataset. The existing tap-proximity
+and symbol-collision limitation still applies.
+
+Device verification: use the downloaded map in normal/detailed label mode,
+switch categories individually and check visible icons, tap hidden and
+visible POIs, switch day/night, restart Ahead, and test Show all/Hide all.
+Confirm minimal labels and online maps, address/POI search, existing live
+EV and transit layers, and driving navigation remain unchanged. Regression
+tests cover the common classification and preservation of both POI layers'
+filters, unrelated layers and the local tile picker. Actual renderer
+evaluation, persistence and SDK builds still require verification.

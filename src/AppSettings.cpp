@@ -1,5 +1,6 @@
 #include "AppSettings.h"
 #include "NavGeo.h"
+#include "LocalPoiGroups.h"
 
 #include <QLocale>
 #include <QFile>
@@ -342,6 +343,32 @@ void AppSettings::setMapLabels(const QString &density)
     m_s.setValue(QStringLiteral("map/labels"), density);
     m_s.sync();
     emit mapLabelsChanged();
+}
+
+QStringList AppSettings::disabledMapPoiGroups() const
+{
+    return LocalPoiGroups::canonical(m_s.value(QStringLiteral("map/disabledPoiGroups")).toStringList());
+}
+
+void AppSettings::setMapPoiGroupEnabled(const QString &group, bool enabled)
+{
+    if (!LocalPoiGroups::ids().contains(group)) return;
+    auto disabled = disabledMapPoiGroups();
+    if (enabled == !disabled.contains(group)) return;
+    if (enabled) disabled.removeAll(group);
+    else disabled.append(group);
+    m_s.setValue(QStringLiteral("map/disabledPoiGroups"), LocalPoiGroups::canonical(disabled));
+    m_s.sync();
+    emit disabledMapPoiGroupsChanged();
+}
+
+void AppSettings::setAllMapPoiGroupsEnabled(bool enabled)
+{
+    const QStringList disabled = enabled ? QStringList() : LocalPoiGroups::ids();
+    if (disabled == disabledMapPoiGroups()) return;
+    m_s.setValue(QStringLiteral("map/disabledPoiGroups"), disabled);
+    m_s.sync();
+    emit disabledMapPoiGroupsChanged();
 }
 
 QString AppSettings::mapStyle() const { return m_s.value(QStringLiteral("map/style"), QStringLiteral("explore")).toString(); }

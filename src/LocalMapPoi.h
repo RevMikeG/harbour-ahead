@@ -14,6 +14,7 @@
 #include <cstring>
 #include <algorithm>
 #include <cmath>
+#include "LocalPoiGroups.h"
 
 // Minimal, bounded reader for point features in the OpenMapTiles "poi" layer.
 // No external lookup, no interpretation of unrelated layers or polygon geometry.
@@ -162,7 +163,8 @@ inline QVector<Point> points(const QByteArray &bytes, int extent) {
 }
 
 inline QVariantList layer(const QByteArray &bytes, const Tile &tile,
-                          const QGeoCoordinate &center, double radius, double zoom) {
+                          const QGeoCoordinate &center, double radius, double zoom,
+                          const QStringList &disabled) {
     Reader r(bytes);
     Field f;
     QByteArray name;
@@ -205,6 +207,8 @@ inline QVariantList layer(const QByteArray &bytes, const Tile &tile,
             properties.insert(keys.at(int(k)), values.at(int(v)));
         }
         if (!valid) continue;
+        if (!disabled.isEmpty() && disabled.contains(LocalPoiGroups::group(properties.value("class").toString(),
+                                                    properties.value("subclass").toString()))) continue;
         // Match the normalized local styles' POI rank filter at zoom >= 14.
         bool numeric = false;
         const double rank = properties.value("rank").toDouble(&numeric);
@@ -234,7 +238,8 @@ inline QVariantList layer(const QByteArray &bytes, const Tile &tile,
 }
 
 inline QVariantList parse(const QByteArray &bytes, const Tile &tile, const QGeoCoordinate &center,
-                          double radius, double zoom, bool *decoded = nullptr) {
+                          double radius, double zoom, bool *decoded = nullptr,
+                          const QStringList &disabled = QStringList()) {
     if (decoded) *decoded = false;
     if (bytes.isEmpty() || bytes.size() > MaxTileBytes || !center.isValid()) return {};
     Reader r(bytes);
@@ -242,7 +247,7 @@ inline QVariantList parse(const QByteArray &bytes, const Tile &tile, const QGeoC
     QVariantList result;
     while (!r.done()) {
         if (!r.field(f)) return {};
-        if (f.number == 3 && f.wire == 2) result.append(layer(f.bytes, tile, center, radius, zoom));
+        if (f.number == 3 && f.wire == 2) result.append(layer(f.bytes, tile, center, radius, zoom, disabled));
         if (result.size() > 256) return {};
     }
     if (decoded) *decoded = true;

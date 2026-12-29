@@ -23,6 +23,7 @@ SearchController::SearchController(AppSettings *settings, HereClient *client, QO
     connect(&m_debounce, &QTimer::timeout, this, [this]() { run(false); });
     m_localNetwork.setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
     connect(m_settings, &AppSettings::searchProviderChanged, this, &SearchController::searchProviderChanged);
+    connect(m_settings, &AppSettings::disabledMapPoiGroupsChanged, this, &SearchController::cancelMapPois);
     connect(m_settings, &AppSettings::mapProviderChanged, this, [this]() {
         cancelMapPois();
         if (m_settings->searchProvider() == "auto") searchProviderChanged();
@@ -304,6 +305,8 @@ void SearchController::requestMapPois(double lat, double lng, double zoom,
     if (m_client->fixtureMode() || m_settings->mapProvider() != "local" ||
             !center.isValid() || !std::isfinite(zoom) || zoom < 15 || zoom > 22 ||
             m_settings->mapLabels() == "minimal") return;
+    const QStringList disabled = m_settings->disabledMapPoiGroups();
+    if (disabled == LocalPoiGroups::ids()) return;
     // Use the renderer's Qt-pixel scale. A bounded hit radius avoids
     // searching an arbitrary large area on a zoomed-out map.
     const double fallback = 40075016.686 * std::cos(lat * LocalMapPoi::Pi / 180.0)
@@ -345,7 +348,7 @@ void SearchController::requestMapPois(double lat, double lng, double zoom,
         connect(reply, &QNetworkReply::readyRead, reply, consume);
         QTimer::singleShot(4000, reply, [reply]() { if (reply->isRunning()) reply->abort(); });
         connect(reply, &QNetworkReply::finished, this,
-                [this, reply, body, consume, batch, tile, center, radius, zoom, requestId, generation]() {
+                [this, reply, body, consume, batch, tile, center, radius, zoom, requestId, generation, disabled]() {
             reply->deleteLater();
             if (generation != m_mapPoiGeneration) return;
             m_mapPoiReplies.removeAll(QPointer<QNetworkReply>(reply));
@@ -354,7 +357,7 @@ void SearchController::requestMapPois(double lat, double lng, double zoom,
             if (reply->error() == QNetworkReply::NoError && status == 200 &&
                     body->size() <= LocalMapPoi::MaxTileBytes) {
                 bool decoded = false;
-                batch->places.append(LocalMapPoi::parse(*body, tile, center, radius, zoom, &decoded));
+                batch->places.append(LocalMapPoi::parse(*body, tile, center, radius, zoom, &decoded, disabled));
                 if (!decoded) batch->failed = true;
             } else {
                 batch->failed = true;

@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QString>
 #include <QUrl>
+#include "LocalPoiGroups.h"
 
 // OSM Scout Server supplies OpenMapTiles-compatible styles and data.
 // Keep the resource addresses fixed to loopback, regardless of the server's
@@ -17,7 +18,8 @@ inline QUrl styleUrl(bool night)
                       : QStringLiteral("http://127.0.0.1:8553/v1/mbgl/style?style=osmbright"));
 }
 
-inline QString normalize(const QByteArray &body, bool night, const QString &density)
+inline QString normalize(const QByteArray &body, bool night, const QString &density,
+                         const QStringList &disabled = QStringList())
 {
     if (body.size() > 2 * 1024 * 1024)
         return {};
@@ -33,6 +35,8 @@ inline QString normalize(const QByteArray &body, bool night, const QString &dens
     QJsonArray layers = input.value("layers").toArray();
     if (layers.isEmpty() || layers.size() > 512)
         return {};
+    const auto categoryFilter = LocalPoiGroups::filter(disabled);
+    const bool hideAllPois = LocalPoiGroups::canonical(disabled) == LocalPoiGroups::ids();
     for (int i = 0; i < layers.size(); ++i) {
         if (!layers.at(i).isObject())
             return {};
@@ -50,6 +54,13 @@ inline QString normalize(const QByteArray &body, bool night, const QString &dens
                 (sourceLayer == "poi" || sourceLayer == "housenumber"))
             layout["visibility"] = QStringLiteral("none");
         if (type == "symbol" && sourceLayer == "poi") {
+            if (hideAllPois)
+                layout["visibility"] = QStringLiteral("none");
+            else if (!categoryFilter.isEmpty()) {
+                const auto existing = layer.value("filter").toArray();
+                layer["filter"] = existing.isEmpty() ? categoryFilter
+                    : QJsonArray{"all", existing, categoryFilter};
+            }
             // OSM Scout's sprites are normally only 11 px, and its labels
             // are fixed at 12 px. Scale both with camera zoom. Keep symbol
             // collision detection so a busy town does not become a wall of text.

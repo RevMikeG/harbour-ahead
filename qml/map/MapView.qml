@@ -219,6 +219,8 @@ Item {
 
         if (root.localMap) {
             var key = (M.dark ? "night" : "day") + ":" + AppSettings.mapLabels
+            var disabled = AppSettings.disabledMapPoiGroups
+            for (var i = 0; i < disabled.length; ++i) key += ":" + disabled[i]
             if (root.localStyleKey === key) return
             // Never leave an online basemap active while switching to local.
             if (root.localMapState !== "ready")
@@ -843,6 +845,7 @@ Item {
         onMapStyleChanged: root.applyStyle()
         onMapProviderChanged: root.applyStyle()
         onMapLabelsChanged: root.applyStyle()
+        onDisabledMapPoiGroupsChanged: if (root.localMap) root.applyStyle()
         onHereApiKeyChanged: root.applyStyle()
         onTomtomApiKeyChanged: root.applyStyle()
         onDrivingProviderChanged: root.applyStyle()

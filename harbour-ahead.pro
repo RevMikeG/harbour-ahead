@@ -39,6 +39,7 @@ HEADERS += \
     src/AppTools.h \
     src/LocalMapStyle.h \
     src/LocalMapPoi.h \
+    src/LocalPoiGroups.h \
     src/AppSettings.h \
     src/HereClient.h \
     src/HereUrls.h \

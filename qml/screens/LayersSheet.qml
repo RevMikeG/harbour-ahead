@@ -7,6 +7,13 @@ Silica.Page {
     id: root
     signal closed()
 
+    function poiEnabled(group) {
+        var disabled = AppSettings.disabledMapPoiGroups
+        for (var i = 0; i < disabled.length; ++i)
+            if (disabled[i] === group) return false
+        return true
+    }
+
     Silica.SilicaFlickable {
         id: flick
         anchors.fill: parent
@@ -75,6 +82,70 @@ Silica.Page {
                     Silica.MenuItem { text: qsTr("Auto"); onClicked: AppSettings.theme = "auto" }
                     Silica.MenuItem { text: qsTr("Day"); onClicked: AppSettings.theme = "light" }
                     Silica.MenuItem { text: qsTr("Night"); onClicked: AppSettings.theme = "dark" }
+                }
+            }
+
+            Column {
+                width: parent.width
+                visible: AppSettings.mapProvider === "local"
+                spacing: Silica.Theme.paddingSmall
+
+                Silica.SectionHeader { text: qsTr("Downloaded map POIs") }
+
+                Silica.Label {
+                    x: Silica.Theme.horizontalPageMargin
+                    width: parent.width - 2*x
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    color: Silica.Theme.secondaryColor
+                    text: AppSettings.mapLabels === "minimal"
+                        ? qsTr("Increase map label density in Settings to see POIs.")
+                        : qsTr("These filters affect downloaded map symbols only. Search and live overlays are unchanged.")
+                }
+
+                Row {
+                    x: Silica.Theme.horizontalPageMargin
+                    width: parent.width - 2*x
+                    spacing: Silica.Theme.paddingMedium
+                    Silica.Button {
+                        width: (parent.width - parent.spacing) / 2
+                        text: qsTr("Show all")
+                        enabled: AppSettings.disabledMapPoiGroups.length > 0
+                        onClicked: AppSettings.setAllMapPoiGroupsEnabled(true)
+                    }
+                    Silica.Button {
+                        width: (parent.width - parent.spacing) / 2
+                        text: qsTr("Hide all")
+                        enabled: AppSettings.disabledMapPoiGroups.length < categories.count
+                        onClicked: AppSettings.setAllMapPoiGroupsEnabled(false)
+                    }
+                }
+
+                Repeater {
+                    id: categories
+                    model: [
+                        { "id": "fuel", "label": qsTr("Petrol stations") },
+                        { "id": "charging", "label": qsTr("EV charging points") },
+                        { "id": "parking", "label": qsTr("Parking") },
+                        { "id": "food", "label": qsTr("Cafés, restaurants and pubs") },
+                        { "id": "groceries", "label": qsTr("Supermarkets and groceries") },
+                        { "id": "shops", "label": qsTr("Other shops") },
+                        { "id": "health", "label": qsTr("Pharmacies and healthcare") },
+                        { "id": "transport", "label": qsTr("Public transport POIs") },
+                        { "id": "lodging", "label": qsTr("Accommodation") },
+                        { "id": "tourism", "label": qsTr("Tourist attractions") },
+                        { "id": "worship", "label": qsTr("Places of worship") },
+                        { "id": "other", "label": qsTr("Other POIs") }
+                    ]
+                    delegate: Silica.TextSwitch {
+                        width: parent.width
+                        text: modelData.label
+                        checked: root.poiEnabled(modelData.id)
+                        onClicked: {
+                            AppSettings.setMapPoiGroupEnabled(modelData.id, checked)
+                            checked = Qt.binding(function() { return root.poiEnabled(modelData.id) })
+                        }
+                    }
                 }
             }
         }

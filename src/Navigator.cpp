@@ -6,6 +6,7 @@
 #include "HereUrls.h"
 #include "ItineraryParser.h"
 #include "NavGeo.h"
+#include "RouteProgress.h"
 
 #include <QDateTime>
 #include <QGeoCoordinate>
@@ -368,8 +369,7 @@ QVariantList Navigator::remainingRouteCoordinates() const
     if (m_mode != QLatin1String("car") || m_state != QLatin1String("guiding") ||
         !m_snapped || m_offRoute || m_rerouting || m_coords.size()<2 ||
         m_cumDist.size()!=m_coords.size()) return result;
-    int i=0;
-    while(i+1<m_cumDist.size() && m_cumDist[i+1]<=m_traveled) ++i;
+    int i = RouteProgress::pointAtProgress(m_cumDist, m_traveled);
     if(i+1>=m_coords.size()) return result;
     const QGeoCoordinate a(m_coords[i].first,m_coords[i].second);
     const QGeoCoordinate b(m_coords[i+1].first,m_coords[i+1].second);
@@ -721,19 +721,10 @@ qreal Navigator::matchPositionToRoute(double lat, double lng)
     const qreal winLo = qMax(qreal(0), lastDist - 50);
     const qreal winHi = lastDist + 600.0;
 
-    int loIdx = 0, hiIdx = m_coords.size() - 2;
-    for (int i = 0; i < m_coords.size() - 1; ++i) {
-        loIdx = i;
-        if (m_cumDist[i + 1] >= winLo)
-            break;
-    }
-    for (int i = m_coords.size() - 2; i >= 0; --i) {
-        hiIdx = i;
-        if (m_cumDist[i] <= winHi)
-            break;
-    }
-    if (hiIdx < loIdx)
-        hiIdx = loIdx;
+    // Distances are monotonic, so finding the same inclusive window needs
+    // only two binary searches rather than scanning the entire route per fix.
+    const auto window = RouteProgress::segmentWindow(m_cumDist, winLo, winHi);
+    const int loIdx = window.first, hiIdx = window.second;
 
     qreal bestPerp = -1, bestDistAlong = m_traveled;
     double bestScore = -1;

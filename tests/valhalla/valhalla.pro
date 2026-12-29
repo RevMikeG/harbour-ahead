@@ -17,4 +17,5 @@ HEADERS += ../../src/HereUrls.h \
     ../../src/LocalPlaceSearch.h \
     ../../src/ItineraryParser.h \
     ../../src/FlexiblePolyline.h \
+    ../../src/RouteProgress.h \
     ../../src/NavGeo.h

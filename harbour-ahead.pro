@@ -61,6 +61,7 @@ HEADERS += \
     src/ChargingStations.h \
     src/ChargingDetour.h \
     src/NavGeo.h \
+    src/RouteProgress.h \
     src/Navigator.h \
     src/RoadAlerts.h \
     src/SignPacks.h \

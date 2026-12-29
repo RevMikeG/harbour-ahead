@@ -5,6 +5,7 @@
 #include <QUrlQuery>
 #include "HereUrls.h"
 #include "NavGeo.h"
+#include "RouteProgress.h"
 #include "ItineraryParser.h"
 #include "LocalMapStyle.h"
 #include "LocalMapPoi.h"
@@ -93,6 +94,41 @@ QByteArray poiTile(const QByteArray &layerName, int rank, int type = 1)
 class ValhallaTests : public QObject {
     Q_OBJECT
 private slots:
+    void routeProgressSearch()
+    {
+        // Compare inclusive binary windows with the previous linear scan,
+        // including shared endpoints, duplicate distances and route end.
+        const QVector<qreal> shortRoute{0, 0, 10, 10, 20, 80, 80};
+        const auto verify = [](const QVector<qreal> &route, double lo, double hi) {
+            int low = 0, high = route.size()-2, point = 0;
+            for (int i = 0; i < route.size()-1; ++i) {
+                low = i;
+                if (route[i+1] >= lo) break;
+            }
+            for (int i = route.size()-2; i >= 0; --i) {
+                high = i;
+                if (route[i] <= hi) break;
+            }
+            while (point+1 < route.size() && route[point+1] <= lo) ++point;
+            const auto window = RouteProgress::segmentWindow(route, lo, hi);
+            QCOMPARE(window.first, low);
+            QCOMPARE(window.second, qMax(low, high));
+            QCOMPARE(RouteProgress::pointAtProgress(route, lo), point);
+        };
+        for (double lo : {-1., 0., 0.5, 10., 19., 20., 80., 81.})
+            for (double hi : {0., 10., 20., 80., 81.})
+                if (hi >= lo) verify(shortRoute, lo, hi);
+        verify(QVector<qreal>{0, 0}, 0, 600);
+        QVector<qreal> longRoute;
+        for (int i = 0; i < 100000; ++i)
+            longRoute.append((i / 2) * 10.0);
+        for (double at : {0., 100., 250000., 499900., 499990., 500000.})
+            verify(longRoute, at, at+600);
+        const auto empty = RouteProgress::segmentWindow(QVector<qreal>{}, 0, 600);
+        QCOMPARE(empty.second, -1);
+        QCOMPARE(RouteProgress::pointAtProgress(QVector<qreal>{}, 0), -1);
+    }
+
     void offlineMapConnection()
     {
         QCOMPARE(OfflineMapStatus::activationUrl(), QUrl("http://127.0.0.1:8553/v1/activate"));

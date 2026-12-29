@@ -428,13 +428,69 @@ the device's MapLibre implementation.
 References: OSM Scout Server README.api.md (route guide); OpenMapTiles
 schema (building layer).
 
+## 1.3.0-15 — offline navigation performance and release readiness
+
+Following maintainer verification of -12 and -14, this build keeps the
+existing navigation and map interface. Finding the inclusive GPS matching
+window now uses two binary searches on cumulative route distances instead
+of two full-route scans on every fix. The remaining-route start index is
+also found by binary search. The projection, progress, heading, lane and
+reroute policies have not changed. Repeated distance values (zero-length
+segments), exact window boundaries and route ends retain their previous
+behaviour. Window lookup is O(log N); projecting the selected segments
+and constructing remaining-route coordinates still have their own costs.
+
+Obsolete local map-style downloads are aborted when superseded or when
+leaving the local provider. Responses are read incrementally with a
+2 MiB cap and the existing eight-second timeout. Only the current style
+request can update the map. There is no online fallback in local mode.
+
+A standalone C++14 run compared 6,000 long/short route windows and progress
+indices with the old scans, plus edge cases. The SDK QtTest suite includes
+equivalence tests for coincident vertices and 100,000-point routes.
+The application RPM and full device regression tests remain to be run on
+Sailfish OS; no real-device timings or battery improvements are claimed.
+
+### Device acceptance checklist before public release
+
+Run using downloaded Scout map, search and Valhalla routing data for the
+whole area. First test while parked or as a passenger. Disable Wi-Fi and
+mobile data while retaining location services; confirm the location fix
+and local server status independently. Never interact with the phone while
+driving. Re-enable connectivity after the offline test.
+
+- [ ] Offline map loads, pans and zooms, including after a cold app restart.
+- [ ] Day/night, road emphasis, POI filters and optional 3D buildings
+  survive rapid changes and restart; the route remains visible.
+- [ ] Local search finds addresses and POIs; place details and route-side
+  POIs work, including changing sections and adding a via point.
+- [ ] Valhalla alternatives and routing preferences work without Internet;
+  selected alternative, stops and preferences survive rerouting.
+- [ ] Voice instructions, turn preview, lane guidance where mapped, and
+  existing offline speed limits work on a real journey.
+- [ ] Missed turn reroutes locally, including after a stop; no online
+  fallback or retry storm. Arrival and stop completion are correct.
+- [ ] GPS loss, poor accuracy, parallel roads, junctions and recovery
+  do not jump progress or advance an incorrect maneuver.
+- [ ] Scout Server unavailable during planning/guidance: clear failure,
+  retained navigation where possible, successful recovery after restart.
+- [ ] Long route: compare map responsiveness, GPS updates and memory
+  growth during planning, active guidance and background/foreground.
+  Check logs for repeated errors and unexpected requests; record device,
+  route length, duration and any observed lag rather than assuming gains.
+- [ ] Existing HERE navigation, Transitous, personal Darwin integration,
+  saved journeys and EV search remain functional with connectivity restored.
+- [ ] RPM version, installation, launch and all package regression tests
+  pass on the baseline SDK/device; verify other intended architectures
+  and Harbour restrictions separately before public release.
+
 ## Remaining 1.3.0 development roadmap
 
 | Build | Scope |
 | --- | --- |
-| 1.3.0-12 | Combined alternatives, preferences, offline rerouting and GPS matching — device verification pending |
-| 1.3.0-14 | Combined route-side POIs and offline map styling, road visibility and optional 3D buildings — device verification pending |
-| 1.3.0-15 | Complete offline driving tests and performance improvements |
+| 1.3.0-12 | Combined alternatives, preferences, offline rerouting and GPS matching — maintainer reports working |
+| 1.3.0-14 | Combined route-side POIs and offline map styling, road visibility and optional 3D buildings — maintainer reports working |
+| 1.3.0-15 | Offline performance improvements; complete device and road acceptance checklist |
 | 1.3.0 | Public release after maintainer approval |
 
 Retain existing offline speed limits. Leave the personal Darwin

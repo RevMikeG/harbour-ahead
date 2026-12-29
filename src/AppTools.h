@@ -15,6 +15,8 @@
 #include <QNetworkReply>
 #include <QNetworkProxy>
 #include <QNetworkRequest>
+#include <QPointer>
+#include <QSharedPointer>
 #include <QObject>
 #include <QQuickWindow>
 #include <QRegularExpression>
@@ -273,12 +275,21 @@ public:
         return LocalMapStyle::blank(night);
     }
 
-    Q_INVOKABLE void cancelLocalMapStyle() { ++m_localMapGeneration; }
+    Q_INVOKABLE void cancelLocalMapStyle()
+    {
+        ++m_localMapGeneration;
+        // Abort stale requests as well as ignoring their results. Clear first
+        // because abort() can deliver finished synchronously.
+        const auto previous = m_localMapReply;
+        m_localMapReply.clear();
+        if (previous) previous->abort();
+    }
 
     Q_INVOKABLE void requestLocalMapStyle(bool night, bool buildings3d = false)
     {
         ++m_styleGeneration; // invalidate any in-flight online style response
-        const int generation = ++m_localMapGeneration;
+        cancelLocalMapStyle();
+        const int generation = m_localMapGeneration;
         const QString density = m_settings->mapLabels();
         const QStringList disabled = m_settings->disabledMapPoiGroups();
         const bool emphasizeRoads = m_settings->localRoadEmphasis();
@@ -291,18 +302,35 @@ public:
         request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
         LocalHttpTransport::configure(m_localMapNetwork);
         QNetworkReply *reply = m_localMapNetwork.get(request);
-        connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64 total) {
-            if (received > 2 * 1024 * 1024 || total > 2 * 1024 * 1024)
+        m_localMapReply = reply;
+        // Bound memory even when a response omits Content-Length.
+        reply->setReadBufferSize(65536);
+        const auto response = QSharedPointer<QByteArray>::create();
+        auto consume = [reply, response]() {
+            constexpr int maxBytes = 2 * 1024 * 1024;
+            while (reply->bytesAvailable() > 0 && response->size() <= maxBytes) {
+                const auto chunk = reply->read(qMin<qint64>(65536, maxBytes - response->size() + 1));
+                if (chunk.isEmpty()) break;
+                response->append(chunk);
+            }
+            if (response->size() > maxBytes && reply->isRunning())
                 reply->abort();
-        });
+        };
+        connect(reply, &QNetworkReply::readyRead, reply, consume);
         QTimer::singleShot(8000, reply, [reply]() { if (reply->isRunning()) reply->abort(); });
-        connect(reply, &QNetworkReply::finished, this, [this, reply, generation, night, density, disabled, emphasizeRoads, buildings3d]() {
+        connect(reply, &QNetworkReply::finished, this,
+                [this, reply, generation, night, density, disabled, emphasizeRoads, buildings3d, response, consume]() {
             reply->deleteLater();
-            if (generation != m_localMapGeneration || m_settings->mapProvider() != "local")
+            if (generation != m_localMapGeneration)
                 return;
+            m_localMapReply.clear();
+            if (m_settings->mapProvider() != "local")
+                return;
+            consume();
             const bool ok = reply->error() == QNetworkReply::NoError &&
+                    response->size() <= 2 * 1024 * 1024 &&
                     reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200;
-            emit localMapStyleReady(ok ? LocalMapStyle::normalize(reply->readAll(), night, density, disabled, emphasizeRoads, buildings3d) : QString());
+            emit localMapStyleReady(ok ? LocalMapStyle::normalize(*response, night, density, disabled, emphasizeRoads, buildings3d) : QString());
         });
     }
 
@@ -470,6 +498,7 @@ private:
 
     QNetworkAccessManager m_nam;
     QNetworkAccessManager m_localMapNetwork;
+    QPointer<QNetworkReply> m_localMapReply;
     int m_localMapGeneration = 0;
     QJsonObject m_ofmStyle;
     int m_styleGeneration = 0;

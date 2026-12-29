@@ -186,3 +186,37 @@ check that a missing website is not shown. Verify normal address search,
 saved destinations, EV charging, map previews and driving. Source tests
 cover accepted category tags, contact-field preservation and rejected URL
 schemes; SDK and device verification remain outstanding.
+
+## 1.3.0-6 — select POIs on downloaded maps (experimental)
+
+On the stationary, unpitched map with standard or detailed labels, zoom to
+street level (15 or above) and tap a POI. The existing Chum renderer has no
+public QML rendered-feature query. Ahead instead reads the same local
+OpenMapTiles vector tile source (max zoom 14), including neighbours when a
+tap falls near a tile boundary. It considers only point geometry in the
+POI layer, uses the current style's rank filter and a bounded map-scale tap
+radius, and deduplicates overlapping tile buffers. A single candidate
+opens Place details; multiple candidates open a native selection page.
+This is tile proximity, not a true rendered-label hit test; symbol
+collision and text offsets may affect which candidate is returned.
+No POI action is taken if a tile request fails. Existing long-press,
+planning, map selection, EV/transit markers and active navigation are
+preserved. No lookup is initiated in minimal label mode, during guidance,
+free drive, route previews or when another native page is active.
+
+For named map POIs, a separate local geocoder request may fill address,
+postcode, phone and validated website. A unique exact-name match within
+20 metres is required. The vector-tile coordinates, title and category
+remain unchanged; missing/ambiguous contact information stays absent.
+No online fallback and no new mapping dependency are introduced.
+
+Device checks: tap isolated POIs and dense clusters at several street
+zoom levels; select from the candidate list, use Back, open Place details
+and check navigation/preview/saving. Test tiles near boundaries and
+ordinary blank map taps, day/night, minimal labels, and flight mode.
+Test names with and without known contact information. Test panning,
+rapid taps and leaving the page before a response, and confirm existing
+transit, charging and navigation gestures. Synthetic regression tests
+cover MVT point decoding, ranks, unrelated layers, malformed messages,
+tile boundaries, deduplication and strict geocoder association. SDK
+compilation and actual renderer/tile responses require device verification.

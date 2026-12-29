@@ -4,6 +4,8 @@
 #include "HereUrls.h"
 #include "ItineraryParser.h"
 #include "LocalPlaceSearch.h"
+#include "LocalMapPoi.h"
+#include <QSharedPointer>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkProxy>
@@ -22,6 +24,7 @@ SearchController::SearchController(AppSettings *settings, HereClient *client, QO
     m_localNetwork.setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
     connect(m_settings, &AppSettings::searchProviderChanged, this, &SearchController::searchProviderChanged);
     connect(m_settings, &AppSettings::mapProviderChanged, this, [this]() {
+        cancelMapPois();
         if (m_settings->searchProvider() == "auto") searchProviderChanged();
     });
 }
@@ -281,6 +284,123 @@ void SearchController::runLocal(bool discover)
             else if (m_results.isEmpty()) m_error = tr("No matches in downloaded search data.");
         }
         emit resultsChanged();
+    });
+}
+
+void SearchController::cancelMapPois()
+{
+    ++m_mapPoiGeneration;
+    const auto replies = m_mapPoiReplies;
+    m_mapPoiReplies.clear();
+    for (const auto &reply : replies)
+        if (reply && reply->isRunning()) reply->abort();
+}
+
+void SearchController::requestMapPois(double lat, double lng, double zoom,
+                                      double metresPerPixel, int requestId)
+{
+    cancelMapPois();
+    const QGeoCoordinate center(lat, lng);
+    if (m_client->fixtureMode() || m_settings->mapProvider() != "local" ||
+            !center.isValid() || !std::isfinite(zoom) || zoom < 15 || zoom > 22 ||
+            m_settings->mapLabels() == "minimal") return;
+    // Use the renderer's Qt-pixel scale. A bounded hit radius avoids
+    // searching an arbitrary large area on a zoomed-out map.
+    const double fallback = 40075016.686 * std::cos(lat * LocalMapPoi::Pi / 180.0)
+            / (512.0 * std::pow(2.0, zoom));
+    const double scale = std::isfinite(metresPerPixel) && metresPerPixel > 0
+            ? metresPerPixel : fallback;
+    const double radius = qBound(2.0, 26.0 * scale, 70.0);
+    const auto tiles = LocalMapPoi::tiles(center, radius);
+    if (tiles.isEmpty()) return;
+    struct Batch { int pending = 0; bool failed = false; QVariantList places; };
+    const auto batch = QSharedPointer<Batch>::create();
+    batch->pending = tiles.size();
+    const int generation = m_mapPoiGeneration;
+    for (const auto &tile : tiles) {
+        QNetworkRequest request(tile.url());
+#if QT_VERSION >= QT_VERSION_CHECK(5, 9, 0)
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+#else
+        request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, false);
+#endif
+        // Default Qt HTTP handling decompresses Content-Encoding: gzip.
+        QNetworkReply *reply = m_localNetwork.get(request);
+        m_mapPoiReplies.append(reply);
+        const auto body = QSharedPointer<QByteArray>::create();
+        reply->setReadBufferSize(65536);
+        auto consume = [reply, body]() {
+            if (body->size() > LocalMapPoi::MaxTileBytes) return;
+            while (reply->bytesAvailable()) {
+                const QByteArray chunk = reply->read(qMin<qint64>(65536,
+                    LocalMapPoi::MaxTileBytes - body->size() + 1));
+                if (chunk.isEmpty()) break;
+                body->append(chunk);
+                if (body->size() > LocalMapPoi::MaxTileBytes) {
+                    if (reply->isRunning()) reply->abort();
+                    return;
+                }
+            }
+        };
+        connect(reply, &QNetworkReply::readyRead, reply, consume);
+        QTimer::singleShot(4000, reply, [reply]() { if (reply->isRunning()) reply->abort(); });
+        connect(reply, &QNetworkReply::finished, this,
+                [this, reply, body, consume, batch, tile, center, radius, zoom, requestId, generation]() {
+            reply->deleteLater();
+            if (generation != m_mapPoiGeneration) return;
+            m_mapPoiReplies.removeAll(QPointer<QNetworkReply>(reply));
+            consume();
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (reply->error() == QNetworkReply::NoError && status == 200 &&
+                    body->size() <= LocalMapPoi::MaxTileBytes) {
+                bool decoded = false;
+                batch->places.append(LocalMapPoi::parse(*body, tile, center, radius, zoom, &decoded));
+                if (!decoded) batch->failed = true;
+            } else {
+                batch->failed = true;
+            }
+            // Never auto-select based on a partially loaded neighbourhood.
+            if (--batch->pending == 0 && m_settings->mapProvider() == "local" &&
+                    m_settings->mapLabels() != "minimal")
+                emit mapPoisFinished(batch->failed ? QVariantList() :
+                                     LocalMapPoi::candidates(batch->places), requestId);
+        });
+    }
+}
+
+void SearchController::requestMapPoiDetails(const QVariantMap &place)
+{
+    const QUrl url = LocalPlaceSearch::mapPoiDetailsUrl(place);
+    if (m_client->fixtureMode() || m_settings->mapProvider() != "local" || url.isEmpty()) return;
+    if (m_mapPoiDetailsReply) m_mapPoiDetailsReply->abort();
+    QNetworkRequest request(url);
+#if QT_VERSION >= QT_VERSION_CHECK(5, 9, 0)
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+#else
+    request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, false);
+#endif
+    request.setRawHeader("Accept", "application/json");
+    QNetworkReply *reply = m_localNetwork.get(request);
+    m_mapPoiDetailsReply = reply;
+    QTimer::singleShot(5000, reply, [reply]() { if (reply->isRunning()) reply->abort(); });
+    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64 total) {
+        if (received > 256*1024 || total > 256*1024) reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, place]() {
+        reply->deleteLater();
+        if (m_mapPoiDetailsReply != reply) return;
+        m_mapPoiDetailsReply.clear();
+        if (reply->error() != QNetworkReply::NoError || m_settings->mapProvider() != "local" ||
+                reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) return;
+        const auto body = reply->readAll();
+        if (body.size() > 256*1024) return;
+        const auto document = QJsonDocument::fromJson(body);
+        if (!document.isObject()) return;
+        bool valid = false;
+        const auto results = LocalPlaceSearch::parse(document.object(), true, QGeoCoordinate(), &valid);
+        if (!valid) return;
+        const auto details = LocalPlaceSearch::mapPoiDetails(place, results);
+        if (!details.isEmpty()) emit mapPoiDetailsFinished(place.value("id").toString(), details);
     });
 }
 

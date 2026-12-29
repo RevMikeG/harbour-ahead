@@ -4,6 +4,7 @@
 #include <QNetworkReply>
 #include <QNetworkAccessManager>
 #include <QHash>
+#include <QList>
 #include <QByteArray>
 #include <QObject>
 #include <QPointer>
@@ -44,6 +45,9 @@ public:
     Q_INVOKABLE void setCenter(double lat, double lng);
     Q_INVOKABLE void searchNearby(const QString &type, const QString &label, double lat, double lng);
     Q_INVOKABLE void submit();
+    Q_INVOKABLE void requestMapPois(double lat, double lng, double zoom, double metresPerPixel, int requestId);
+    Q_INVOKABLE void cancelMapPois();
+    Q_INVOKABLE void requestMapPoiDetails(const QVariantMap &place);
     Q_INVOKABLE void reverse(double lat, double lng);
     Q_INVOKABLE void reverseForSelection(double lat, double lng, int requestId);
     Q_INVOKABLE void testKey();
@@ -61,6 +65,8 @@ signals:
     void reverseFinished(const QVariantMap &place, const QString &error);
     void selectionReverseFinished(const QVariantMap &place, int requestId);
     void keyTested(bool ok, const QString &message);
+    void mapPoisFinished(const QVariantList &places, int requestId);
+    void mapPoiDetailsFinished(const QString &placeId, const QVariantMap &details);
 
 private:
     void run(bool discover);
@@ -92,6 +98,9 @@ private:
     QTimer m_debounce;
     QPointer<QNetworkReply> m_reply;
     int m_generation = 0;
+    int m_mapPoiGeneration = 0;
+    QList<QPointer<QNetworkReply>> m_mapPoiReplies;
+    QPointer<QNetworkReply> m_mapPoiDetailsReply;
     QString m_currentRoad;
     QGeoCoordinate m_roadPosition, m_roadRequested;
     QElapsedTimer m_roadTimer;

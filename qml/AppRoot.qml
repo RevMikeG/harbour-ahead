@@ -449,6 +449,48 @@ Item {
     property var placePreviewState: null
     readonly property bool placeMapPreview: placePreviewState !== null
 
+    property int mapPoiRequestId: 0
+    property var mapPoiCamera: null
+    property real mapPoiZoom: 0
+    property real mapPoiCameraTolerance: 2
+    readonly property bool canBrowseMapPois: mapView.localMap && mapView.localMapState === "ready"
+        && AppSettings.mapLabels !== "minimal" && !root.navItem && !mapView.freeDriving
+        && !root.mapSelectionCallback && !root.serviceMapPreview && !root.routeMapPreview
+        && !root.placeMapPreview && !root.planningActive && !root.placePage
+        && stack.depth === 0 && root.nativePageStack
+        && root.nativePageStack.currentPage === root.parent && Qt.application.active
+    onCanBrowseMapPoisChanged: if (!canBrowseMapPois) {
+        ++root.mapPoiRequestId
+        SearchController.cancelMapPois()
+    }
+    function inspectMapPoi(coordinate, zoom, metresPerPixel) {
+        if (!root.canBrowseMapPois || !coordinate || !coordinate.isValid) return
+        root.mapPoiCamera = mapView.selectionCenter()
+        root.mapPoiZoom = zoom
+        root.mapPoiCameraTolerance = isFinite(metresPerPixel) && metresPerPixel > 0
+            ? Math.max(1, Math.min(20, 8 * metresPerPixel)) : 2
+        SearchController.requestMapPois(coordinate.latitude, coordinate.longitude,
+                                        zoom, metresPerPixel, ++root.mapPoiRequestId)
+    }
+    function showMapPoiCandidates(places, requestId) {
+        if (requestId !== root.mapPoiRequestId || !root.canBrowseMapPois || !places.length) return
+        var center = mapView.selectionCenter()
+        if (!center || !center.isValid || !root.mapPoiCamera || !root.mapPoiCamera.isValid
+            || center.distanceTo(root.mapPoiCamera) > root.mapPoiCameraTolerance
+            || Math.abs(mapView.mapZoomLevel - root.mapPoiZoom) > 0.1) return
+        if (places.length === 1) {
+            root.openNativePlace(places[0], true, "place")
+            return
+        }
+        var page = root.nativePageStack.push(Qt.resolvedUrl("screens/MapPoiChoices.qml"), {"places": places})
+        if (page) page.placeChosen.connect(function(place) {
+            if (root.nativePageStack.currentPage !== page) return
+            // Pop back to the map before showing the selected place.
+            root.returnToMapPage()
+            root.openNativePlace(place, true, "place")
+        })
+    }
+
     function openTransitMarker(stop) {
         if (!stop || !stop.stopId || root.mapSelectionCallback || root.navItem || root.placeMapPreview) return
         var place={}
@@ -489,6 +531,7 @@ Item {
         })
         if (!page) return null
         root.placePage=page
+        if (place.mapPoi && place.mapPoiName) SearchController.requestMapPoiDetails(place)
         page.dismissed.connect(function(){
             if(root.placePage===page) {
                 root.placePage=null
@@ -952,7 +995,10 @@ Item {
         onChargingStationClicked: root.openChargingMarker(station)
         onUsableFixReceived: root.refreshPlanningLocation()
         onMapClicked: if (!root.mapSelectionCallback) root.mapTappedDuringNav(coordinate)
+        onMapPoiTapped: root.inspectMapPoi(coordinate, zoom, metresPerPixel)
         onMapLongPressed: {
+            ++root.mapPoiRequestId
+            SearchController.cancelMapPois()
             if (root.mapSelectionCallback || root.serviceMapPreview || root.routeMapPreview || root.placeMapPreview) return
             if (root.mapTappedDuringNav(coordinate))
                 return
@@ -966,6 +1012,14 @@ Item {
 
     Connections {
         target: SearchController
+        onMapPoisFinished: root.showMapPoiCandidates(places, requestId)
+        onMapPoiDetailsFinished: {
+            if (!root.placePage || !root.placePage.place || root.placePage.place.id !== placeId) return
+            var updated = {}
+            for (var key in root.placePage.place) updated[key] = root.placePage.place[key]
+            for (var field in details) if (details[field]) updated[field] = details[field]
+            root.placePage.place = updated
+        }
         onReverseFinished: {
             if (root.stopLookup) {
                 root.stopLookup = false

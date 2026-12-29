@@ -180,6 +180,8 @@ Item {
         }
     }
     signal mapClicked(var coordinate)
+    signal mapPoiTapped(var coordinate, real zoom, real metresPerPixel)
+    readonly property real mapZoomLevel: mapLoader.item ? mapLoader.item.zoomLevel : 0
     signal mapLongPressed(var coordinate)
     signal followInterrupted()
 
@@ -908,6 +910,7 @@ Item {
             onTransitStopClicked: root.transitStopClicked(stop)
             onChargingStationClicked: root.chargingStationClicked(station)
             onMapClicked: root.mapClicked(coordinate)
+            onMapPoiTapped: root.mapPoiTapped(coordinate, zoom, metresPerPixel)
             onMapLongPressed: root.mapLongPressed(coordinate)
             onFollowInterrupted: root.followInterrupted()
         }

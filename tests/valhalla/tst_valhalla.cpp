@@ -6,6 +6,7 @@
 #include "HereUrls.h"
 #include "ItineraryParser.h"
 #include "LocalMapStyle.h"
+#include "LocalMapPoi.h"
 #include "LocalPlaceSearch.h"
 
 namespace {
@@ -52,6 +53,35 @@ QVariantMap parsed(const QJsonObject &turnStep)
     const auto result = ItineraryParser::parseValhallaDriving(
         response(QJsonArray{leg(QJsonArray{step("depart", a, b), turnStep, step("arrive", c, c)})}));
     return result.isEmpty() ? QVariantMap() : result.first().toMap();
+}
+}
+
+namespace {
+QByteArray pv(quint64 n)
+{
+    QByteArray out;
+    while (n >= 128) { out.append(char((n & 127) | 128)); n >>= 7; }
+    out.append(char(n));
+    return out;
+}
+QByteArray pb(unsigned field, const QByteArray &value)
+{
+    return pv((field << 3) | 2) + pv(value.size()) + value;
+}
+QByteArray pi(unsigned field, quint64 n)
+{
+    return pv(field << 3) + pv(n);
+}
+QByteArray poiTile(const QByteArray &layerName, int rank, int type = 1)
+{
+    const QByteArray tags = pv(0)+pv(0)+pv(1)+pv(1)+pv(2)+pv(2);
+    // MoveTo(1), delta 2048,2048 (zigzag encoded).
+    const QByteArray geometry = pv(9)+pv(4096)+pv(4096);
+    const QByteArray feature = pb(2,tags)+pi(3,type)+pb(4,geometry);
+    const QByteArray layer = pb(1,layerName)+pb(2,feature)+pb(3,"name")+
+        pb(3,"class")+pb(3,"rank")+pb(4,pb(1,"Test Cafe"))+
+        pb(4,pb(1,"cafe"))+pb(4,pi(5,rank))+pi(5,4096)+pi(15,2);
+    return pb(3,layer);
 }
 }
 
@@ -217,6 +247,70 @@ private slots:
             QCOMPARE(parsed.size(), 1);
             QVERIFY(parsed.first().toMap().value("website").toString().isEmpty());
         }
+    }
+
+    void localMapPoiTilePicking()
+    {
+        const LocalMapPoi::Tile tile{8190, 5400};
+        const auto center = LocalMapPoi::coordinate(tile, 4096, 2048, 2048);
+        QVERIFY(center.isValid());
+        const auto tiles = LocalMapPoi::tiles(center, 30);
+        QCOMPARE(tiles.size(), 1);
+        QCOMPARE(tiles.first().x, tile.x);
+        QCOMPARE(tiles.first().y, tile.y);
+        QCOMPARE(tiles.first().url().host(), QString("127.0.0.1"));
+        const auto boundary = LocalMapPoi::coordinate(tile, 4096, 4096, 4096);
+        QVERIFY(LocalMapPoi::tiles(boundary, 30).size() >= 2);
+        const auto dateline = LocalMapPoi::tiles(QGeoCoordinate(0, 180), 30);
+        bool west = false, east = false;
+        for (const auto &t : dateline) {
+            west |= t.x == 0;
+            east |= t.x == LocalMapPoi::TileCount - 1;
+        }
+        QVERIFY(west && east);
+        bool decoded = false;
+        const auto hits = LocalMapPoi::parse(poiTile("poi", 1), tile, center, 10, 16, &decoded);
+        QVERIFY(decoded);
+        QCOMPARE(hits.size(), 1);
+        const auto place = hits.first().toMap();
+        QCOMPARE(place.value("title").toString(), QString("Test Cafe"));
+        QCOMPARE(place.value("category").toString(), QString("cafe"));
+        QVERIFY(place.value("mapPoi").toBool());
+        QVERIFY(place.value("tapDistance").toDouble() < 0.01);
+        QCOMPARE(LocalMapPoi::candidates(hits + hits).size(), 1);
+        QVERIFY(LocalMapPoi::parse(poiTile("roads", 1), tile, center, 10, 16).isEmpty());
+        QVERIFY(LocalMapPoi::parse(poiTile("poi", 100), tile, center, 10, 16).isEmpty());
+        QCOMPARE(LocalMapPoi::parse(poiTile("poi", 100), tile, center, 10, 19).size(), 1);
+        QVERIFY(LocalMapPoi::parse(poiTile("poi", 1, 2), tile, center, 10, 16).isEmpty());
+        QVERIFY(LocalMapPoi::parse(poiTile("poi", 1), tile,
+                                  QGeoCoordinate(center.latitude()+0.001, center.longitude()), 10, 16).isEmpty());
+        QByteArray malformed = poiTile("poi", 1);
+        malformed.chop(1);
+        QVERIFY(LocalMapPoi::parse(malformed, tile, center, 10, 16, &decoded).isEmpty());
+        QVERIFY(!decoded);
+        QVERIFY(LocalMapPoi::parse(QByteArray(LocalMapPoi::MaxTileBytes+1, 'x'),
+                                   tile, center, 10, 16).isEmpty());
+    }
+
+    void localMapPoiConservativeDetails()
+    {
+        const QVariantMap poi{{"mapPoi", true}, {"mapPoiName", "Test Cafe"},
+            {"lat", 53.9}, {"lng", -2.0}};
+        const auto url = LocalPlaceSearch::mapPoiDetailsUrl(poi);
+        QCOMPARE(url.host(), QString("127.0.0.1"));
+        QCOMPARE(QUrlQuery(url).queryItemValue("name"), QString("Test Cafe"));
+        const QVariantMap matching{{"title", "Test Cafe"}, {"lat", 53.90001},
+            {"lng", -2.0}, {"phone", "012345"}, {"website", "https://example.invalid/"}};
+        const auto details = LocalPlaceSearch::mapPoiDetails(poi, QVariantList{matching});
+        QCOMPARE(details.value("phone").toString(), QString("012345"));
+        QVERIFY(!details.contains("lat"));
+        QVERIFY(LocalPlaceSearch::mapPoiDetails(poi, QVariantList{matching, matching}).isEmpty());
+        QVariantMap different = matching;
+        different["title"] = "Different Cafe";
+        QVERIFY(LocalPlaceSearch::mapPoiDetails(poi, QVariantList{different}).isEmpty());
+        different = matching;
+        different["lat"] = 54.0;
+        QVERIFY(LocalPlaceSearch::mapPoiDetails(poi, QVariantList{different}).isEmpty());
     }
 
     void localRequest()

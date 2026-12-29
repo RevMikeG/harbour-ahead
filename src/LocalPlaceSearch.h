@@ -67,6 +67,44 @@ inline QString website(const QJsonValue &value)
     return QString::fromUtf8(url.toEncoded());
 }
 
+inline QUrl mapPoiDetailsUrl(const QVariantMap &place)
+{
+    const QString name = place.value("mapPoiName").toString().trimmed();
+    const QGeoCoordinate center(place.value("lat").toDouble(), place.value("lng").toDouble());
+    if (!place.value("mapPoi").toBool() || !place.contains("lat") ||
+            !place.contains("lng") || !center.isValid() || name.isEmpty() || name.size() > 256)
+        return {};
+    QByteArray url("http://127.0.0.1:8553/v1/guide?radius=30&limit=10&name=");
+    url += QUrl::toPercentEncoding(name);
+    url += "&lat=" + QByteArray::number(center.latitude(), 'f', 6);
+    url += "&lng=" + QByteArray::number(center.longitude(), 'f', 6);
+    return QUrl::fromEncoded(url);
+}
+
+// Enrich only an unambiguous exact name match within 20 metres. Never
+// replace the vector-tile position/title with a nearby geocoder result.
+inline QVariantMap mapPoiDetails(const QVariantMap &place, const QVariantList &results)
+{
+    if (mapPoiDetailsUrl(place).isEmpty()) return {};
+    const auto name = place.value("mapPoiName").toString().trimmed();
+    const QGeoCoordinate center(place.value("lat").toDouble(), place.value("lng").toDouble());
+    QVariantMap match;
+    for (const QVariant &row : results) {
+        const QVariantMap candidate = row.toMap();
+        if (candidate.value("title").toString().trimmed().compare(name, Qt::CaseInsensitive) != 0)
+            continue;
+        const QGeoCoordinate pos(candidate.value("lat").toDouble(), candidate.value("lng").toDouble());
+        if (!pos.isValid() || center.distanceTo(pos) > 20) continue;
+        if (!match.isEmpty()) return {};
+        match = candidate;
+    }
+    if (match.isEmpty()) return {};
+    QVariantMap out;
+    for (const QString &key : {QString("address"), QString("postalCode"), QString("phone"), QString("website")})
+        out.insert(key, match.value(key));
+    return out;
+}
+
 inline QVariantList parse(const QJsonObject &root, bool nearby,
                           const QGeoCoordinate &center, bool *valid)
 {

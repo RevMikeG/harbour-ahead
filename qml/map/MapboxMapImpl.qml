@@ -19,6 +19,7 @@ Item {
     signal transitStopClicked(var stop)
     signal chargingStationClicked(var station)
     signal mapClicked(var coordinate)
+    signal mapPoiTapped(var coordinate, real zoom, real metresPerPixel)
     signal mapLongPressed(var coordinate)
     signal followInterrupted()
 
@@ -995,7 +996,11 @@ Item {
             map: map
             activeClickedGeo: true
             activePressAndHoldGeo: true
-            onClickedGeo: root.mapClicked(geocoordinate)
+            onClickedGeo: {
+                root.mapClicked(geocoordinate)
+                if (map.zoomLevel >= 15 && map.pitch < 1)
+                    root.mapPoiTapped(geocoordinate, map.zoomLevel, Number(map.metersPerPixel))
+            }
             onPressAndHoldGeo: root.mapLongPressed(geocoordinate)
         }
     }

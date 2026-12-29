@@ -9,6 +9,7 @@
 #include "LocalMapStyle.h"
 #include "LocalMapPoi.h"
 #include "LocalPlaceSearch.h"
+#include "RoutePoiSearch.h"
 #include "OfflineMapStatus.h"
 #include "LocalRouteTransport.h"
 #include "LocalHttpTransport.h"
@@ -153,6 +154,93 @@ private slots:
         QVERIFY(!LocalRouteTransport::parseResponse(200, QByteArray(), result));
         QVERIFY(!LocalRouteTransport::parseResponse(200,
             QByteArray(LocalRouteTransport::MaxResponseBytes + 1, ' '), result));
+    }
+
+    void routePoiSections()
+    {
+        const QGeoCoordinate start(53, -2);
+        const auto middle = start.atDistanceAndAzimuth(30000, 0);
+        const auto end = start.atDistanceAndAzimuth(80000, 0);
+        const QVariantList route{QVariant::fromValue(start), QVariant::fromValue(middle),
+                                 QVariant::fromValue(end)};
+        const auto first = RoutePoiSearch::makeSection(route, 0);
+        QVERIFY(qAbs(first.length-80000) < 2);
+        QCOMPARE(first.start, 0.0);
+        QCOMPARE(first.end, 48000.0);
+        QVERIFY(qAbs(start.distanceTo(first.points.last().coordinate)-48000) < 2);
+        const auto later = RoutePoiSearch::makeSection(route, first.end);
+        QCOMPARE(later.start, first.end);
+        QCOMPARE(later.end, later.length);
+        QVERIFY(later.points.first().coordinate.distanceTo(first.points.last().coordinate) < 1);
+        QVERIFY(RoutePoiSearch::makeSection(route, 90000).points.isEmpty());
+        QVERIFY(RoutePoiSearch::makeSection(QVariantList{}, 0).points.isEmpty());
+        QVERIFY(RoutePoiSearch::makeSection(QVariantList{QVariant::fromValue(start), QVariant()}, 0).points.isEmpty());
+
+        const auto url = RoutePoiSearch::url("amenity_fuel");
+        QCOMPARE(url.host(), QString("127.0.0.1"));
+        QCOMPARE(url.port(), 8553);
+        QCOMPARE(url.path(), QString("/v1/guide"));
+        QCOMPARE(QUrlQuery(url).queryItemValue("radius"), QString("1500"));
+        QCOMPARE(QUrlQuery(url).queryItemValue("limit"), QString("60"));
+        QVERIFY(!QUrlQuery(url).hasQueryItem("lat"));
+        QVERIFY(RoutePoiSearch::url("invalid").isEmpty());
+        const auto body = QJsonDocument::fromJson(RoutePoiSearch::body(first)).object();
+        QCOMPARE(body.value("route_lat").toArray().size(), first.points.size());
+        QCOMPARE(body.value("route_lng").toArray().size(), first.points.size());
+        QCOMPARE(body.value("route_lat").toArray().first().toDouble(), 53.0);
+
+        auto place = [](const QGeoCoordinate &p) { return QVariantMap{{"lat",p.latitude()},{"lng",p.longitude()}}; };
+        const auto near = middle.atDistanceAndAzimuth(500,90);
+        const auto match = RoutePoiSearch::nearRoute(place(near), first);
+        QVERIFY(!match.isEmpty());
+        QVERIFY(qAbs(match.value("routeDistance").toDouble()-30000) < 10);
+        QVERIFY(qAbs(match.value("offRouteDistance").toDouble()-500) < 10);
+        QVERIFY(RoutePoiSearch::nearRoute(place(middle.atDistanceAndAzimuth(2000,90)),first).isEmpty());
+        QVERIFY(RoutePoiSearch::nearRoute(place(near),later).isEmpty());
+        QVERIFY(RoutePoiSearch::nearRoute(place(end),first).isEmpty());
+    }
+
+    void routePoiResponseLimit()
+    {
+        QJsonArray rows;
+        for (int i=0; i<65; ++i)
+            rows.append(QJsonObject{{"title", QString("Fuel %1").arg(i)},
+                                   {"lat",53.0 + i*0.0001},{"lng",-2.0}});
+        const QJsonObject input{{"results",rows}};
+        bool valid = false;
+        QCOMPARE(LocalPlaceSearch::parse(input,true,QGeoCoordinate(),&valid).size(), 20);
+        QVERIFY(valid);
+        QCOMPARE(LocalPlaceSearch::parse(input,true,QGeoCoordinate(),&valid,60).size(), 60);
+        QVERIFY(valid);
+    }
+
+    void localAppearance()
+    {
+        const QByteArray input = R"({"version":8,"sources":{"osmscout":{"type":"vector"}},"layers":[
+            {"id":"building","type":"fill","source":"osmscout","source-layer":"building","paint":{"fill-color":"#aaaaaa"}},
+            {"id":"road","type":"line","source":"osmscout","source-layer":"transportation","paint":{"line-width":{"stops":[[10,2],[18,8]]},"line-color":"#ffffff"}},
+            {"id":"rail","type":"line","source":"osmscout","source-layer":"transportation","paint":{"line-width":2}},
+            {"id":"road-label","type":"symbol","source":"osmscout","source-layer":"transportation_name","layout":{"text-size":12}}
+        ]})";
+        auto layers = [&](bool roads, bool buildings) {
+            return QJsonDocument::fromJson(LocalMapStyle::normalize(input,false,"normal",{},roads,buildings).toUtf8())
+                .object().value("layers").toArray();
+        };
+        const auto original = layers(false,false);
+        QCOMPARE(original.size(), 4);
+        const auto changed = layers(true,true);
+        QCOMPARE(changed.size(), 5);
+        const auto extrusion = changed.at(1).toObject();
+        QCOMPARE(extrusion.value("type").toString(), QString("fill-extrusion"));
+        QCOMPARE(extrusion.value("source-layer").toString(), QString("building"));
+        QCOMPARE(extrusion.value("minzoom").toInt(), 15);
+        QCOMPARE(extrusion.value("paint").toObject().value("fill-extrusion-height").toArray(), (QJsonArray{"get","render_height"}));
+        const auto road = changed.at(2).toObject().value("paint").toObject();
+        QVERIFY(qAbs(road.value("line-width").toObject().value("stops").toArray().first().toArray().at(1).toDouble()-2.7) < 0.01);
+        QCOMPARE(road.value("line-color").toString(), QString("#ffffff"));
+        QCOMPARE(changed.at(3), original.at(2)); // railway unchanged
+        QVERIFY(changed.at(4).toObject().value("layout").toObject().value("text-size").toDouble() > 12);
+        QCOMPARE(layers(true,false).size(), 4);
     }
 
     void downloadedStyle()

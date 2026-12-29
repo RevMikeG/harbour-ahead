@@ -275,12 +275,13 @@ public:
 
     Q_INVOKABLE void cancelLocalMapStyle() { ++m_localMapGeneration; }
 
-    Q_INVOKABLE void requestLocalMapStyle(bool night)
+    Q_INVOKABLE void requestLocalMapStyle(bool night, bool buildings3d = false)
     {
         ++m_styleGeneration; // invalidate any in-flight online style response
         const int generation = ++m_localMapGeneration;
         const QString density = m_settings->mapLabels();
         const QStringList disabled = m_settings->disabledMapPoiGroups();
+        const bool emphasizeRoads = m_settings->localRoadEmphasis();
         QNetworkRequest request(LocalMapStyle::styleUrl(night));
 #if QT_VERSION >= QT_VERSION_CHECK(5, 9, 0)
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
@@ -295,13 +296,13 @@ public:
                 reply->abort();
         });
         QTimer::singleShot(8000, reply, [reply]() { if (reply->isRunning()) reply->abort(); });
-        connect(reply, &QNetworkReply::finished, this, [this, reply, generation, night, density, disabled]() {
+        connect(reply, &QNetworkReply::finished, this, [this, reply, generation, night, density, disabled, emphasizeRoads, buildings3d]() {
             reply->deleteLater();
             if (generation != m_localMapGeneration || m_settings->mapProvider() != "local")
                 return;
             const bool ok = reply->error() == QNetworkReply::NoError &&
                     reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200;
-            emit localMapStyleReady(ok ? LocalMapStyle::normalize(reply->readAll(), night, density, disabled) : QString());
+            emit localMapStyleReady(ok ? LocalMapStyle::normalize(reply->readAll(), night, density, disabled, emphasizeRoads, buildings3d) : QString());
         });
     }
 

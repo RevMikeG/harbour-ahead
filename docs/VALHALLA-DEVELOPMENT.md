@@ -389,13 +389,51 @@ GPS fix and a local server interruption. Verify reroute retains pending
 stops and preferences; verify charging detour, other providers, existing
 offline speed limits, and lane guidance.
 
+## 1.3.0-14 — route-side POIs and offline map appearance
+
+Combined -13 and -14. The Valhalla car planner exposes **Places along
+route** once a route is available. Scout Server's documented POST
+/v1/guide takes a selected route section as latitude/longitude arrays.
+Requests remain loopback-only with a 30-second timeout and bounded
+request/response size. Each section covers up to 48 km, searching within
+1.5 km of the route and requesting up to 60 places. Previous/next
+sections allow longer journeys to be searched; a result-limit warning
+is shown if a section may be incomplete. Results are locally checked
+against the section and ordered by approximate progress. Distances
+from the route are geometric rather than actual driving detour
+distances. Opening a place uses the existing PlaceCard and via-point
+workflow, so existing stop-order controls remain available. No
+live EV status is implied by OSM charging POIs. The normal search and
+active navigation controllers are not altered.
+
+In Settings > Maps and appearance, downloaded maps now have automatic,
+day and night colour modes independent of the app theme, wider road
+lines/larger road labels, and opt-in 3D buildings in the pitched view.
+Defaults preserve the existing appearance. Road emphasis retains the
+Scout style's class colours and existing zoom functions. Extrusion
+uses the OpenMapTiles render_height attribute when available, leaving
+footprints flat otherwise. The original POI visibility and label
+density filters remain in effect. Online map providers are unchanged.
+
+Tests cover section geometry, route-guide request contract, geometric
+filtering, and road/building style transformation. SDK and device
+verification are pending. Verify route POIs with network disabled and
+downloaded search data active, category selection, moving between
+sections, details, adding a via point, cancel/back, and server failure.
+Test day/night and road visibility in both themes, POI filters, pitched
+view with 3D buildings enabled/disabled, route overlay and lane guidance.
+Building height data and rendering depend on the downloaded tiles and
+the device's MapLibre implementation.
+
+References: OSM Scout Server README.api.md (route guide); OpenMapTiles
+schema (building layer).
+
 ## Remaining 1.3.0 development roadmap
 
 | Build | Scope |
 | --- | --- |
 | 1.3.0-12 | Combined alternatives, preferences, offline rerouting and GPS matching — device verification pending |
-| 1.3.0-13 | POIs along the planned route |
-| 1.3.0-14 | Map styling, road visibility and optional 3D buildings |
+| 1.3.0-14 | Combined route-side POIs and offline map styling, road visibility and optional 3D buildings — device verification pending |
 | 1.3.0-15 | Complete offline driving tests and performance improvements |
 | 1.3.0 | Public release after maintainer approval |
 

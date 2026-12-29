@@ -18,8 +18,28 @@ inline QUrl styleUrl(bool night)
                       : QStringLiteral("http://127.0.0.1:8553/v1/mbgl/style?style=osmbright"));
 }
 
+// Scale numeric values and legacy zoom-stop functions, without rewriting
+// class colours, road casing relationships, filters or arbitrary expressions.
+inline QJsonValue scaled(const QJsonValue &value, double factor)
+{
+    if (value.isDouble()) return qBound(0.0, value.toDouble()*factor, 128.0);
+    if (!value.isObject()) return value;
+    auto function = value.toObject();
+    auto stops = function.value("stops").toArray();
+    if (stops.isEmpty()) return value;
+    for (int i=0; i<stops.size(); ++i) {
+        auto stop = stops.at(i).toArray();
+        if (stop.size()!=2 || !stop.at(1).isDouble()) return value;
+        stop[1] = qBound(0.0, stop.at(1).toDouble()*factor, 128.0);
+        stops[i] = stop;
+    }
+    function["stops"] = stops;
+    return function;
+}
+
 inline QString normalize(const QByteArray &body, bool night, const QString &density,
-                         const QStringList &disabled = QStringList())
+                         const QStringList &disabled = QStringList(),
+                         bool emphasizeRoads = false, bool buildings3d = false)
 {
     if (body.size() > 2 * 1024 * 1024)
         return {};
@@ -36,6 +56,8 @@ inline QString normalize(const QByteArray &body, bool night, const QString &dens
     if (layers.isEmpty() || layers.size() > 512)
         return {};
     const auto categoryFilter = LocalPoiGroups::filter(disabled);
+    int buildingIndex = -1;
+    bool reservedId = false;
     const bool hideAllPois = LocalPoiGroups::canonical(disabled) == LocalPoiGroups::ids();
     for (int i = 0; i < layers.size(); ++i) {
         if (!layers.at(i).isObject())
@@ -50,6 +72,22 @@ inline QString normalize(const QByteArray &body, bool night, const QString &dens
             return {};
         const QString sourceLayer = layer.value("source-layer").toString();
         QJsonObject layout = layer.value("layout").toObject();
+        const QString id = layer.value("id").toString();
+        if (id == "ahead-local-buildings-3d") reservedId = true;
+        if (type == "fill" && sourceLayer == "building" && layout.value("visibility").toString() != "none")
+            buildingIndex = i;
+        if (emphasizeRoads && type == "line" && sourceLayer == "transportation") {
+            const QString lower = id.toLower();
+            if (!lower.contains("rail") && !lower.contains("ferry") && !lower.contains("aerial")) {
+                auto paint = layer.value("paint").toObject();
+                for (const auto &property : QStringList{"line-width", "line-gap-width"}) {
+                    if (paint.contains(property)) paint[property] = scaled(paint.value(property), 1.35);
+                }
+                if (!paint.isEmpty()) layer["paint"] = paint;
+            }
+        }
+        if (emphasizeRoads && type == "symbol" && sourceLayer == "transportation_name" && layout.contains("text-size"))
+            layout["text-size"] = scaled(layout.value("text-size"), 1.15);
         if (type == "symbol" && density == "minimal" &&
                 (sourceLayer == "poi" || sourceLayer == "housenumber"))
             layout["visibility"] = QStringLiteral("none");
@@ -90,6 +128,25 @@ inline QString normalize(const QByteArray &body, bool night, const QString &dens
         if (!layout.isEmpty())
             layer["layout"] = layout;
         layers[i] = layer;
+    }
+    if (buildings3d && buildingIndex >= 0 && !reservedId) {
+        // Extrude only buildings with the OpenMapTiles height attribute.
+        // Retain existing footprints and never assign a fictitious height.
+        // Insert immediately above the last original building fill, leaving
+        // road/label draw order intact.
+        const QJsonObject building{
+            {"id","ahead-local-buildings-3d"},{"type","fill-extrusion"},
+            {"source","osmscout"},{"source-layer","building"},{"minzoom",15},
+            {"filter",QJsonArray{"all", QJsonArray{"has","render_height"},
+                QJsonArray{">","render_height",0},QJsonArray{"!=","hide_3d",true}}},
+            {"paint",QJsonObject{
+                {"fill-extrusion-color", night ? "#50616d" : "#c7bba9"},
+                {"fill-extrusion-height",QJsonArray{"get","render_height"}},
+                {"fill-extrusion-base",QJsonArray{"coalesce",QJsonArray{"get","render_min_height"},0}},
+                {"fill-extrusion-opacity",0.88}
+            }}
+        };
+        layers.insert(buildingIndex+1, building);
     }
     const QString base = QStringLiteral("http://127.0.0.1:8553/v1/mbgl/");
     const QJsonObject source{

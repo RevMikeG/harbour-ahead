@@ -627,6 +627,17 @@ Item {
         item.dismissed.connect(function() { if (root.plannerPage === item) root.abandonPlanning() })
         item.openDetails.connect(function(){root.openDetails()})
         item.mapRequested.connect(function(){root.openRouteMapPreview()})
+        item.routePoisRequested.connect(function(){
+            var route=TripPlanner.selected
+            if (!root.planningActive || route.provider !== "valhalla" ||
+                    !route.coordinates || route.coordinates.length < 2) return
+            var page=root.nativePageStack.push(Qt.resolvedUrl("screens/RoutePoiScreen.qml"),
+                                               {"routeCoordinates":route.coordinates})
+            if (page) page.placeChosen.connect(function(place){
+                if(root.nativePageStack.currentPage===page && !page.routeChanged)
+                    root.openNativePlace(place,true,"via")
+            })
+        })
         item.editField.connect(function(field){root.chooseJourneyPlace(field,false)})
         item.transitTimeRequested.connect(function(){
             var page=root.nativePageStack.push(Qt.resolvedUrl("screens/TransitTimeScreen.qml"))

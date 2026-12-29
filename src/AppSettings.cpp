@@ -400,6 +400,46 @@ void AppSettings::setMapStyle(const QString &s)
     emit mapStyleChanged();
 }
 
+QString AppSettings::localMapColours() const
+{
+    const QString value = m_s.value("map/localColours", "auto").toString();
+    return value == "day" || value == "night" ? value : QStringLiteral("auto");
+}
+
+void AppSettings::setLocalMapColours(const QString &colours)
+{
+    if ((colours != "auto" && colours != "day" && colours != "night") || colours == localMapColours()) return;
+    m_s.setValue("map/localColours", colours);
+    m_s.sync();
+    emit localMapAppearanceChanged();
+}
+
+bool AppSettings::localRoadEmphasis() const
+{
+    return m_s.value("map/localRoadEmphasis", false).toBool();
+}
+
+void AppSettings::setLocalRoadEmphasis(bool enabled)
+{
+    if (enabled == localRoadEmphasis()) return;
+    m_s.setValue("map/localRoadEmphasis", enabled);
+    m_s.sync();
+    emit localMapAppearanceChanged();
+}
+
+bool AppSettings::localBuildings3d() const
+{
+    return m_s.value("map/localBuildings3d", false).toBool();
+}
+
+void AppSettings::setLocalBuildings3d(bool enabled)
+{
+    if (enabled == localBuildings3d()) return;
+    m_s.setValue("map/localBuildings3d", enabled);
+    m_s.sync();
+    emit localMapAppearanceChanged();
+}
+
 bool AppSettings::traffic() const { return m_s.value(QStringLiteral("map/traffic"), true).toBool(); }
 void AppSettings::setTraffic(bool on)
 {

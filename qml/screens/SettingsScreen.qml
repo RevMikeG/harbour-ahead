@@ -423,6 +423,33 @@ Silica.Page {
                 }
                 Silica.ComboBox {
                     width: parent.width
+                    visible: AppSettings.mapProvider === "local"
+                    label: qsTr("Downloaded map colours")
+                    currentIndex: AppSettings.localMapColours === "day" ? 1 : AppSettings.localMapColours === "night" ? 2 : 0
+                    menu: Silica.ContextMenu {
+                        Silica.MenuItem { text: qsTr("Automatic"); onClicked: AppSettings.localMapColours = "auto" }
+                        Silica.MenuItem { text: qsTr("Day"); onClicked: AppSettings.localMapColours = "day" }
+                        Silica.MenuItem { text: qsTr("Night"); onClicked: AppSettings.localMapColours = "night" }
+                    }
+                }
+                Silica.TextSwitch {
+                    width: parent.width
+                    visible: AppSettings.mapProvider === "local"
+                    text: qsTr("Emphasise roads")
+                    description: qsTr("Wider road lines and larger road labels on downloaded maps.")
+                    checked: AppSettings.localRoadEmphasis
+                    onClicked: AppSettings.localRoadEmphasis = checked
+                }
+                Silica.TextSwitch {
+                    width: parent.width
+                    visible: AppSettings.mapProvider === "local"
+                    text: qsTr("3D buildings on downloaded maps")
+                    description: qsTr("Show buildings with height data in the tilted driving view.")
+                    checked: AppSettings.localBuildings3d
+                    onClicked: AppSettings.localBuildings3d = checked
+                }
+                Silica.ComboBox {
+                    width: parent.width
                     label: qsTr("Vector map label density")
                     currentIndex: AppSettings.mapLabels === "minimal" ? 0 : AppSettings.mapLabels === "detailed" ? 2 : 1
                     menu: Silica.ContextMenu {
@@ -553,7 +580,9 @@ Silica.Page {
                 Silica.TextSwitch {
                     width: parent.width
                     text: qsTr("3D view while driving")
-                    description: qsTr("Tilted map with 3D buildings")
+                    description: AppSettings.mapProvider === "local"
+                        ? qsTr("Tilt the map while driving. Optional 3D buildings are configured under Maps and appearance.")
+                        : qsTr("Tilted map with 3D buildings")
                     checked: AppSettings.view3d
                     onClicked: AppSettings.view3d = checked
                 }

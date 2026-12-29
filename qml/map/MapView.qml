@@ -198,6 +198,11 @@ Item {
     readonly property bool vectorMap: !localMap && (AppSettings.mapProvider === "openfreemap"
         || !AppSettings.hasHereKey || (AppSettings.mapProvider === "auto" && root.view3d))
     onLocalMapChanged: root.applyStyle()
+    readonly property bool localNight: AppSettings.localMapColours === "night"
+        || (AppSettings.localMapColours === "auto" && M.dark)
+    onLocalNightChanged: if (root.localMap) root.applyStyle()
+    readonly property bool localExtrusions: root.view3d && AppSettings.localBuildings3d
+    onLocalExtrusionsChanged: if (root.localMap) root.applyStyle()
     property string localStyleKey: ""
     property string localMapState: ""
 
@@ -218,16 +223,17 @@ Item {
         nhOverlayRefresh.restart()
 
         if (root.localMap) {
-            var key = (M.dark ? "night" : "day") + ":" + AppSettings.mapLabels
+            var key = (root.localNight ? "night" : "day") + ":" + AppSettings.mapLabels
+                + ":" + AppSettings.localRoadEmphasis + ":" + root.localExtrusions
             var disabled = AppSettings.disabledMapPoiGroups
             for (var i = 0; i < disabled.length; ++i) key += ":" + disabled[i]
             if (root.localStyleKey === key) return
             // Never leave an online basemap active while switching to local.
             if (root.localMapState !== "ready")
-                mapLoader.item.setStyleJson(AppTools.blankLocalMapStyle(M.dark))
+                mapLoader.item.setStyleJson(AppTools.blankLocalMapStyle(root.localNight))
             root.localStyleKey = key
             root.localMapState = "loading"
-            AppTools.requestLocalMapStyle(M.dark)
+            AppTools.requestLocalMapStyle(root.localNight, root.localExtrusions)
             return
         }
         if (root.localMapState !== "") {
@@ -845,6 +851,7 @@ Item {
         onMapStyleChanged: root.applyStyle()
         onMapProviderChanged: root.applyStyle()
         onMapLabelsChanged: root.applyStyle()
+        onLocalMapAppearanceChanged: if (root.localMap) root.applyStyle()
         onDisabledMapPoiGroupsChanged: if (root.localMap) root.applyStyle()
         onHereApiKeyChanged: root.applyStyle()
         onTomtomApiKeyChanged: root.applyStyle()
@@ -865,7 +872,7 @@ Item {
                 mapLoader.item.setStyleJson(json)
                 root.localMapState = "ready"
             } else {
-                mapLoader.item.setStyleJson(AppTools.blankLocalMapStyle(M.dark))
+                mapLoader.item.setStyleJson(AppTools.blankLocalMapStyle(root.localNight))
                 root.localMapState = "unavailable"
             }
         }

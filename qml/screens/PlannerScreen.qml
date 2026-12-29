@@ -11,6 +11,7 @@ Silica.Page {
     signal closed()
     signal editField(string field)
     signal mapRequested()
+    signal routePoisRequested()
     signal dismissed()
     property bool preserveJourney: false
     property bool showRoutingPreferences: false
@@ -209,6 +210,13 @@ Silica.Page {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: TripPlanner.status[TripPlanner.selectedMode] === "error" || TripPlanner.status[TripPlanner.selectedMode] === "empty"
                 text: qsTr("Retry"); onClicked: TripPlanner.retrySelected()
+            }
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: TripPlanner.selectedMode === "car" && TripPlanner.selected.provider === "valhalla"
+                    && TripPlanner.status.car === "ok"
+                text: qsTr("Places along route")
+                onClicked: root.routePoisRequested()
             }
             Repeater {
                 model: TripPlanner.status[TripPlanner.selectedMode] === "ok" ? TripPlanner.results[TripPlanner.selectedMode] || [] : []

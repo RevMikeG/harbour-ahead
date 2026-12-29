@@ -28,6 +28,9 @@ class AppSettings : public QObject
     Q_PROPERTY(QString mapLabels READ mapLabels WRITE setMapLabels NOTIFY mapLabelsChanged)
     Q_PROPERTY(QStringList disabledMapPoiGroups READ disabledMapPoiGroups NOTIFY disabledMapPoiGroupsChanged)
     Q_PROPERTY(QString mapStyle READ mapStyle WRITE setMapStyle NOTIFY mapStyleChanged)
+    Q_PROPERTY(QString localMapColours READ localMapColours WRITE setLocalMapColours NOTIFY localMapAppearanceChanged)
+    Q_PROPERTY(bool localRoadEmphasis READ localRoadEmphasis WRITE setLocalRoadEmphasis NOTIFY localMapAppearanceChanged)
+    Q_PROPERTY(bool localBuildings3d READ localBuildings3d WRITE setLocalBuildings3d NOTIFY localMapAppearanceChanged)
     Q_PROPERTY(bool privateTrafficEnabled READ privateTrafficEnabled WRITE setPrivateTrafficEnabled NOTIFY privateTrafficChanged)
     Q_PROPERTY(QString privateTrafficUrl READ privateTrafficUrl NOTIFY privateTrafficChanged)
     Q_PROPERTY(QString privateTrafficId READ privateTrafficId NOTIFY privateTrafficChanged)
@@ -97,6 +100,12 @@ public:
     Q_INVOKABLE void setAllMapPoiGroupsEnabled(bool enabled);
     QString mapStyle() const;
     void setMapStyle(const QString &s);
+    QString localMapColours() const;
+    void setLocalMapColours(const QString &colours);
+    bool localRoadEmphasis() const;
+    void setLocalRoadEmphasis(bool enabled);
+    bool localBuildings3d() const;
+    void setLocalBuildings3d(bool enabled);
     bool privateTrafficEnabled() const;
     void setPrivateTrafficEnabled(bool on);
     QString privateTrafficUrl() const;
@@ -181,6 +190,7 @@ signals:
     void mapLabelsChanged();
     void disabledMapPoiGroupsChanged();
     void mapStyleChanged();
+    void localMapAppearanceChanged();
     void privateTrafficChanged();
     void openIncidentsOnlyChanged();
     void trafficChanged();

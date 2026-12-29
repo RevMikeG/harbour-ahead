@@ -34,6 +34,7 @@
 #include "TrafficIncidents.h"
 #include "RoadAlerts.h"
 #include "SearchController.h"
+#include "RoutePoiController.h"
 #include "ChargingStations.h"
 #include "ChargingDetour.h"
 #include "SignPacks.h"
@@ -168,6 +169,7 @@ int main(int argc, char *argv[])
         });
 
     SearchController search(&settings, &client);
+    RoutePoiController routePois;
     ChargingStations charging;
     ChargingStations chargingMap;
     ChargingDetour chargingDetour(&settings, &client);
@@ -194,6 +196,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("TransitBoard"), &transitBoard);
     ctx->setContextProperty(QStringLiteral("RailwayJourney"), &railwayJourney);
     ctx->setContextProperty(QStringLiteral("SearchController"), &search);
+    ctx->setContextProperty(QStringLiteral("RoutePois"), &routePois);
     ctx->setContextProperty(QStringLiteral("ChargingStations"), &charging);
     ctx->setContextProperty(QStringLiteral("ChargingMap"), &chargingMap);
     ctx->setContextProperty(QStringLiteral("ChargingDetour"), &chargingDetour);

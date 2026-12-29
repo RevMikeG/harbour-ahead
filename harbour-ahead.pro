@@ -23,6 +23,7 @@ SOURCES += \
     src/TransitousClient.cpp \
     src/TripPlanner.cpp \
     src/SearchController.cpp \
+    src/RoutePoiController.cpp \
     src/ChargingStations.cpp \
     src/ChargingDetour.cpp \
     src/NavGeo.cpp \
@@ -54,6 +55,8 @@ HEADERS += \
     src/TransitousClient.h \
     src/TripPlanner.h \
     src/SearchController.h \
+    src/RoutePoiController.h \
+    src/RoutePoiSearch.h \
     src/LocalPlaceSearch.h \
     src/ChargingStations.h \
     src/ChargingDetour.h \

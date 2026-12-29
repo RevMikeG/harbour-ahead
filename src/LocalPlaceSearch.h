@@ -106,7 +106,7 @@ inline QVariantMap mapPoiDetails(const QVariantMap &place, const QVariantList &r
 }
 
 inline QVariantList parse(const QJsonObject &root, bool nearby,
-                          const QGeoCoordinate &center, bool *valid)
+                          const QGeoCoordinate &center, bool *valid, int limit = 20)
 {
     *valid = false;
     const QJsonValue value = root.value(nearby ? "results" : "result");
@@ -153,7 +153,7 @@ inline QVariantList parse(const QJsonObject &root, bool nearby,
             {"website", website(item.value("website"))},
             {"lat", pos.latitude()}, {"lng", pos.longitude()},
             {"navLat", pos.latitude()}, {"navLng", pos.longitude()}, {"distance", distance}});
-        if (out.size() == 20) break;
+        if (out.size() >= qBound(1, limit, 60)) break;
     }
     *valid = rows.isEmpty() || !out.isEmpty();
     return out;

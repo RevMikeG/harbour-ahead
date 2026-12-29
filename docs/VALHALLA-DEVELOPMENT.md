@@ -153,3 +153,36 @@ palettes, verify minimal density, open Nearby POIs without a current GPS
 fix, check each category and named search in a downloaded area, and confirm
 existing address search, online search and route planning. Deterministic
 tests cover the new style sizing and unnamed nearby result handling.
+
+## 1.3.0-5 — Search pulley and place contact details
+
+Search's pulley now contains Nearby POIs alongside the existing EV charging
+station search and, when relevant, Select on map. The category list is
+expanded within Search, keeping the pulley inside the project's four-item
+limit. Petrol stations use the offline OSM fuel category, not the existing
+EV charging provider. The previous offline categories remain available,
+with convenience shops, pubs, hotels, toilets, cash machines, hospitals,
+railway stations, bus stops, places of worship and attractions added from
+the documented Geocoder-NLP tag inventory. Closing the list restores the
+previous search view. Explicitly enabling offline search still changes the
+search provider and can be reversed in Settings.
+
+Selecting an offline search result from ordinary Search opens Place details.
+The geocoder's actual category, phone and HTTP(S) website fields are retained,
+with the existing address/postcode and distance, and the website may be
+opened explicitly. Missing contact data is omitted. Website schemes and
+credentials are validated before a link is exposed. The current
+OSM Scout Server search/guide responses do not expose opening hours.
+Existing Place details directions, saving and charging/transit actions
+remain intact.
+
+Direct taps on rendered basemap POIs are not implemented: the documented
+MapboxMap QML API does not expose a rendered-feature hit test. Do not
+approximate a tapped feature with an unrelated nearby search result.
+
+Device verification: open the pulley, choose each category, verify results
+and select a known named POI with contact details; open its website and
+check that a missing website is not shown. Verify normal address search,
+saved destinations, EV charging, map previews and driving. Source tests
+cover accepted category tags, contact-field preservation and rejected URL
+schemes; SDK and device verification remain outstanding.

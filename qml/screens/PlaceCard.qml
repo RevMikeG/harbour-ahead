@@ -55,6 +55,65 @@ Silica.Page {
                 text: Fmt.distance(root.place.distance || 0, AppSettings.units)
                 color: Silica.Theme.secondaryColor
             }
+            Column {
+                width: parent.width
+                spacing: Silica.Theme.paddingMedium
+                visible: root.place.provider === "osmscout"
+                Repeater {
+                    model: [
+                        {label: qsTr("Category"), value: root.place.category || "", link: false},
+                        {label: qsTr("Postcode"), value: root.place.postalCode
+                            && String(root.place.address || "").indexOf(root.place.postalCode) === -1
+                            ? root.place.postalCode : "", link: false},
+                        {label: qsTr("Phone"), value: root.place.phone || "", link: false},
+                        {label: qsTr("Website"), value: root.place.website || "", link: true}
+                    ]
+                    delegate: Item {
+                        width: parent.width
+                        visible: modelData.value.length > 0
+                        height: visible ? infoColumn.height + 2*Silica.Theme.paddingSmall : 0
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: modelData.link && parent.visible
+                            onClicked: {
+                                // The local parser only admits HTTP(S) links.
+                                if (/^https?:\/\//i.test(modelData.value))
+                                    Qt.openUrlExternally(modelData.value)
+                            }
+                        }
+                        Column {
+                            id: infoColumn
+                            x: Silica.Theme.horizontalPageMargin
+                            width: parent.width - 2*x
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Silica.Theme.paddingSmall
+                            Silica.Label {
+                                width: parent.width
+                                text: modelData.label
+                                color: Silica.Theme.secondaryColor
+                                font.pixelSize: Silica.Theme.fontSizeSmall
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                            }
+                            Silica.Label {
+                                width: parent.width
+                                text: modelData.value
+                                textFormat: Text.PlainText
+                                color: modelData.link ? Silica.Theme.highlightColor : Silica.Theme.primaryColor
+                                wrapMode: Text.WrapAnywhere
+                            }
+                        }
+                    }
+                }
+                Silica.Label {
+                    x: Silica.Theme.horizontalPageMargin
+                    width: parent.width - 2*x
+                    text: qsTr("Downloaded OpenStreetMap data")
+                    font.pixelSize: Silica.Theme.fontSizeExtraSmall
+                    color: Silica.Theme.secondaryColor
+                    wrapMode: Text.WordWrap
+                }
+            }
             Silica.Button {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("View on map")

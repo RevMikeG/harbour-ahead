@@ -31,7 +31,12 @@ inline bool supportedCategory(const QString &type)
     return type == "amenity_fuel" || type == "amenity_parking" ||
            type == "amenity_cafe" || type == "amenity_restaurant" ||
            type == "shop_supermarket" || type == "amenity_pharmacy" ||
-           type == "amenity_charging_station";
+           type == "amenity_charging_station" || type == "shop_convenience" ||
+           type == "amenity_pub" || type == "tourism_hotel" ||
+           type == "amenity_toilets" || type == "amenity_atm" ||
+           type == "amenity_hospital" || type == "railway_station" ||
+           type == "highway_bus_stop" || type == "amenity_place_of_worship" ||
+           type == "tourism_attraction";
 }
 
 inline QUrl nearbyUrl(const QString &type, const QGeoCoordinate &center)
@@ -43,6 +48,23 @@ inline QUrl nearbyUrl(const QString &type, const QGeoCoordinate &center)
     url += "&lat=" + QByteArray::number(center.latitude(), 'f', 6);
     url += "&lng=" + QByteArray::number(center.longitude(), 'f', 6);
     return QUrl::fromEncoded(url);
+}
+
+// The geocoder exposes contact fields in both search and guide responses.
+// Permit only explicitly supplied HTTP(S) websites, never arbitrary URL schemes.
+inline QString website(const QJsonValue &value)
+{
+    const QString raw = value.toString().trimmed();
+    if (raw.isEmpty() || raw.size() > 2048)
+        return {};
+    for (const QChar ch : raw)
+        if (ch.isSpace() || ch.unicode() < 32 || ch.unicode() == 127)
+            return {};
+    const QUrl url(raw, QUrl::StrictMode);
+    if (!url.isValid() || (url.scheme() != "http" && url.scheme() != "https") ||
+            url.host().isEmpty() || !url.userInfo().isEmpty())
+        return {};
+    return QString::fromUtf8(url.toEncoded());
 }
 
 inline QVariantList parse(const QJsonObject &root, bool nearby,
@@ -88,6 +110,9 @@ inline QVariantList parse(const QJsonObject &root, bool nearby,
         const double distance = center.isValid() ? center.distanceTo(pos) : -1;
         out.append(QVariantMap{{"id", id}, {"provider", "osmscout"}, {"title", title},
             {"address", address}, {"resultType", kind}, {"category", type},
+            {"postalCode", postcode},
+            {"phone", item.value("phone").toString().trimmed().left(128)},
+            {"website", website(item.value("website"))},
             {"lat", pos.latitude()}, {"lng", pos.longitude()},
             {"navLat", pos.latitude()}, {"navLng", pos.longitude()}, {"distance", distance}});
         if (out.size() == 20) break;

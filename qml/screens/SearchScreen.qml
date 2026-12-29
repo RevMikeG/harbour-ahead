@@ -129,29 +129,10 @@ Silica.Page {
             }
         }
 
-        Silica.Button {
-            id: poiButton
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width - 2 * Silica.Theme.horizontalPageMargin
-            text: !SearchController.localSearch ? qsTr("Enable offline POI search")
-                : root.poiCategoriesOpen ? qsTr("Hide nearby POIs") : qsTr("Nearby POIs (10 km)")
-            onClicked: {
-                pill.focus = false
-                Qt.inputMethod.hide()
-                if (!SearchController.localSearch) {
-                    AppSettings.searchProvider = "local"
-                    root.poiCategoriesOpen = SearchController.localSearch
-                } else {
-                    root.poiCategoriesOpen = !root.poiCategoriesOpen
-                }
-                list.positionViewAtBeginning()
-            }
-        }
-
         Silica.SilicaListView {
             id: list
             width: parent.width
-            height: Math.max(0, root.height - heading.height - pill.height - poiButton.height)
+            height: Math.max(0, root.height - heading.height - pill.height)
             clip: true
             Silica.VerticalScrollDecorator {}
             flickableDirection: Flickable.VerticalFlick
@@ -174,6 +155,21 @@ Silica.Page {
                         pill.focus = false
                         Qt.inputMethod.hide()
                         root.chargingRequested()
+                    }
+                }
+                Silica.MenuItem {
+                    text: !SearchController.localSearch ? qsTr("Enable offline POI search")
+                        : root.poiCategoriesOpen ? qsTr("Hide nearby POIs") : qsTr("Nearby POIs (10 km)")
+                    onClicked: {
+                        pill.focus = false
+                        Qt.inputMethod.hide()
+                        if (!SearchController.localSearch) {
+                            AppSettings.searchProvider = "local"
+                            root.poiCategoriesOpen = SearchController.localSearch
+                        } else {
+                            root.poiCategoriesOpen = !root.poiCategoriesOpen
+                        }
+                        list.positionViewAtBeginning()
                     }
                 }
             }
@@ -222,12 +218,22 @@ Silica.Page {
                     Repeater {
                         model: [
                             {type: "amenity_fuel", name: qsTr("Petrol stations")},
-                            {type: "amenity_charging_station", name: qsTr("EV charging points")},
                             {type: "amenity_parking", name: qsTr("Parking")},
                             {type: "amenity_cafe", name: qsTr("Cafés")},
                             {type: "amenity_restaurant", name: qsTr("Restaurants")},
                             {type: "shop_supermarket", name: qsTr("Supermarkets")},
-                            {type: "amenity_pharmacy", name: qsTr("Pharmacies")}
+                            {type: "amenity_pharmacy", name: qsTr("Pharmacies")},
+                            {type: "shop_convenience", name: qsTr("Convenience shops")},
+                            {type: "amenity_pub", name: qsTr("Pubs")},
+                            {type: "tourism_hotel", name: qsTr("Hotels")},
+                            {type: "amenity_toilets", name: qsTr("Public toilets")},
+                            {type: "amenity_atm", name: qsTr("Cash machines")},
+                            {type: "amenity_hospital", name: qsTr("Hospitals")},
+                            {type: "railway_station", name: qsTr("Railway stations")},
+                            {type: "highway_bus_stop", name: qsTr("Bus stops")},
+                            {type: "amenity_place_of_worship", name: qsTr("Places of worship")},
+                            {type: "tourism_attraction", name: qsTr("Attractions")},
+                            {type: "amenity_charging_station", name: qsTr("EV charging points (offline)")}
                         ]
                         delegate: Silica.BackgroundItem {
                             width: parent.width
@@ -254,13 +260,13 @@ Silica.Page {
                 Silica.BusyIndicator {
                     anchors.horizontalCenter: parent.horizontalCenter
                     size: Silica.BusyIndicatorSize.Small
-                    running: SearchController.busy
+                    running: SearchController.busy && !root.poiCategoriesOpen
                     visible: running
                 }
                 Silica.Label {
                     x: Silica.Theme.horizontalPageMargin
                     width: parent.width - 2*x
-                    visible: SearchController.query.length > 0 && SearchController.error.length > 0
+                    visible: !root.poiCategoriesOpen && SearchController.query.length > 0 && SearchController.error.length > 0
                     height: visible ? implicitHeight : 0
                     text: SearchController.error
                     wrapMode: Text.WordWrap
@@ -282,7 +288,8 @@ Silica.Page {
                     }
                 }
             }
-            model: SearchController.query.length === 0
+            model: root.poiCategoriesOpen && SearchController.localSearch ? []
+                   : SearchController.query.length === 0
                    ? root.destinationRows(AppSettings.home, AppSettings.work, AppSettings.savedPlaces, AppSettings.recents, root.showSavedPlaces)
                    : SearchController.results.map(function(p) {
                        return {place: p, title: p.title, subtitle: p.address === p.title ? "" : (p.address || ""),

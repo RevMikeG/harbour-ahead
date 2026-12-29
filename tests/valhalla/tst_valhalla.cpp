@@ -137,6 +137,14 @@ private slots:
         QCOMPARE(QUrlQuery(guide).queryItemValue("radius"), QString("10000"));
         QVERIFY(LocalPlaceSearch::nearbyUrl("amenity_fuel", QGeoCoordinate()).isEmpty());
         QVERIFY(LocalPlaceSearch::nearbyUrl("https://example.invalid", QGeoCoordinate(53.9,-2)).isEmpty());
+        const QStringList moreCategories = {"shop_convenience", "amenity_pub", "tourism_hotel",
+            "amenity_toilets", "amenity_atm", "amenity_hospital", "railway_station",
+            "highway_bus_stop", "amenity_place_of_worship", "tourism_attraction"};
+        for (const QString &category : moreCategories) {
+            const auto nearby = LocalPlaceSearch::nearbyUrl(category, QGeoCoordinate(53.9,-2));
+            QVERIFY(!nearby.isEmpty());
+            QCOMPARE(QUrlQuery(nearby).queryItemValue("poitype"), category);
+        }
     }
 
     void localSearchResults()
@@ -156,6 +164,9 @@ private slots:
         const QVariantMap item = result.first().toMap();
         QCOMPARE(item.value("provider").toString(), QString("osmscout"));
         QCOMPARE(item.value("address").toString(), QString("Skipton, BD23"));
+        QCOMPARE(item.value("postalCode").toString(), QString("BD23"));
+        QVERIFY(item.value("website").toString().isEmpty());
+        QVERIFY(item.value("phone").toString().isEmpty());
         QCOMPARE(item.value("lat"), item.value("navLat"));
         QCOMPARE(item.value("lng"), item.value("navLng"));
         QVERIFY(item.value("distance").toDouble() > 0);
@@ -180,6 +191,32 @@ private slots:
         QVERIFY(!valid);
         QVERIFY(LocalPlaceSearch::parse(QJsonObject{}, false, QGeoCoordinate(), &valid).isEmpty());
         QVERIFY(!valid);
+    }
+
+    void localPoiContactDetails()
+    {
+        QJsonObject place{{"title", "Example Cafe"}, {"type", "Cafe"},
+            {"lat", 53.9}, {"lng", -2.0}, {"phone", "+44 1234 567890"},
+            {"website", "https://example.invalid/menu"}};
+        bool valid = false;
+        const auto results = LocalPlaceSearch::parse(
+            QJsonObject{{"results", QJsonArray{place}}}, true, QGeoCoordinate(53.9,-2), &valid);
+        QVERIFY(valid);
+        QCOMPARE(results.size(), 1);
+        const auto result = results.first().toMap();
+        QCOMPARE(result.value("category").toString(), QString("Cafe"));
+        QCOMPARE(result.value("phone").toString(), QString("+44 1234 567890"));
+        QCOMPARE(result.value("website").toString(), QString("https://example.invalid/menu"));
+        const QStringList invalidLinks = {"file:///tmp/test", "javascript:alert(1)",
+            "https://user:pass@example.invalid/", "https://", "tel:123", "https://example.invalid/a b"};
+        for (const QString &link : invalidLinks) {
+            place["website"] = link;
+            const auto parsed = LocalPlaceSearch::parse(
+                QJsonObject{{"result", QJsonArray{place}}}, false, QGeoCoordinate(), &valid);
+            QVERIFY(valid);
+            QCOMPARE(parsed.size(), 1);
+            QVERIFY(parsed.first().toMap().value("website").toString().isEmpty());
+        }
     }
 
     void localRequest()

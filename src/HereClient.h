@@ -32,8 +32,11 @@ public:
 private:
     QPointer<QNetworkReply> send(const QUrl &url, const QByteArray &body, bool post, const QString &fixture, Callback cb);
 
+    QPointer<QNetworkReply> sendLocalRoute(const QUrl &url, Callback cb);
+
     AppSettings *m_usageSettings = nullptr;
     QNetworkAccessManager m_nam;
+    QNetworkAccessManager m_localRouting;
     QString m_fixtureDir;
 };
 

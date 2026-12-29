@@ -9,6 +9,8 @@
 #include "LocalMapPoi.h"
 #include "LocalPlaceSearch.h"
 #include "OfflineMapStatus.h"
+#include "LocalRouteTransport.h"
+#include "LocalHttpTransport.h"
 
 namespace {
 const QJsonArray a{-2.0, 53.0};
@@ -98,6 +100,58 @@ private slots:
         QVERIFY(!OfflineMapStatus::active("[]"));
         QVERIFY(!OfflineMapStatus::active("not json"));
         QVERIFY(!OfflineMapStatus::active(QByteArray(OfflineMapStatus::MaxBytes + 1, ' ')));
+    }
+
+    void localRoutingTransport()
+    {
+        const auto url = HereUrls::valhallaDriving({53.0, -2.0}, {53.1, -2.1}, {}, "en-GB");
+        QVERIFY(LocalRouteTransport::trustedUrl(url));
+        for (const auto &bad : {
+                "https://127.0.0.1:8553/v2/route",
+                "http://localhost:8553/v2/route",
+                "http://127.0.0.1:8554/v2/route",
+                "http://127.0.0.1:8553/v1/route",
+                "http://127.0.0.1:8553/v2/route#fragment",
+                "http://user:password@127.0.0.1:8553/v2/route",
+                "https://example.invalid/v2/route"}) {
+            QVERIFY(!LocalRouteTransport::trustedUrl(QUrl(QString::fromLatin1(bad))));
+        }
+        const auto req = LocalRouteTransport::request(url);
+        QCOMPARE(req.url(), url);
+        QCOMPARE(req.attribute(QNetworkRequest::CacheLoadControlAttribute).toInt(),
+                 int(QNetworkRequest::AlwaysNetwork));
+        QVERIFY(!req.attribute(QNetworkRequest::CacheSaveControlAttribute).toBool());
+        QCOMPARE(req.attribute(QNetworkRequest::CookieLoadControlAttribute).toInt(),
+                 int(QNetworkRequest::Manual));
+        QCOMPARE(req.attribute(QNetworkRequest::CookieSaveControlAttribute).toInt(),
+                 int(QNetworkRequest::Manual));
+        QCOMPARE(req.attribute(QNetworkRequest::AuthenticationReuseAttribute).toInt(),
+                 int(QNetworkRequest::Manual));
+#if QT_VERSION >= QT_VERSION_CHECK(5, 9, 0)
+        QCOMPARE(req.attribute(QNetworkRequest::RedirectPolicyAttribute).toInt(),
+                 int(QNetworkRequest::ManualRedirectPolicy));
+#else
+        QCOMPARE(req.attribute(QNetworkRequest::FollowRedirectsAttribute), QVariant(false));
+#endif
+        QVERIFY(!req.hasRawHeader("Authorization"));
+        QVERIFY(!req.hasRawHeader("Cookie"));
+
+        QNetworkAccessManager manager;
+        LocalHttpTransport::configure(manager);
+        QCOMPARE(manager.proxy().type(), QNetworkProxy::NoProxy);
+
+        QJsonObject result;
+        QVERIFY(LocalRouteTransport::parseResponse(200, R"({"code":"Ok"})", result));
+        QCOMPARE(result.value("code").toString(), QString("Ok"));
+        for (int status : {0, 301, 302, 307, 401, 500}) {
+            QVERIFY(!LocalRouteTransport::parseResponse(status, R"({"code":"Ok"})", result));
+            QVERIFY(result.isEmpty());
+        }
+        QVERIFY(!LocalRouteTransport::parseResponse(200, "[]", result));
+        QVERIFY(!LocalRouteTransport::parseResponse(200, "not JSON", result));
+        QVERIFY(!LocalRouteTransport::parseResponse(200, QByteArray(), result));
+        QVERIFY(!LocalRouteTransport::parseResponse(200,
+            QByteArray(LocalRouteTransport::MaxResponseBytes + 1, ' '), result));
     }
 
     void downloadedStyle()

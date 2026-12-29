@@ -324,3 +324,53 @@ required. On device, verify Scout Server stopped/running, no Sailjail
 errors, local maps/search/routing, HERE guidance, active/compatible
 lane distinction, exits and close successive motorway junctions while
 stationary or with a passenger operating the test device.
+
+## 1.3.0-10 — local routing connection resilience
+
+1.3.0-9 passed maintainer device testing. Isolate Valhalla route
+calculation (planning, rerouting and charging detour calculations) in a
+dedicated network manager with no proxy, cookies, cached credentials,
+redirects or automatic online fallback. On Qt 5 the local-only manager
+explicitly permits loopback requests independently of the online manager.
+The same local-only accessibility setting is reapplied before the
+existing map-style, address/POI and Scout Server activation requests.
+MapLibre tile rendering itself is unchanged.
+Only the exact HTTP loopback routing endpoint is accepted. Each local
+response has a 30-second deadline and a 32 MiB response limit, with
+incremental reads and strict HTTP 200/JSON-object validation. Failures
+return an explicit local routing error. The established navigation
+failure handling keeps the previous route, retries with backoff and
+preserves pending stops; no GPS matching or routing preference changes
+are included here. HERE and TomTom still use the existing online path.
+
+Regression tests check the endpoint and request attributes, proxy
+configuration, invalid responses, redirects and the response size limit.
+Qt 5.6 API compatibility was reviewed against upstream headers and
+implementation; compilation and real-device offline behaviour still
+need verification. Test with downloaded maps and a known in-region route,
+using a map-selected origin initially to avoid cold GPS acquisition:
+- With Wi-Fi and mobile data disabled, plan a Valhalla route and start
+  guidance. Confirm downloaded maps, POI search and routing remain usable.
+- Simulate a missed turn or use a passenger-operated device; confirm
+  an existing route can reroute with the local provider.
+- Stop OSM Scout Server during a route calculation, verify failure
+  feedback, and restart it. Verify planning succeeds on a fresh attempt
+  and active guidance retains its previous route until a usable
+  replacement is available.
+- Re-enable connectivity and verify other configured providers still work.
+- Do not assume a successful connection means all regional tiles or
+  routing graphs are present.
+
+## Remaining 1.3.0 development roadmap
+
+| Build | Scope |
+| --- | --- |
+| 1.3.0-11 | Alternative routes and routing preferences |
+| 1.3.0-12 | Offline rerouting and improved GPS map matching |
+| 1.3.0-13 | POIs along the planned route |
+| 1.3.0-14 | Map styling, road visibility and optional 3D buildings |
+| 1.3.0-15 | Complete offline driving tests and performance improvements |
+| 1.3.0 | Public release after maintainer approval |
+
+Retain existing offline speed limits. Leave the personal Darwin
+integration unchanged and BODS deferred.

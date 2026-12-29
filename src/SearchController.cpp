@@ -5,6 +5,7 @@
 #include "ItineraryParser.h"
 #include "LocalPlaceSearch.h"
 #include "LocalMapPoi.h"
+#include "LocalHttpTransport.h"
 #include <QSharedPointer>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -257,6 +258,7 @@ void SearchController::runLocal(bool discover)
 #endif
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
     request.setRawHeader("Accept", "application/json");
+    LocalHttpTransport::configure(m_localNetwork);
     QNetworkReply *reply = m_localNetwork.get(request);
     m_reply = reply;
     setBusy(true);
@@ -328,6 +330,7 @@ void SearchController::requestMapPois(double lat, double lng, double zoom,
         request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, false);
 #endif
         // Default Qt HTTP handling decompresses Content-Encoding: gzip.
+        LocalHttpTransport::configure(m_localNetwork);
         QNetworkReply *reply = m_localNetwork.get(request);
         m_mapPoiReplies.append(reply);
         const auto body = QSharedPointer<QByteArray>::create();
@@ -383,6 +386,7 @@ void SearchController::requestMapPoiDetails(const QVariantMap &place)
     request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, false);
 #endif
     request.setRawHeader("Accept", "application/json");
+    LocalHttpTransport::configure(m_localNetwork);
     QNetworkReply *reply = m_localNetwork.get(request);
     m_mapPoiDetailsReply = reply;
     QTimer::singleShot(5000, reply, [reply]() { if (reply->isRunning()) reply->abort(); });

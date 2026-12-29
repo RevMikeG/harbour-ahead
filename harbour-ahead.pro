@@ -45,6 +45,8 @@ HEADERS += \
     src/LocalPoiGroups.h \
     src/AppSettings.h \
     src/HereClient.h \
+    src/LocalRouteTransport.h \
+    src/LocalHttpTransport.h \
     src/HereUrls.h \
     src/FlexiblePolyline.h \
     src/ItineraryParser.h \

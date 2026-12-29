@@ -28,6 +28,7 @@
 
 #include "AppVersion.h"
 #include "LocalMapStyle.h"
+#include "LocalHttpTransport.h"
 
 // ---- 3D (vector) driving style helpers -------------------------------
 // Flips the lightness of one CSS-style colour string (hsl/hsla/rgb/rgba/#hex)
@@ -287,6 +288,7 @@ public:
         request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, false);
 #endif
         request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+        LocalHttpTransport::configure(m_localMapNetwork);
         QNetworkReply *reply = m_localMapNetwork.get(request);
         connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64 total) {
             if (received > 2 * 1024 * 1024 || total > 2 * 1024 * 1024)

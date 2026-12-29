@@ -1,5 +1,6 @@
 #include "OfflineMapController.h"
 #include "OfflineMapStatus.h"
+#include "LocalHttpTransport.h"
 
 #include <QNetworkProxy>
 #include <QNetworkReply>
@@ -31,6 +32,7 @@ void OfflineMapController::refresh()
 #else
     request.setAttribute(QNetworkRequest::FollowRedirectsAttribute, false);
 #endif
+    LocalHttpTransport::configure(m_network);
     auto *reply = m_network.get(request);
     reply->setReadBufferSize(OfflineMapStatus::MaxBytes + 1);
     auto bytes = QSharedPointer<QByteArray>::create();

@@ -14,6 +14,9 @@ Silica.Page {
     property bool allowMapSelection: false
     property bool showSavedPlaces: false
     property bool choosingCountry: false
+    property bool poiCategoriesOpen: false
+    property real nearbyLat: NaN
+    property real nearbyLng: NaN
     readonly property var countries: [
         {code: "AUT", name: qsTr("Austria")},
         {code: "BEL", name: qsTr("Belgium")},
@@ -115,7 +118,10 @@ Silica.Page {
             label: qsTr("Search")
             placeholderText: qsTr("Search")
             text: SearchController.query
-            onTextChanged: if (SearchController.query !== text) SearchController.query = text
+            onTextChanged: if (SearchController.query !== text) {
+                root.poiCategoriesOpen = false
+                SearchController.query = text
+            }
             Silica.EnterKey.onClicked: {
                 SearchController.submit()
                 focus = false
@@ -123,10 +129,29 @@ Silica.Page {
             }
         }
 
+        Silica.Button {
+            id: poiButton
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - 2 * Silica.Theme.horizontalPageMargin
+            text: !SearchController.localSearch ? qsTr("Enable offline POI search")
+                : root.poiCategoriesOpen ? qsTr("Hide nearby POIs") : qsTr("Nearby POIs (10 km)")
+            onClicked: {
+                pill.focus = false
+                Qt.inputMethod.hide()
+                if (!SearchController.localSearch) {
+                    AppSettings.searchProvider = "local"
+                    root.poiCategoriesOpen = SearchController.localSearch
+                } else {
+                    root.poiCategoriesOpen = !root.poiCategoriesOpen
+                }
+                list.positionViewAtBeginning()
+            }
+        }
+
         Silica.SilicaListView {
             id: list
             width: parent.width
-            height: Math.max(0, root.height - heading.height - pill.height)
+            height: Math.max(0, root.height - heading.height - pill.height - poiButton.height)
             clip: true
             Silica.VerticalScrollDecorator {}
             flickableDirection: Flickable.VerticalFlick
@@ -179,33 +204,49 @@ Silica.Page {
                     width: parent.width - 2*x
                     visible: SearchController.localSearch
                     font.pixelSize: Silica.Theme.fontSizeSmall
-                    text: qsTr("Downloaded search · OpenStreetMap") + "\n" + qsTr("Nearby searches use your last known location.")
+                    text: qsTr("Downloaded search · OpenStreetMap")
                     color: Silica.Theme.secondaryColor
                     wrapMode: Text.WordWrap
                 }
-                Silica.ComboBox {
+                Column {
                     width: parent.width
-                    visible: SearchController.localSearch
-                    label: qsTr("Nearby places (10 km)")
-                    value: qsTr("Choose a category")
-                    menu: Silica.ContextMenu {
-                        Repeater {
-                            model: [
-                                {type: "amenity_fuel", name: qsTr("Petrol stations")},
-                                {type: "amenity_charging_station", name: qsTr("EV charging points")},
-                                {type: "amenity_parking", name: qsTr("Parking")},
-                                {type: "amenity_cafe", name: qsTr("Cafés")},
-                                {type: "amenity_restaurant", name: qsTr("Restaurants")},
-                                {type: "shop_supermarket", name: qsTr("Supermarkets")},
-                                {type: "amenity_pharmacy", name: qsTr("Pharmacies")}
-                            ]
-                            delegate: Silica.MenuItem {
+                    visible: root.poiCategoriesOpen && SearchController.localSearch
+                    Silica.Label {
+                        x: Silica.Theme.horizontalPageMargin
+                        width: parent.width - 2*x
+                        font.pixelSize: Silica.Theme.fontSizeSmall
+                        text: qsTr("Within 10 km of the map centre (or last known location).")
+                        color: Silica.Theme.secondaryColor
+                        wrapMode: Text.WordWrap
+                    }
+                    Repeater {
+                        model: [
+                            {type: "amenity_fuel", name: qsTr("Petrol stations")},
+                            {type: "amenity_charging_station", name: qsTr("EV charging points")},
+                            {type: "amenity_parking", name: qsTr("Parking")},
+                            {type: "amenity_cafe", name: qsTr("Cafés")},
+                            {type: "amenity_restaurant", name: qsTr("Restaurants")},
+                            {type: "shop_supermarket", name: qsTr("Supermarkets")},
+                            {type: "amenity_pharmacy", name: qsTr("Pharmacies")}
+                        ]
+                        delegate: Silica.BackgroundItem {
+                            width: parent.width
+                            height: Math.max(Silica.Theme.itemSizeSmall, categoryLabel.implicitHeight + 2*Silica.Theme.paddingMedium)
+                            onClicked: {
+                                root.poiCategoriesOpen = false
+                                pill.focus = false
+                                Qt.inputMethod.hide()
+                                SearchController.searchNearby(modelData.type, modelData.name, root.nearbyLat, root.nearbyLng)
+                                list.positionViewAtBeginning()
+                            }
+                            Silica.Label {
+                                id: categoryLabel
+                                x: Silica.Theme.horizontalPageMargin
+                                width: parent.width - 2*x
+                                anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.name
-                                onClicked: {
-                                    pill.focus = false
-                                    Qt.inputMethod.hide()
-                                    SearchController.searchNearby(modelData.type, modelData.name)
-                                }
+                                color: parent.highlighted ? Silica.Theme.highlightColor : Silica.Theme.primaryColor
+                                wrapMode: Text.WordWrap
                             }
                         }
                     }

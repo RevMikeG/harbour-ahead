@@ -225,6 +225,11 @@ Item {
 
     function openNativeSearch(options, chosen, charging, mapLabel, manager) {
         if (!root.nativePageStack) return
+        options = options || {}
+        // Use the visible map centre, including when GPS has not fixed yet.
+        var center = mapView.selectionCenter()
+        options.nearbyLat = center && center.isValid ? center.latitude : NaN
+        options.nearbyLng = center && center.isValid ? center.longitude : NaN
         var page = root.nativePageStack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), options)
         if (!page) return
         var commit = function(place) {

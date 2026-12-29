@@ -135,3 +135,21 @@ New deterministic tests cover URL escaping, location bias, nearby categories,
 invalid and empty responses, coordinate validation and duplicate results.
 The Sailfish SDK/device build and actual search database behaviour require
 maintainer verification.
+
+## 1.3.0-4 — POI visibility and discoverability
+
+Downloaded map POI symbols and labels are enlarged in both day and night
+styles, increasing with zoom. Collision detection remains enabled; the
+minimal label density still hides POIs. Search now has a fixed Nearby POIs
+button immediately below the text field. If using online search, the button
+explicitly enables the downloaded search provider; it can be changed back
+in Settings. Nearby category queries use the visible map centre when the
+page opens, with the last known location as a fallback. A GPS fix is no
+longer mandatory. Unnamed nearby results such as parking areas are retained.
+The downloaded geocoder database is still required.
+
+Device checks: inspect POI readability at several zoom levels in both
+palettes, verify minimal density, open Nearby POIs without a current GPS
+fix, check each category and named search in a downloaded area, and confirm
+existing address search, online search and route planning. Deterministic
+tests cover the new style sizing and unnamed nearby result handling.

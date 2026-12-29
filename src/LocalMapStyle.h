@@ -49,6 +49,26 @@ inline QString normalize(const QByteArray &body, bool night, const QString &dens
         if (type == "symbol" && density == "minimal" &&
                 (sourceLayer == "poi" || sourceLayer == "housenumber"))
             layout["visibility"] = QStringLiteral("none");
+        if (type == "symbol" && sourceLayer == "poi") {
+            // OSM Scout's sprites are normally only 11 px, and its labels
+            // are fixed at 12 px. Scale both with camera zoom. Keep symbol
+            // collision detection so a busy town does not become a wall of text.
+            layout["icon-size"] = QJsonObject{{"base", 1}, {"stops", QJsonArray{
+                QJsonArray{10, 1.4}, QJsonArray{13, 1.8}, QJsonArray{15, 2.2},
+                QJsonArray{18, 2.8}, QJsonArray{20, 3.2}}}};
+            layout["text-size"] = QJsonObject{{"base", 1}, {"stops", QJsonArray{
+                QJsonArray{10, 15}, QJsonArray{13, 18}, QJsonArray{15, 21},
+                QJsonArray{18, 26}, QJsonArray{20, 28}}}};
+            layout["text-offset"] = QJsonArray{0, 0.95};
+            layout["icon-padding"] = 3;
+            layout["text-padding"] = 3;
+            layout["text-optional"] = true;
+            layout["icon-allow-overlap"] = false;
+            layout["text-allow-overlap"] = false;
+            QJsonObject paint = layer.value("paint").toObject();
+            paint["text-halo-width"] = 1.5;
+            layer["paint"] = paint;
+        }
         if (type == "symbol" && sourceLayer == "transportation_name" && density != "detailed") {
             layout["symbol-spacing"] = density == "minimal" ? 1200 : 650;
             layout["text-allow-overlap"] = false;

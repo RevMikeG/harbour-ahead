@@ -42,7 +42,7 @@ public:
 
     bool localSearch() const;
     Q_INVOKABLE void setCenter(double lat, double lng);
-    Q_INVOKABLE void searchNearby(const QString &type, const QString &label);
+    Q_INVOKABLE void searchNearby(const QString &type, const QString &label, double lat, double lng);
     Q_INVOKABLE void submit();
     Q_INVOKABLE void reverse(double lat, double lng);
     Q_INVOKABLE void reverseForSelection(double lat, double lng, int requestId);
@@ -86,7 +86,7 @@ private:
     QVariantList m_results;
     bool m_busy = false;
     double m_lat = 52.52, m_lng = 13.405;
-    QGeoCoordinate m_localCenter;
+    QGeoCoordinate m_localCenter, m_nearbyCenter;
     QString m_nearbyType;
     QNetworkAccessManager m_localNetwork;
     QTimer m_debounce;

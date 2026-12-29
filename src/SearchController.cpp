@@ -213,32 +213,34 @@ void SearchController::run(bool discover)
     });
 }
 
-void SearchController::searchNearby(const QString &type, const QString &label)
+void SearchController::searchNearby(const QString &type, const QString &label, double lat, double lng)
 {
     if (!localSearch() || !LocalPlaceSearch::supportedCategory(type)) return;
     m_debounce.stop();
     invalidateSearch();
     // Set the category before notifying the bound text field.
     m_nearbyType = type;
+    refreshSearchCountry();
+    const QGeoCoordinate mapCenter(lat, lng);
+    m_nearbyCenter = mapCenter.isValid() ? mapCenter : m_localCenter;
     m_query = label;
     emit queryChanged();
     m_results.clear();
     m_error.clear();
     emit resultsChanged();
-    refreshSearchCountry();
     runLocal(true);
 }
 
 void SearchController::runLocal(bool discover)
 {
     const int generation = m_generation;
-    const QGeoCoordinate center = m_localCenter;
     const bool nearby = !m_nearbyType.isEmpty();
+    const QGeoCoordinate center = nearby ? m_nearbyCenter : m_localCenter;
     const QUrl url = nearby ? LocalPlaceSearch::nearbyUrl(m_nearbyType, center)
                             : LocalPlaceSearch::textUrl(m_query, discover ? 20 : 8, center);
     if (url.isEmpty()) {
         m_results.clear();
-        m_error = nearby ? tr("A last known location is required to search nearby.")
+        m_error = nearby ? tr("Move the map to the area you want to search, or obtain a GPS fix.")
                          : tr("Enter a search term of up to 256 characters.");
         emit resultsChanged();
         return;

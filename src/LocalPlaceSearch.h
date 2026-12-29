@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QGeoCoordinate>
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSet>
@@ -61,7 +62,10 @@ inline QVariantList parse(const QJsonObject &root, bool nearby,
         if (!lat.isDouble() || !lng.isDouble()) continue;
         const QGeoCoordinate pos(lat.toDouble(), lng.toDouble());
         if (!pos.isValid()) continue;
-        const QString title = item.value("title").toString().trimmed();
+        QString title = item.value("title").toString().trimmed();
+        // A parking area or charging point may have no name in OSM.
+        if (title.isEmpty() && nearby)
+            title = QCoreApplication::translate("LocalPlaceSearch", "Unnamed point of interest");
         if (title.isEmpty() || title.size() > 512) continue;
         QString address = item.value("admin_region").toString().trimmed().left(1024);
         if (address.startsWith(title + ", "))

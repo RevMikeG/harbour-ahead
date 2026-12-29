@@ -90,6 +90,17 @@ private slots:
         const auto detail = QJsonDocument::fromJson(LocalMapStyle::normalize(input, true, "detailed").toUtf8()).object();
         QVERIFY(detail.value("sprite").toString().endsWith("sprite_mc"));
         QVERIFY(!detail.value("layers").toArray().at(2).toObject().value("layout").toObject().contains("visibility"));
+        const auto poiLayout = detail.value("layers").toArray().at(2).toObject().value("layout").toObject();
+        const auto iconStops = poiLayout.value("icon-size").toObject().value("stops").toArray();
+        const auto textStops = poiLayout.value("text-size").toObject().value("stops").toArray();
+        QCOMPARE(iconStops.size(), 5);
+        QCOMPARE(textStops.size(), 5);
+        QVERIFY(iconStops.first().toArray().at(1).toDouble() > 1.0);
+        QVERIFY(textStops.first().toArray().at(1).toDouble() > 12.0);
+        QVERIFY(iconStops.last().toArray().at(1).toDouble() > iconStops.first().toArray().at(1).toDouble());
+        QVERIFY(textStops.last().toArray().at(1).toDouble() > textStops.first().toArray().at(1).toDouble());
+        QVERIFY(!poiLayout.value("icon-allow-overlap").toBool());
+        QVERIFY(!poiLayout.value("text-allow-overlap").toBool());
         QVERIFY(LocalMapStyle::normalize("{}", false, "normal").isEmpty());
         QVERIFY(LocalMapStyle::normalize("invalid", false, "normal").isEmpty());
         QByteArray bad = input;
@@ -152,6 +163,15 @@ private slots:
             QJsonObject{{"results", QJsonArray{place}}}, true, QGeoCoordinate(), &valid);
         QVERIFY(valid);
         QCOMPARE(guide.first().toMap().value("distance").toDouble(), -1.0);
+        QJsonObject unnamed = place;
+        unnamed.remove("title");
+        const auto unnamedGuide = LocalPlaceSearch::parse(
+            QJsonObject{{"results", QJsonArray{unnamed}}}, true, QGeoCoordinate(), &valid);
+        QVERIFY(valid);
+        QCOMPARE(unnamedGuide.size(), 1);
+        QVERIFY(!unnamedGuide.first().toMap().value("title").toString().isEmpty());
+        QVERIFY(LocalPlaceSearch::parse(QJsonObject{{"result", QJsonArray{unnamed}}}, false,
+                                        QGeoCoordinate(), &valid).isEmpty());
         QVERIFY(LocalPlaceSearch::parse(QJsonObject{{"result", QJsonArray{}}}, false,
                                         QGeoCoordinate(), &valid).isEmpty());
         QVERIFY(valid);

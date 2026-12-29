@@ -156,6 +156,8 @@ function roadSign(action, instruction, guidance) {
     if (m && action === "exit")
         exitNo = m[1]
     var toward = ""
+    var junctionName = ""
+    var explicitSignDestinations = false
     m = /\btowards?\s+(.+?)(?:\s+onto\s|$)/i.exec(text)
     if (m)
         toward = m[1].split("/").slice(0, 2).join(" · ")
@@ -163,12 +165,14 @@ function roadSign(action, instruction, guidance) {
         ref = guidance.ref || ref
         exitNo = guidance.exitNo || exitNo
         toward = guidance.destinations || toward
+        junctionName = guidance.junctionName || ""
+        explicitSignDestinations = guidance.explicitSignDestinations === true
         if (guidance.highway !== undefined)
-            return { highway: guidance.highway || action === "exit" || action === "ramp", ref: ref, exitNo: exitNo, toward: toward }
+            return { highway: guidance.highway || action === "exit" || action === "ramp", ref: ref, exitNo: exitNo, toward: toward, junctionName: junctionName, explicitSignDestinations: explicitSignDestinations }
     }
     return {
         highway: action === "ramp" || action === "exit" || ref.length > 0 || named,
-        ref: ref, exitNo: exitNo, toward: toward
+        ref: ref, exitNo: exitNo, toward: toward, junctionName: junctionName, explicitSignDestinations: explicitSignDestinations
     }
 }
 

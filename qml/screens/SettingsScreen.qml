@@ -418,7 +418,7 @@ Silica.Page {
                 }
                 Silica.Button {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: qsTr("Manage offline maps")
+                    text: qsTr("Offline maps setup")
                     onClicked: root.offlineMapsRequested()
                 }
                 Silica.ComboBox {

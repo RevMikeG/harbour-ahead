@@ -564,7 +564,7 @@ QString valhallaLaneDirection(const QString &value, const QString &side)
     return directions.value(value);
 }
 
-QVariantList valhallaLanes(const QJsonObject &step, const QGeoCoordinate &anchor)
+QJsonObject valhallaManeuverIntersection(const QJsonObject &step, const QGeoCoordinate &anchor)
 {
     // Valhalla emits lanes on the incoming edge at an intersection.
     // Only consume the first intersection at this maneuver's exact anchor;
@@ -574,6 +574,12 @@ QVariantList valhallaLanes(const QJsonObject &step, const QGeoCoordinate &anchor
     const auto intersection = intersections.first().toObject();
     const auto location = valhallaCoordinate(intersection.value("location"));
     if (!location.isValid() || location.distanceTo(anchor) > 1.0) return {};
+    return intersection;
+}
+
+QVariantList valhallaLanes(const QJsonObject &step, const QGeoCoordinate &anchor)
+{
+    const auto intersection = valhallaManeuverIntersection(step, anchor);
     const auto lanes = intersection.value("lanes").toArray();
     if (lanes.isEmpty() || lanes.size() > 8) return {};
     const auto side = step.value("driving_side").toString();
@@ -589,14 +595,19 @@ QVariantList valhallaLanes(const QJsonObject &step, const QGeoCoordinate &anchor
             if (!directions.contains(direction)) directions.append(direction);
         }
         if (directions.isEmpty()) return {};
-        QString follow;
+        QString follow, compatible;
+        const auto indicated = valhallaLaneDirection(lane.value("valid_indication").toString(), side);
+        const bool validDirection = !indicated.isEmpty() && directions.contains(indicated);
         if (lane.value("active").toBool()) {
-            if (!lane.value("valid").toBool()) return {};
-            follow = valhallaLaneDirection(lane.value("valid_indication").toString(), side);
-            if (follow.isEmpty() || !directions.contains(follow)) return {};
+            if (!lane.value("valid").toBool() || !validDirection) return {};
+            follow = indicated;
             anyActive = true;
+        } else if (lane.value("valid").toBool() && validDirection) {
+            compatible = indicated;
         }
-        result.append(QVariantMap{{"directions", directions}, {"follow", follow}});
+        QVariantMap resultLane{{"directions", directions}, {"follow", follow}};
+        if (!compatible.isEmpty()) resultLane["validDirection"] = compatible;
+        result.append(resultLane);
     }
     return anyActive ? result : QVariantList();
 }
@@ -692,6 +703,20 @@ QVariantList ItineraryParser::parseValhallaDriving(const QJsonObject &root)
                     {"roadName", step.value("name").toString()},
                     {"destinations", step.value("destinations").toString()},
                     {"exitNo", step.value("exits").toString()}};
+                // Classes describe the outgoing edge of this exact intersection.
+                const auto intersection = valhallaManeuverIntersection(step, anchor);
+                if (intersection.value("classes").toArray().contains(QJsonValue(QStringLiteral("motorway"))))
+                    guidance["highway"] = true;
+                // Preserve explicit ramp/fork/merge sign data without inferring
+                // a motorway or a junction number from unrelated intersections.
+                if (type == QLatin1String("off ramp") || type == QLatin1String("on ramp") ||
+                    type == QLatin1String("fork") || type == QLatin1String("merge")) {
+                    const auto junction = step.value("junction_name").toString().trimmed();
+                    if (!junction.isEmpty() && junction.size() <= 120)
+                        guidance["junctionName"] = junction;
+                    if (!guidance.value("destinations").toString().trimmed().isEmpty())
+                        guidance["explicitSignDestinations"] = true;
+                }
                 if (action == QLatin1String("roundaboutEnter")) {
                     const int exit = maneuver.value("exit").toInt();
                     if (exit > 0 && exit <= 30) guidance["roundaboutExit"] = exit;

@@ -293,3 +293,34 @@ local/online maps, search and navigation. Removal and coverage validation
 are deferred. Parser regression tests exercise the distinct response
 shapes, overlapping IDs, updates and invalid data; SDK build and actual
 D-Bus access require device verification.
+
+## 1.3.0-9 — Sailjail-compatible map setup and junction guidance
+
+Device testing of 1.3.0-8 confirmed that the map manager's D-Bus
+interface is blocked by Sailjail. Remove that integration and its Qt
+D-Bus dependency; do not change sandbox permissions. Settings > Offline
+maps setup now provides a bounded localhost HTTP activation check and
+instructions for managing downloads in OSM Scout Server. A successful
+check does not establish regional coverage, installed map data, or
+routing engine readiness. No direct downloads or updates are performed
+by Ahead.
+
+Valhalla lane information distinguishes active recommended lanes
+(solid blue), other explicitly compatible lanes (outlined blue), and
+unrecommended/unknown lanes (muted). A compatible lane must have a
+recognized valid indication present in its supplied directions; a
+recommendation is still required for the entire lane display. Existing
+navigation state and maneuver association guards remain in place.
+Explicit step junction names, exits and sign destinations are preserved;
+motorway class is accepted only from the intersection at the maneuver
+anchor, not a later intersection. See Valhalla's OSRM route serializer:
+https://github.com/valhalla/valhalla/blob/master/src/tyr/route_serializer_osrm.cc.
+Unknown lane data is never inferred. No changes to spoken instructions.
+
+Regression fixtures cover compatible versus recommended lanes, malformed
+indications, exact intersection anchoring, sign data and activation
+response validation. Host Qt/Sailfish SDK and device testing are still
+required. On device, verify Scout Server stopped/running, no Sailjail
+errors, local maps/search/routing, HERE guidance, active/compatible
+lane distinction, exits and close successive motorway junctions while
+stationary or with a passenger operating the test device.

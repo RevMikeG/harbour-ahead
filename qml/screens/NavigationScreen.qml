@@ -742,17 +742,22 @@ Item {
                 spacing: 1
                 MText {
                     font.family: M.navigationFontFamily
-                    visible: (root.driving || root.motorway) && (root.roadSign.ref !== "" || root.roadSign.exitNo !== "")
+                    visible: (root.driving || root.motorway) && (root.roadSign.ref !== "" || root.roadSign.exitNo !== "" || root.roadSign.junctionName !== "")
                              || (Navigator.junctionGuidance.roundaboutExit || 0) > 0
                     width: parent.width
                     font.pixelSize: root.driving ? root.drivingText : root.cardSide * 0.115
                     font.weight: M.weightSemiBold
                     color: "#ffffff"
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
                     text: (Navigator.junctionGuidance.roundaboutExit || 0) > 0
                           ? qsTr("Exit %1").arg(Navigator.junctionGuidance.roundaboutExit) + (root.roadSign.ref ? " · " + root.roadSign.ref : "")
                           : (root.roadSign.exitNo !== "" ? qsTr("Exit %1").arg(root.roadSign.exitNo) : "")
                           + (root.roadSign.exitNo !== "" && root.roadSign.ref !== "" ? " · " : "")
                           + root.roadSign.ref
+                          + (root.roadSign.junctionName && root.roadSign.junctionName !== root.roadSign.ref
+                             ? ((root.roadSign.exitNo || root.roadSign.ref) ? " · " : "") + root.roadSign.junctionName : "")
                 }
                 MText {
                     font.family: M.navigationFontFamily
@@ -766,7 +771,7 @@ Item {
                     // First sentence only; the full instruction is still spoken.
                     text: Navigator.mode === "transit" && Navigator.hurry
                           ? qsTr("Hurry — %1 departs in %2").arg(Navigator.lineName).arg(Fmt.duration(Navigator.secondsToDeparture))
-                          : (root.roadSign.toward !== "" && (root.motorway || (Navigator.junctionGuidance.roundaboutExit || 0) > 0) ? root.roadSign.toward
+                          : (root.roadSign.toward !== "" && (root.motorway || (root.roadSign.explicitSignDestinations && (Navigator.maneuverAction === "fork" || Navigator.maneuverAction === "rampProceed" || Navigator.maneuverAction === "exit")) || (Navigator.junctionGuidance.roundaboutExit || 0) > 0) ? root.roadSign.toward
                                                                          : (Navigator.instruction || "").split(". ")[0])
                 }
             }
@@ -1522,10 +1527,15 @@ Item {
                     property bool recommended: !!modelData.follow
                     property var arrows: modelData.directions
                     property string followedDirection: modelData.follow || ""
+                    property string compatibleDirection: modelData.validDirection || ""
+                    property bool compatible: !recommended && compatibleDirection !== ""
+                                              && arrows.indexOf(compatibleDirection) >= 0
                     width: (laneRow.width - Math.max(0, root.laneData.length - 1) * laneRow.spacing) / Math.max(1, root.laneData.length)
                     height: laneRow.height
                     radius: 5 * M.dp
-                    color: recommended ? "#00549f" : M.surfaceVariant
+                    color: recommended ? "#00549f" : compatible ? "#18334b" : M.surfaceVariant
+                    border.width: compatible ? Math.max(2, 2 * M.dp) : 0
+                    border.color: "#71b7ff"
                     Row {
                         anchors.centerIn: parent
                         spacing: 1 * M.dp
@@ -1536,7 +1546,7 @@ Item {
                                 text: root.laneArrow(modelData)
                                 font.pixelSize: Math.min(root.drivingText * 1.4, laneCell.width / Math.max(1, laneCell.arrows.length) * 0.85)
                                 font.bold: modelData === laneCell.followedDirection
-                                color: laneCell.recommended ? (modelData === laneCell.followedDirection ? "#ffffff" : "#a3bed7") : M.inkMuted
+                                color: laneCell.recommended ? (modelData === laneCell.followedDirection ? "#ffffff" : "#a3bed7") : (laneCell.compatible && modelData === laneCell.compatibleDirection ? "#ffffff" : M.inkMuted)
                             }
                         }
                     }

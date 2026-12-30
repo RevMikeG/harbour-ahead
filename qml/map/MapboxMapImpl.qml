@@ -18,6 +18,7 @@ Item {
     signal serviceStopClicked(var stop)
     signal transitStopClicked(var stop)
     signal chargingStationClicked(var station)
+    signal searchResultClicked(int index)
     signal mapClicked(var coordinate)
     signal mapPoiTapped(var coordinate, real zoom, real metresPerPixel)
     signal mapLongPressed(var coordinate)
@@ -875,6 +876,54 @@ Item {
         }
     }
 
+    // Search-result markers have a separate lifecycle from route, transit
+    // and charging pins. One marker can represent several coincident results.
+    property var _searchMarkers: ({})
+    function clearSearchResults() {
+        for (var key in _searchMarkers) {
+            map.removeLocationTracking("search-result-" + key)
+            _searchMarkers[key].destroy()
+        }
+        _searchMarkers = ({})
+    }
+    function setSearchResults(groups) {
+        clearSearchResults()
+        for (var i = 0; i < groups.length; ++i) {
+            var marker = searchMarkerComponent.createObject(root, {"resultIndex": i})
+            if (!marker) {
+                clearSearchResults()
+                return false
+            }
+            _searchMarkers[String(i)] = marker
+            map.trackLocation("search-result-" + i, QtPositioning.coordinate(groups[i].lat, groups[i].lng))
+        }
+        return groups.length > 0
+    }
+    Component {
+        id: searchMarkerComponent
+        Rectangle {
+            id: searchMarker
+            property int resultIndex: -1
+            width: 40*M.dp; height: width; radius: width/2
+            color: M.primary
+            border.color: M.primaryInk
+            border.width: 2*M.dp
+            visible: false
+            z: 12
+            Text {
+                anchors.centerIn: parent
+                text: String(searchMarker.resultIndex + 1)
+                color: M.primaryInk
+                font.pixelSize: 17*M.dp
+                font.bold: true
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: root.searchResultClicked(searchMarker.resultIndex)
+            }
+        }
+    }
+
     // --- Pins --------------------------------------------------------
     property var _pinItems: ({})
 
@@ -968,6 +1017,13 @@ Item {
                     ev.visible=visible
                     ev.x=pixel.x-ev.width/2
                     ev.y=pixel.y-ev.height/2
+                }
+            } else if (id.indexOf("search-result-") === 0) {
+                var searchMarker = root._searchMarkers[id.substring(14)]
+                if (searchMarker) {
+                    searchMarker.visible = visible
+                    searchMarker.x = pixel.x - searchMarker.width/2
+                    searchMarker.y = pixel.y - searchMarker.height/2
                 }
             } else if (id.indexOf("pin-") === 0) {
                 var pinId = id.substring(4)

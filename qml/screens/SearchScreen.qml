@@ -9,6 +9,9 @@ Silica.Page {
     signal placeChosen(var place)
     signal closed()
     signal mapSelectionRequested()
+    signal resultsMapRequested(var places, real scrollPosition)
+    property bool allowResultsMap: false
+    property real savedResultScroll: 0
     signal chargingRequested()
     property bool allowCharging: false
     property bool allowMapSelection: false
@@ -137,6 +140,8 @@ Silica.Page {
             Silica.VerticalScrollDecorator {}
             flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.DragAndOvershootBounds
+            Component.onCompleted: if (root.savedResultScroll > 0)
+                contentY = originY + root.savedResultScroll
             Silica.PullDownMenu {
                 flickable: list
                 Silica.MenuItem {
@@ -265,6 +270,19 @@ Silica.Page {
                                 wrapMode: Text.WordWrap
                             }
                         }
+                    }
+                }
+                Silica.Button {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: root.allowResultsMap && !root.poiCategoriesOpen
+                             && SearchController.query.trim().length > 0
+                             && !SearchController.busy && SearchController.results.length > 0
+                    height: visible ? implicitHeight : 0
+                    text: qsTr("Show results on map")
+                    onClicked: {
+                        pill.focus = false
+                        Qt.inputMethod.hide()
+                        root.resultsMapRequested(SearchController.results, Math.max(0, list.contentY - list.originY))
                     }
                 }
                 Silica.BusyIndicator {

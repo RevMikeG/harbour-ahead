@@ -138,6 +138,7 @@ Item {
         }
     }
     signal chargingStationClicked(var station)
+    signal searchResultClicked(int index)
     property bool chargingMapAllowed: false
     property var lastChargingCenter: null
     property double lastChargingRequest: 0
@@ -770,6 +771,20 @@ Item {
         if (mapLoader.item) mapLoader.item.clearTraveledOverlay()
     }
 
+    function showSearchResults(groups) {
+        return !!mapLoader.item && mapLoader.item.setSearchResults(groups)
+    }
+    function clearSearchResults() {
+        if (mapLoader.item) mapLoader.item.clearSearchResults()
+    }
+    function restoreBrowseCamera(center, zoom) {
+        if (mapLoader.item && center && center.isValid && zoom > 0) {
+            mapLoader.item.stopFit()
+            mapLoader.item.setCenter(center.latitude, center.longitude)
+            mapLoader.item.setZoom(zoom)
+        }
+    }
+
     function clearPins() {
         if (mapLoader.item) mapLoader.item.clearPins()
     }
@@ -919,6 +934,7 @@ Item {
             onServiceStopClicked: root.serviceStopClicked(stop)
             onTransitStopClicked: root.transitStopClicked(stop)
             onChargingStationClicked: root.chargingStationClicked(station)
+            onSearchResultClicked: root.searchResultClicked(index)
             onMapClicked: root.mapClicked(coordinate)
             onMapPoiTapped: root.mapPoiTapped(coordinate, zoom, metresPerPixel)
             onMapLongPressed: root.mapLongPressed(coordinate)

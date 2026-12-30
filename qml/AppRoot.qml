@@ -5,6 +5,7 @@ import QtPositioning 5.4
 import "theme"
 import "components"
 import "map"
+import "map/SearchResultGroups.js" as SearchResultGroups
 import "screens"
 
 // Screen-state machine for the whole app: a full-screen map with a draggable
@@ -115,7 +116,7 @@ Item {
             else root.returnToMapPage()
         }
         TripPlanner.plan()
-        if (!root.plannerPage && !root.mapSelectionCallback) root.showPlanner()
+        if (!root.plannerPage && !root.mapSelectionCallback && !root.searchMapPreview) root.showPlanner()
     }
 
     property var mapSelectionCallback: null
@@ -240,6 +241,7 @@ Item {
         options = options || {}
         // Use the visible map centre, including when GPS has not fixed yet.
         var center = mapView.selectionCenter()
+        options.allowResultsMap = !root.navItem && !mapView.freeDriving
         options.nearbyLat = center && center.isValid ? center.latitude : NaN
         options.nearbyLng = center && center.isValid ? center.longitude : NaN
         var page = root.nativePageStack.push(Qt.resolvedUrl("screens/SearchScreen.qml"), options)
@@ -254,6 +256,16 @@ Item {
             }
         }
         page.placeChosen.connect(commit)
+        page.resultsMapRequested.connect(function(places, scrollPosition) {
+            if (root.nativePageStack.currentPage !== page || root.navItem || mapView.freeDriving) return
+            var query = SearchController.query
+            options.savedResultScroll = scrollPosition
+            root.openSearchResultsMap(places, commit, function() {
+                if (root.planningActive) root.showPlanner()
+                if (SearchController.query !== query) SearchController.query = query
+                root.openNativeSearch(options, chosen, charging, mapLabel, manager)
+            }, options.showSavedPlaces === true)
+        })
         page.closed.connect(function() {
             if (root.nativePageStack.currentPage === page) root.nativePageStack.pop()
         })
@@ -273,6 +285,79 @@ Item {
                 root.openNativeSearch(options, chosen, charging, mapLabel)
             })
         })
+    }
+
+    property var searchMapState: null
+    readonly property bool searchMapPreview: searchMapState !== null
+    property int searchMapGroup: -1
+    property int searchMapItem: 0
+    readonly property var searchMapSelected: searchMapState && searchMapGroup >= 0
+        ? searchMapState.groups[searchMapGroup].places[searchMapItem] : null
+    readonly property int searchMapCount: searchMapState ? searchMapState.count : 0
+
+    function openSearchResultsMap(places, commit, restore, selecting) {
+        if (root.searchMapPreview || root.navItem || mapView.freeDriving || root.mapSelectionCallback) return
+        var groups = SearchResultGroups.group(places)
+        if (!groups.length || !mapView.showSearchResults(groups)) {
+            snackbar.show(qsTr("No mappable search results."), "", 4000)
+            return
+        }
+        var count = 0
+        var coordinates = []
+        for (var i = 0; i < groups.length; ++i) {
+            count += groups[i].places.length
+            coordinates.push(QtPositioning.coordinate(groups[i].lat, groups[i].lng))
+        }
+        root.searchMapGroup = -1
+        root.searchMapItem = 0
+        root.searchMapState = {"groups":groups, "count":count, "coordinates":coordinates,
+            "commit":commit, "restore":restore, "selecting":selecting,
+            "center":mapView.selectionCenter(), "zoom":mapView.mapZoomLevel, "wasFollowing":mapView.followMe}
+        mapView.setFollowMe(false,false)
+        root.returnToMapPage()
+        root.fitSearchMap()
+    }
+
+    function fitSearchMap() {
+        if (!root.searchMapPreview) return
+        var coordinates = root.searchMapState.coordinates
+        var minLng = 180, maxLng = -180, minLat = 90, maxLat = -90
+        for (var i = 0; i < coordinates.length; ++i) {
+            minLng = Math.min(minLng, coordinates[i].longitude)
+            maxLng = Math.max(maxLng, coordinates[i].longitude)
+            minLat = Math.min(minLat, coordinates[i].latitude)
+            maxLat = Math.max(maxLat, coordinates[i].latitude)
+        }
+        var top = M.topInset + 90*M.dp
+        var usable = root.height - top - 210*M.dp
+        // The existing rect fit is ideal for a city. Use the renderer's
+        // regular fit for widely separated or antimeridian-spanning results.
+        if (usable >= 80*M.dp && maxLng-minLng < 60 && maxLat-minLat < 40)
+            mapView.fitInRect(coordinates, 0, top, root.width, usable)
+        else
+            mapView.fitCoordinates(coordinates, false)
+    }
+
+    function selectSearchMapMarker(index) {
+        if (!root.searchMapPreview || index < 0 || index >= root.searchMapState.groups.length) return
+        var group = root.searchMapState.groups[index]
+        root.searchMapItem = root.searchMapGroup === index ? (root.searchMapItem + 1) % group.places.length : 0
+        root.searchMapGroup = index
+    }
+
+    function closeSearchResultsMap(restore, place) {
+        var saved = root.searchMapState
+        if (!saved) return
+        // Clear selection before its group array becomes unavailable.
+        root.searchMapGroup = -1
+        root.searchMapItem = 0
+        root.searchMapState = null
+        mapView.clearSearchResults()
+        mapView.restoreBrowseCamera(saved.center, saved.zoom)
+        if (saved.wasFollowing && !root.planningActive)
+            mapView.setFollowMe(true, false)
+        if (restore) saved.restore()
+        else if (place) saved.commit(place)
     }
 
     function chooseJourneyPlace(field, active) {
@@ -468,7 +553,7 @@ Item {
     readonly property bool canBrowseMapPois: mapView.localMap && mapView.localMapState === "ready"
         && AppSettings.mapLabels !== "minimal" && !root.navItem && !mapView.freeDriving
         && !root.mapSelectionCallback && !root.serviceMapPreview && !root.routeMapPreview
-        && !root.placeMapPreview && !root.planningActive && !root.placePage
+        && !root.placeMapPreview && !root.searchMapPreview && !root.planningActive && !root.placePage
         && stack.depth === 0 && root.nativePageStack
         && root.nativePageStack.currentPage === root.parent && Qt.application.active
     onCanBrowseMapPoisChanged: if (!canBrowseMapPois) {
@@ -1013,20 +1098,21 @@ Item {
     MapView {
         id: mapView
         anchors.fill: parent
-        freeDriveAllowed: stack.depth === 0 && !root.navItem && !root.serviceMapPreview && !root.planningActive && !root.placeMapPreview
-        chargingMapAllowed: !root.mapSelectionCallback && !root.serviceMapPreview && (stack.depth === 0 || (stack.depth === 1 && (root.planningActive || !!root.navItem))) && !root.placeMapPreview
+        freeDriveAllowed: stack.depth === 0 && !root.navItem && !root.serviceMapPreview && !root.planningActive && !root.placeMapPreview && !root.searchMapPreview
+        chargingMapAllowed: !root.mapSelectionCallback && !root.serviceMapPreview && (stack.depth === 0 || (stack.depth === 1 && (root.planningActive || !!root.navItem))) && !root.placeMapPreview && !root.searchMapPreview
         transitLayerEnabled: AppSettings.transitStopLayer
-        transitMapAllowed: !root.mapSelectionCallback && !root.serviceMapPreview && !root.navItem && (stack.depth === 0 || (stack.depth === 1 && root.planningActive)) && !root.placeMapPreview
+        transitMapAllowed: !root.mapSelectionCallback && !root.serviceMapPreview && !root.navItem && (stack.depth === 0 || (stack.depth === 1 && root.planningActive)) && !root.placeMapPreview && !root.searchMapPreview
         onServiceStopClicked: if (root.serviceMapPreview) root.serviceMapStop=stop
-        onTransitStopClicked: root.openTransitMarker(stop)
-        onChargingStationClicked: root.openChargingMarker(station)
+        onTransitStopClicked: if (!root.searchMapPreview) root.openTransitMarker(stop)
+        onChargingStationClicked: if (!root.searchMapPreview) root.openChargingMarker(station)
+        onSearchResultClicked: root.selectSearchMapMarker(index)
         onUsableFixReceived: root.refreshPlanningLocation()
-        onMapClicked: if (!root.mapSelectionCallback) root.mapTappedDuringNav(coordinate)
+        onMapClicked: if (!root.mapSelectionCallback && !root.searchMapPreview) root.mapTappedDuringNav(coordinate)
         onMapPoiTapped: root.inspectMapPoi(coordinate, zoom, metresPerPixel)
         onMapLongPressed: {
             ++root.mapPoiRequestId
             SearchController.cancelMapPois()
-            if (root.mapSelectionCallback || root.serviceMapPreview || root.routeMapPreview || root.placeMapPreview) return
+            if (root.mapSelectionCallback || root.serviceMapPreview || root.routeMapPreview || root.placeMapPreview || root.searchMapPreview) return
             if (root.mapTappedDuringNav(coordinate))
                 return
             if (root.navItem && Navigator.mode !== "car") return
@@ -1068,7 +1154,7 @@ Item {
         if (!root.planningActive || root.navItem) return
         var list = TripPlanner.results[TripPlanner.selectedMode] || []
         mapView.showRoutes(list, TripPlanner.selectedIndex)
-        if (list.length > 0) {
+        if (list.length > 0 && !root.searchMapPreview) {
             var it = list[TripPlanner.selectedIndex] || list[0]
             if (it.coordinates && it.coordinates.length > 0)
                 mapView.fitCoordinates(it.coordinates, false)
@@ -1099,7 +1185,7 @@ Item {
         spacing: 5*M.dp
         z: 21
         visible: !root.navItem && !root.mapSelectionCallback &&
-                 !root.serviceMapPreview && !root.routeMapPreview &&
+                 !root.serviceMapPreview && !root.routeMapPreview && !root.searchMapPreview &&
                  (stack.depth===0 || (root.wide && root.planningActive))
         MapLayerSpinner {
             ringColor: "#168a51"
@@ -1122,7 +1208,7 @@ Item {
         anchors.topMargin: M.spacingM
         anchors.rightMargin: M.spacingM
         z: 20
-        visible: stack.depth === 0 && !root.navItem && !root.serviceMapPreview && !root.routeMapPreview && !root.planningActive
+        visible: stack.depth === 0 && !root.navItem && !root.serviceMapPreview && !root.routeMapPreview && !root.searchMapPreview && !root.planningActive
         locating: mapView.followMe
         onLayersClicked: root.openLayers()
         onLocateClicked: mapView.locateMe()
@@ -1134,7 +1220,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: M.spacingM
         z: 20
-        visible: stack.depth === 0 && !mapView.freeDriving && !root.navItem && !root.serviceMapPreview && !root.routeMapPreview && !root.planningActive
+        visible: stack.depth === 0 && !mapView.freeDriving && !root.navItem && !root.serviceMapPreview && !root.routeMapPreview && !root.searchMapPreview && !root.planningActive
 
         RoundIconButton {
             width: 56 * M.dp; height: width
@@ -1162,7 +1248,7 @@ Item {
 
     ScreenStack {
         id: stack
-        visible: !root.mapSelectionCallback && !root.serviceMapPreview && !root.routeMapPreview
+        visible: !root.mapSelectionCallback && !root.serviceMapPreview && !root.routeMapPreview && !root.searchMapPreview
         z: 30
         panelWidth: root.mapLeftInset
     }
@@ -1180,6 +1266,67 @@ Item {
             anchors.centerIn: parent
             text: qsTr("Return to place details")
             onClicked: root.closePlacePreview()
+        }
+    }
+    MapPreviewBanner {
+        visible: root.searchMapPreview
+        z: 46
+        anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
+        anchors.margins: M.spacingM
+        anchors.topMargin: M.topInset + M.spacingM
+        title: qsTr("Search results (%1)").arg(root.searchMapCount)
+        onBackRequested: root.closeSearchResultsMap(true)
+    }
+    Card {
+        visible: root.searchMapPreview
+        z: 46
+        anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
+        anchors.margins: M.spacingM
+        height: searchMapActions.height + 2*M.spacingS
+        Column {
+            id: searchMapActions
+            x: M.spacingM; y: M.spacingS
+            width: parent.width - 2*M.spacingM
+            spacing: M.spacingS
+            MText {
+                width: parent.width
+                variant: "subtitle"
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                text: root.searchMapSelected ? root.searchMapSelected.title : qsTr("Tap a marker to see a place")
+            }
+            MText {
+                width: parent.width
+                visible: !!root.searchMapSelected && text.length > 0
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                variant: "caption"
+                text: root.searchMapSelected ? (root.searchMapSelected.address || "") : ""
+            }
+            MText {
+                width: parent.width
+                visible: !!root.searchMapState && root.searchMapGroup >= 0
+                    && root.searchMapState.groups[root.searchMapGroup].places.length > 1
+                variant: "caption"
+                wrapMode: Text.WordWrap
+                text: visible ? qsTr("Place %1 of %2 here · Tap the marker again").arg(root.searchMapItem+1)
+                    .arg(root.searchMapState.groups[root.searchMapGroup].places.length) : ""
+            }
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width
+                visible: !!root.searchMapSelected
+                text: root.searchMapState && root.searchMapState.selecting ? qsTr("Select place") : qsTr("Place details")
+                onClicked: root.closeSearchResultsMap(false, root.searchMapSelected)
+            }
+            Silica.Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width
+                text: qsTr("Return to results")
+                onClicked: root.closeSearchResultsMap(true)
+            }
         }
     }
     MapPreviewBanner {
@@ -1662,6 +1809,7 @@ Item {
     // Returns false at the root, where the key should leave the app.
     function goBack() {
         if (!AppSettings.termsAccepted) return true
+        if (root.searchMapPreview) { root.closeSearchResultsMap(true); return true }
         if (root.placeMapPreview) { root.closePlacePreview(); return true }
         if (root.serviceMapPreview) { root.closeServiceMapPreview(true); return true }
         if (root.routeMapPreview) { root.closeRouteMapPreview(true); root.updateRoutePreview(); return true }

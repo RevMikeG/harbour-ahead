@@ -507,6 +507,28 @@ POIs and HERE search are unchanged. Tests cover encoded URLs, named and
 category-only queries, the remote origin, missing/empty replies and
 ordinary text. SDK/device verification pending.
 
+## 1.3.0-17 — search results on the map
+
+When search has results, **Show results on map** opens the shared map
+and frames the locations. It works for offline name/category/address
+search, nearby POIs and online search, using the selected map provider.
+Numbered, tappable markers have independent location tracking and do not
+replace existing route pins. Coincident results share a marker; tapping
+again cycles through the places, with an explicit count in the bottom
+card. Select a marker to see its title and address, then open place
+details or choose it for the planner. Return to results reopens the same
+search without requiring another submission. The preview pauses follow-me
+and suppresses unrelated map actions and POI selection; it is not offered
+during active navigation/free drive. The camera and following state are
+restored when closing the preview.
+
+Host-side checks: `node tests/search-map/test-groups.js` passes grouping,
+coincident markers, invalid coordinates, empty/single and 20-point cases.
+SDK QML loading and real MapLibre tracking remain to be verified on the
+device. Test a remote city with downloaded maps, one/multiple/overlapping
+locations, pan/pinch, return to results, place details, planner selection,
+repeated opening/closing, and confirm no stray markers remain.
+
 ## Remaining 1.3.0 development roadmap
 
 | Build | Scope |
@@ -515,6 +537,7 @@ ordinary text. SDK/device verification pending.
 | 1.3.0-14 | Combined route-side POIs and offline map styling, road visibility and optional 3D buildings — maintainer reports working |
 | 1.3.0-15 | Offline performance improvements; complete device and road acceptance checklist |
 | 1.3.0-16 | Named and category POI search around a chosen town |
+| 1.3.0-17 | Search results map preview |
 | 1.3.0 | Public release after maintainer approval |
 
 Retain existing offline speed limits. Leave the personal Darwin

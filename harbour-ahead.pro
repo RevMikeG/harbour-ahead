@@ -71,6 +71,7 @@ HEADERS += \
 DISTFILES += \
     qml/harbour-ahead.qml \
     qml/AppRoot.qml \
+    qml/map/SearchResultGroups.js \
     qml/theme/Icons.js \
     qml/theme/Fmt.js \
     rpm/harbour-ahead.spec \

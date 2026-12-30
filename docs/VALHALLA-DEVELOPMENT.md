@@ -484,6 +484,29 @@ driving. Re-enable connectivity after the offline test.
   pass on the baseline SDK/device; verify other intended architectures
   and Harbour restrictions separately before public release.
 
+## 1.3.0-16 — named and category POI search around a town
+
+The normal offline search field accepts explicit English "in" queries:
+`Karstadt restaurants in Hamburg`, `restaurants in Hamburg` or
+`Karstadt in Hamburg, Germany`. They use Scout Server's documented
+`/v1/guide` name/type and reference-place search, with a 20 km radius
+and the existing 8-suggestion/20-submitted-result limits. The device
+position does not bias the reference-place lookup. The server uses its
+first geocoded reference, so add the country/region when names are
+ambiguous. Distances in result cards retain the device-relative convention.
+
+Common English category words (restaurants, cafes, parking, pharmacies,
+supermarkets etc.) can be used alone or after a business name. Other names
+are passed through to the POI name search. Ordinary address and free-text
+queries without this explicit "in" syntax continue through the geocoder;
+use comma-separated addresses or place names for ordinary geocoding.
+Results depend on the downloaded region's Geocoder-NLP index and OSM
+name/category coverage; the search is not a complete business directory.
+There is no fallback to an external provider. Nearby POIs, route-side
+POIs and HERE search are unchanged. Tests cover encoded URLs, named and
+category-only queries, the remote origin, missing/empty replies and
+ordinary text. SDK/device verification pending.
+
 ## Remaining 1.3.0 development roadmap
 
 | Build | Scope |
@@ -491,6 +514,7 @@ driving. Re-enable connectivity after the offline test.
 | 1.3.0-12 | Combined alternatives, preferences, offline rerouting and GPS matching — maintainer reports working |
 | 1.3.0-14 | Combined route-side POIs and offline map styling, road visibility and optional 3D buildings — maintainer reports working |
 | 1.3.0-15 | Offline performance improvements; complete device and road acceptance checklist |
+| 1.3.0-16 | Named and category POI search around a chosen town |
 | 1.3.0 | Public release after maintainer approval |
 
 Retain existing offline speed limits. Leave the personal Darwin

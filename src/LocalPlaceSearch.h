@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSet>
+#include <QStringList>
 #include <QUrl>
 #include <QVariantList>
 
@@ -47,6 +48,69 @@ inline QUrl nearbyUrl(const QString &type, const QGeoCoordinate &center)
     url += QUrl::toPercentEncoding(type);
     url += "&lat=" + QByteArray::number(center.latitude(), 'f', 6);
     url += "&lng=" + QByteArray::number(center.longitude(), 'f', 6);
+    return QUrl::fromEncoded(url);
+}
+
+// Explicit "name/category in town" queries are independent of the GPS fix.
+// The server resolves the town to a reference point, then searches the POI
+// index within 20 km. A country can be appended to disambiguate the town.
+constexpr int TownRadiusMetres = 20000;
+
+inline QUrl townPoiUrl(const QString &query, int limit)
+{
+    if (query.size() > 256) return {};
+    const QString text = query.simplified();
+    const int split = text.lastIndexOf(QStringLiteral(" in "), -1, Qt::CaseInsensitive);
+    if (split < 2) return {};
+    QString name = text.left(split).trimmed();
+    const QString town = text.mid(split + 4).trimmed();
+    if (town.size() < 2 || name.size() < 2) return {};
+
+    // A category suffix is optional: "Karstadt restaurants in Hamburg",
+    // "restaurants in Hamburg" and "Karstadt in Hamburg" are all supported.
+    // Only whole words match, so arbitrary business names remain intact.
+    struct Alias { const char *category; QStringList words; };
+    const Alias aliases[] = {
+        {"amenity_charging_station", {"ev charging stations", "ev charging points", "charging stations"}},
+        {"amenity_fuel", {"petrol stations", "petrol station", "fuel stations", "fuel station"}},
+        {"amenity_restaurant", {"restaurants", "restaurant"}},
+        {"amenity_cafe", {QString::fromUtf8("cafés"), QString::fromUtf8("café"), "cafes", "cafe"}},
+        {"shop_supermarket", {"supermarkets", "supermarket"}},
+        {"amenity_pharmacy", {"pharmacies", "pharmacy"}},
+        {"amenity_parking", {"car parks", "car park", "parking"}},
+        {"tourism_hotel", {"hotels", "hotel"}},
+        {"amenity_pub", {"pubs", "pub"}},
+        {"shop_convenience", {"convenience shops", "convenience shop"}},
+        {"amenity_toilets", {"public toilets", "toilets"}},
+        {"amenity_atm", {"cash machines", "cash machine", "atms", "atm"}},
+        {"amenity_hospital", {"hospitals", "hospital"}},
+        {"railway_station", {"railway stations", "railway station", "train stations", "train station"}},
+        {"highway_bus_stop", {"bus stops", "bus stop"}},
+        {"amenity_place_of_worship", {"places of worship", "place of worship"}},
+        {"tourism_attraction", {"attractions", "attraction"}}
+    };
+    QString type;
+    for (const auto &alias : aliases) {
+        for (const auto &word : alias.words) {
+            if (name.compare(word, Qt::CaseInsensitive) == 0) {
+                name.clear();
+                type = QString::fromLatin1(alias.category);
+                break;
+            }
+            if (name.endsWith(QStringLiteral(" ") + word, Qt::CaseInsensitive)) {
+                name = name.left(name.size() - word.size()).trimmed();
+                type = QString::fromLatin1(alias.category);
+                break;
+            }
+        }
+        if (!type.isEmpty()) break;
+    }
+    QByteArray url("http://127.0.0.1:8553/v1/guide?radius=");
+    url += QByteArray::number(TownRadiusMetres);
+    url += "&limit=" + QByteArray::number(qBound(1, limit, 20));
+    url += "&search=" + QUrl::toPercentEncoding(town);
+    if (!name.isEmpty()) url += "&name=" + QUrl::toPercentEncoding(name);
+    if (!type.isEmpty()) url += "&poitype=" + QUrl::toPercentEncoding(type);
     return QUrl::fromEncoded(url);
 }
 
@@ -158,4 +222,29 @@ inline QVariantList parse(const QJsonObject &root, bool nearby,
     *valid = rows.isEmpty() || !out.isEmpty();
     return out;
 }
+// The guide's origin is the resolved town, not the device's position.
+// Keep results inside the requested radius and preserve the existing
+// distance-to-device convention in the result cards.
+inline QVariantList parseTownPois(const QJsonObject &root, const QGeoCoordinate &device, bool *valid)
+{
+    *valid = false;
+    const auto rows = root.value("results");
+    if (!rows.isArray()) return {};
+    if (rows.toArray().isEmpty()) { *valid = true; return {}; }
+    const auto origin = root.value("origin").toObject();
+    const auto lat = origin.value("lat"), lng = origin.value("lng");
+    if (!lat.isDouble() || !lng.isDouble()) return {};
+    const QGeoCoordinate town(lat.toDouble(), lng.toDouble());
+    if (!town.isValid()) return {};
+    const auto parsed = parse(root, true, device, valid);
+    QVariantList out;
+    for (const auto &row : parsed) {
+        const auto place = row.toMap();
+        const QGeoCoordinate pos(place.value("lat").toDouble(), place.value("lng").toDouble());
+        if (town.distanceTo(pos) <= TownRadiusMetres + 1.0)
+            out.append(row);
+    }
+    return out;
+}
+
 }

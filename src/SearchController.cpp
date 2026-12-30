@@ -241,8 +241,11 @@ void SearchController::runLocal(bool discover)
     const int generation = m_generation;
     const bool nearby = !m_nearbyType.isEmpty();
     const QGeoCoordinate center = nearby ? m_nearbyCenter : m_localCenter;
+    const int limit = discover ? 20 : 8;
+    const QUrl townUrl = nearby ? QUrl() : LocalPlaceSearch::townPoiUrl(m_query, limit);
+    const bool townSearch = !townUrl.isEmpty();
     const QUrl url = nearby ? LocalPlaceSearch::nearbyUrl(m_nearbyType, center)
-                            : LocalPlaceSearch::textUrl(m_query, discover ? 20 : 8, center);
+                            : townSearch ? townUrl : LocalPlaceSearch::textUrl(m_query, limit, center);
     if (url.isEmpty()) {
         m_results.clear();
         m_error = nearby ? tr("Move the map to the area you want to search, or obtain a GPS fix.")
@@ -266,7 +269,7 @@ void SearchController::runLocal(bool discover)
     connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64 total) {
         if (received > 2*1024*1024 || total > 2*1024*1024) reply->abort();
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, generation, center, nearby]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, generation, center, nearby, townSearch]() {
         reply->deleteLater();
         if (generation != m_generation || !localSearch()) return;
         m_reply.clear();
@@ -282,9 +285,12 @@ void SearchController::runLocal(bool discover)
             const auto json = body.size() <= 2*1024*1024 ? QJsonDocument::fromJson(body, &error) : QJsonDocument();
             bool valid = false;
             if (json.isObject() && error.error == QJsonParseError::NoError)
-                m_results = LocalPlaceSearch::parse(json.object(), nearby, center, &valid);
+                m_results = townSearch ? LocalPlaceSearch::parseTownPois(json.object(), center, &valid)
+                                      : LocalPlaceSearch::parse(json.object(), nearby, center, &valid);
             if (!valid) m_error = tr("Invalid response from local search.");
-            else if (m_results.isEmpty()) m_error = tr("No matches in downloaded search data.");
+            else if (m_results.isEmpty())
+                m_error = townSearch ? tr("No matching POIs around that town. Check the name, country and downloaded search data.")
+                                     : tr("No matches in downloaded search data.");
         }
         emit resultsChanged();
     });

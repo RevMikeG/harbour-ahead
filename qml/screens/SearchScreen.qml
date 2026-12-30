@@ -116,7 +116,7 @@ Silica.Page {
             id: pill
             width: parent.width
             label: qsTr("Search")
-            placeholderText: qsTr("Search")
+            placeholderText: SearchController.localSearch ? qsTr("Name, address or POI in town") : qsTr("Search")
             text: SearchController.query
             onTextChanged: if (SearchController.query !== text) {
                 root.poiCategoriesOpen = false
@@ -201,6 +201,16 @@ Silica.Page {
                     visible: SearchController.localSearch
                     font.pixelSize: Silica.Theme.fontSizeSmall
                     text: qsTr("Downloaded search · OpenStreetMap")
+                    color: Silica.Theme.secondaryColor
+                    wrapMode: Text.WordWrap
+                }
+                Silica.Label {
+                    x: Silica.Theme.horizontalPageMargin
+                    width: parent.width - 2*x
+                    visible: SearchController.localSearch && !root.poiCategoriesOpen && SearchController.query.trim().length === 0
+                    height: visible ? implicitHeight : 0
+                    font.pixelSize: Silica.Theme.fontSizeSmall
+                    text: qsTr("For places in another town, try “restaurants in Hamburg” or “Karstadt in Hamburg, Germany” (20 km around the town).")
                     color: Silica.Theme.secondaryColor
                     wrapMode: Text.WordWrap
                 }

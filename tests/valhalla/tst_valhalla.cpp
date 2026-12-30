@@ -428,6 +428,67 @@ private slots:
         }
     }
 
+    void townPoiSearchUrls()
+    {
+        using LocalPlaceSearch::townPoiUrl;
+        const auto url = townPoiUrl("Karstadt Restaurants in Hamburg", 20);
+        QCOMPARE(url.host(), QString("127.0.0.1"));
+        QCOMPARE(url.port(), 8553);
+        QCOMPARE(url.path(), QString("/v1/guide"));
+        const QUrlQuery q(url);
+        QCOMPARE(q.queryItemValue("name", QUrl::FullyDecoded), QString("Karstadt"));
+        QCOMPARE(q.queryItemValue("poitype"), QString("amenity_restaurant"));
+        QCOMPARE(q.queryItemValue("search", QUrl::FullyDecoded), QString("Hamburg"));
+        QCOMPARE(q.queryItemValue("radius"), QString("20000"));
+        QCOMPARE(q.queryItemValue("limit"), QString("20"));
+        QVERIFY(!q.hasQueryItem("lat"));
+        QVERIFY(!q.hasQueryItem("lng"));
+
+        const QUrlQuery category(townPoiUrl("Restaurants IN Hamburg, Germany", 8));
+        QCOMPARE(category.queryItemValue("poitype"), QString("amenity_restaurant"));
+        QCOMPARE(category.queryItemValue("search", QUrl::FullyDecoded), QString("Hamburg, Germany"));
+        QVERIFY(!category.hasQueryItem("name"));
+        QCOMPARE(category.queryItemValue("limit"), QString("8"));
+
+        const QString business = QString::fromUtf8("Café + & Co");
+        const QUrl special = townPoiUrl(business + " in Hamburg, Germany", 50);
+        QCOMPARE(QUrlQuery(special).queryItemValue("name", QUrl::FullyDecoded), business);
+        QVERIFY(special.toEncoded().contains("%2B"));
+        QVERIFY(!QUrlQuery(special).hasQueryItem("poitype"));
+        QCOMPARE(QUrlQuery(special).queryItemValue("limit"), QString("20"));
+        const QUrlQuery hotel(townPoiUrl("Holiday Inn in Hamburg", 20));
+        QCOMPARE(hotel.queryItemValue("name"), QString("Holiday Inn"));
+        QVERIFY(!hotel.hasQueryItem("poitype"));
+
+        for (const QString &ordinary : {QString("Hamburg"), QString("Karstadt, Hamburg"),
+                QString("restaurants in "), QString("in Hamburg"), QString(257, 'x')})
+            QVERIFY(townPoiUrl(ordinary, 20).isEmpty());
+    }
+
+    void townPoiSearchResults()
+    {
+        QJsonObject near{{"title", "Example restaurant"}, {"lat", 53.55}, {"lng", 10.00},
+                         {"admin_region", "Hamburg, Germany"}, {"type", "Restaurant"}};
+        QJsonObject distant = near;
+        distant["lat"] = 52.52;
+        distant["lng"] = 13.405;
+        QJsonObject root{{"origin", QJsonObject{{"lat", 53.55}, {"lng", 10.00}}},
+                         {"results", QJsonArray{near, distant}}};
+        bool valid = false;
+        const auto result = LocalPlaceSearch::parseTownPois(root, QGeoCoordinate(53.9,-2), &valid);
+        QVERIFY(valid);
+        QCOMPARE(result.size(), 1);
+        QCOMPARE(result.first().toMap().value("title").toString(), QString("Example restaurant"));
+        // The current device can be hundreds of kilometres from the target.
+        QVERIFY(result.first().toMap().value("distance").toDouble() > 200000);
+        root.remove("origin");
+        QVERIFY(LocalPlaceSearch::parseTownPois(root, QGeoCoordinate(), &valid).isEmpty());
+        QVERIFY(!valid);
+        QVERIFY(LocalPlaceSearch::parseTownPois(QJsonObject{{"results", QJsonArray{}}},
+                    QGeoCoordinate(), &valid).isEmpty());
+        QVERIFY(valid);
+    }
+
     void localSearchResults()
     {
         const QJsonObject place{{"title", "Station"}, {"admin_region", "Station, Skipton"},
